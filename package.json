@@ -1,0 +1,31 @@
+{
+  "name": "utsavly",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Utsavly – Digital Invitations & Event Management Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@utsavly/api & npm run dev --workspace=@utsavly/web",
+    "dev:api": "npm run dev --workspace=@utsavly/api",
+    "dev:web": "npm run dev --workspace=@utsavly/web",
+    "build": "npm run build --workspace=@utsavly/shared && npm run build --workspace=@utsavly/api && npm run build --workspace=@utsavly/web",
+    "test:api": "npm run test --workspace=@utsavly/api",
+    "test:api:e2e": "npm run test:e2e --workspace=@utsavly/api",
+    "test:web": "npm run test --workspace=@utsavly/web",
+    "db:migrate": "npm run prisma:migrate --workspace=@utsavly/api",
+    "db:seed": "npm run prisma:seed --workspace=@utsavly/api",
+    "db:studio": "npm run prisma:studio --workspace=@utsavly/api",
+    "start:local": "node scripts/utsavly-ctl.mjs start",
+    "stop:local": "node scripts/utsavly-ctl.mjs stop",
+    "start:ngrok": "node scripts/utsavly-ctl.mjs ngrok",
+    "tunnel:status": "node scripts/utsavly-ctl.mjs status",
+    "tunnel:verify": "node scripts/verify-tunnel.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

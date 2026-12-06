@@ -1,0 +1,165 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: utsavly-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-utsavly}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - utsavly_pg_data:/var/lib/postgresql/data
+    networks:
+      - utsavly_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-utsavly}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrator
+    profiles: ["app"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/utsavly?schema=public}
+    command:
+      - sh
+      - -c
+      - npx --no-install prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/prisma/seed-reference.js
+    networks:
+      - utsavly_net
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    container_name: utsavly-api
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/utsavly?schema=public}
+      APP_URL: ${APP_URL:-http://localhost:3006}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3006}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      INVITE_TOKEN_PEPPER: ${INVITE_TOKEN_PEPPER}
+      CSRF_COOKIE_SECRET: ${CSRF_COOKIE_SECRET}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME:-}
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-5242880}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-console}
+      EMAIL_FROM: ${EMAIL_FROM:-Utsavly <noreply@utsavly.local>}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-none}
+      ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+    volumes:
+      - utsavly_uploads_data:/app/apps/api/uploads
+    networks:
+      - utsavly_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: utsavly-web
+    profiles: ["app"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      API_URL: http://api:4000
+      INTERNAL_API_URL: http://api:4000
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_APP_URL: ${APP_URL:-http://localhost:3006}
+    ports:
+      - "${WEB_PORT:-3006}:3000"
+    networks:
+      - utsavly_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+
+  # Optional local dev-only services (disabled in Stage 1 prod Docker & Cloud Run)
+  redis:
+    image: redis:7-alpine
+    container_name: utsavly-redis
+    profiles: ["dev-tools"]
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - utsavly_redis_data:/data
+    networks:
+      - utsavly_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: utsavly-minio
+    profiles: ["dev-tools"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-utsavlyminio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-utsavlyminio123}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - utsavly_minio_data:/data
+    networks:
+      - utsavly_net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: utsavly-mailpit
+    profiles: ["dev-tools"]
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - utsavly_net
+
+networks:
+  utsavly_net:
+    driver: bridge
+
+volumes:
+  utsavly_pg_data:
+  utsavly_uploads_data:
+  utsavly_redis_data:
+  utsavly_minio_data:

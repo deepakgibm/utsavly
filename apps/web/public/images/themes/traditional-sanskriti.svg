@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#FDF4E3"/>
+  <rect x="28" y="28" width="744" height="544" rx="12" stroke="#7A1C1C" stroke-width="4"/>
+  <rect x="44" y="44" width="712" height="512" rx="6" stroke="#D99B26" stroke-width="2" stroke-dasharray="6 4"/>
+  <!-- Sacred Toran Garland Top -->
+  <path d="M60 72 Q155 128 250 72 Q345 128 400 72 Q455 128 550 72 Q645 128 740 72" stroke="#2D6A4F" stroke-width="4" fill="none"/>
+  <circle cx="155" cy="108" r="14" fill="#E09F3E"/>
+  <circle cx="298" cy="108" r="14" fill="#B9382C"/>
+  <circle cx="502" cy="108" r="14" fill="#B9382C"/>
+  <circle cx="645" cy="108" r="14" fill="#E09F3E"/>
+  <!-- Lotus & Kalash Centerpiece -->
+  <path d="M400 185 C430 220 445 255 400 285 C355 255 370 220 400 185Z" fill="#7A1C1C" fill-opacity="0.14" stroke="#7A1C1C" stroke-width="2"/>
+  <path d="M350 250 C375 230 390 255 400 285 C372 280 352 268 350 250Z" fill="#D99B26" fill-opacity="0.35" stroke="#7A1C1C" stroke-width="1.5"/>
+  <path d="M450 250 C425 230 410 255 400 285 C428 280 448 268 450 250Z" fill="#D99B26" fill-opacity="0.35" stroke="#7A1C1C" stroke-width="1.5"/>
+  <circle cx="400" cy="340" r="56" stroke="#D99B26" stroke-width="1.5" stroke-dasharray="4 4"/>
+</svg>

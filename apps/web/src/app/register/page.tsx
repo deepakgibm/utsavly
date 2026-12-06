@@ -1,0 +1,143 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Eye, EyeOff } from 'lucide-react';
+import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { Button, Input } from '@/components/ui';
+import { useAuth } from '@/lib/auth';
+
+export default function RegisterPage() {
+  const router = useRouter();
+  const { register } = useAuth();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await register({
+        fullName,
+        email,
+        phone: phone || undefined,
+        password,
+      });
+      router.push('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to register');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <SiteHeader />
+      <main id="main-content" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
+        <div className="rounded-2xl border border-ivory-300 bg-white p-6 shadow-soft sm:p-8">
+          <h1 className="font-serif text-3xl font-semibold text-maroon-900">
+            Create your Utsavly account
+          </h1>
+          <p className="mt-1 text-sm text-ink-700">
+            Start crafting your digital invitation and guest list in minutes.
+          </p>
+
+          {error && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+            >
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <Input
+              label="Full name"
+              name="fullName"
+              autoComplete="name"
+              required
+              minLength={2}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+            />
+
+            <Input
+              label="Email address"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+
+            <Input
+              label="Phone number (optional)"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="+91 98765 43210"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-password" className="text-sm font-medium text-ink-900">
+                Password <span className="text-maroon-700" aria-hidden="true">*</span>
+              </label>
+              <span id="reg-pwd-hint" className="text-xs text-ink-500">
+                Minimum 8 characters.
+              </span>
+              <div className="relative">
+                <input
+                  id="reg-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  aria-describedby="reg-pwd-hint"
+                  minLength={8}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="min-h-[46px] w-full rounded-xl border border-ivory-300 bg-white px-3.5 py-2.5 pr-12 text-ink-900 focus:border-maroon-700"
+                />
+                <button
+                  type="button"
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 hover:bg-ivory-200"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? 'Creating account...' : 'Create Account'}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-ink-700">
+            Already have an account?{' '}
+            <Link href="/login" className="font-semibold text-maroon-800 hover:underline">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

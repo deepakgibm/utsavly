@@ -1,0 +1,7 @@
+.env.deploy
+.env.deploy.*
+!.env.deploy.example
+.runtime/
+*.log
+*.json
+!reports/*.json

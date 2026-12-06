@@ -1,0 +1,117 @@
+# Isolated Stage 1 Docker Acceptance Test Stack
+# Runs completely separate from the developer database (utsavly-postgres) on its own volumes & internal network.
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: utsavly_test
+      POSTGRES_PASSWORD: utsavly_docker_test_db_pass_2026
+      POSTGRES_DB: utsavly_test
+    # Database port is intentionally NOT exposed to host
+    volumes:
+      - utsavly_test_pg_data:/var/lib/postgresql/data
+    networks:
+      - utsavly_test_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U utsavly_test -d utsavly_test"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+
+  migrate-test:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: migrator
+    restart: "no"
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://utsavly_test:utsavly_docker_test_db_pass_2026@postgres-test:5432/utsavly_test?schema=public
+      INVITE_TOKEN_PEPPER: docker-test-invite-token-pepper-32chars-minimum
+      SEED_ADMIN_EMAIL: admin@utsavly.local
+      SEED_ADMIN_PASSWORD: AdminPassword123!
+    command:
+      - sh
+      - -c
+      - npx --no-install prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/prisma/seed.js
+    networks:
+      - utsavly_test_net
+
+  api-test:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: runner
+    restart: unless-stopped
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+      migrate-test:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://utsavly_test:utsavly_docker_test_db_pass_2026@postgres-test:5432/utsavly_test?schema=public
+      APP_URL: http://localhost:13000
+      PUBLIC_APP_URL: http://localhost:13000
+      JWT_ACCESS_SECRET: docker-test-jwt-access-secret-32chars-minimum-01
+      JWT_REFRESH_SECRET: docker-test-jwt-refresh-secret-32chars-minimum-02
+      INVITE_TOKEN_PEPPER: docker-test-invite-token-pepper-32chars-minimum
+      CSRF_COOKIE_SECRET: docker-test-csrf-cookie-secret-32chars-minimum-03
+      STORAGE_DRIVER: local
+      UPLOAD_MAX_BYTES: 5242880
+      EMAIL_PROVIDER: console
+      EMAIL_FROM: Utsavly <noreply@utsavly.local>
+      WHATSAPP_PROVIDER: none
+      ENABLE_SWAGGER: "false"
+      THROTTLE_TTL_SECONDS: 60
+      THROTTLE_LIMIT: 500
+    volumes:
+      - utsavly_test_uploads_data:/app/apps/api/uploads
+    networks:
+      - utsavly_test_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      start_period: 15s
+      retries: 10
+
+  web-test:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api-test:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      API_URL: http://api-test:4000
+      INTERNAL_API_URL: http://api-test:4000
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_APP_URL: http://localhost:13000
+    ports:
+      - "13000:3000"
+    networks:
+      - utsavly_test_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      start_period: 15s
+      retries: 10
+
+networks:
+  utsavly_test_net:
+    driver: bridge
+
+volumes:
+  utsavly_test_pg_data:
+  utsavly_test_uploads_data:

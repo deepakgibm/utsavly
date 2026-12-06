@@ -1,0 +1,681 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  GoneException,
+  Injectable,
+  Module,
+  NotFoundException,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { EventStatus, GiftIntentType, InvitationStatus, Prisma } from '@prisma/client';
+import {
+  CollaboratorPermission,
+  CoverAspectPreset,
+  CoverFitMode,
+  CoverImageLayout,
+  normalizeCoverImageSettings,
+} from '@utsavly/shared';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { AuditService } from '../audit/audit.service';
+import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
+import { RequireEventPermissions } from '../common/decorators/auth.decorators';
+import { EventAccessGuard } from '../common/guards/event-access.guard';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { hashTokenWithPepper } from '../common/utils/crypto.util';
+import { PrismaService } from '../prisma/prisma.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.module';
+
+class CoverImageSettingsDto {
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  originalImageUrl?: string | null;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  focalX?: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  @IsOptional()
+  focalY?: number;
+
+  @IsNumber()
+  @Min(1)
+  @Max(3)
+  @IsOptional()
+  zoom?: number;
+
+  @IsNumber()
+  @Min(0)
+  @Max(360)
+  @IsOptional()
+  rotation?: number;
+
+  @IsIn(['fill', 'fit'])
+  @IsOptional()
+  fitMode?: CoverFitMode;
+
+  @IsIn(['full-hero', 'portrait-hero', 'framed', 'background'])
+  @IsOptional()
+  layout?: CoverImageLayout;
+
+  @IsIn(['auto', 'landscape', 'portrait', 'square'])
+  @IsOptional()
+  aspectPreset?: CoverAspectPreset;
+
+  @IsInt()
+  @Min(1)
+  @Max(20000)
+  @IsOptional()
+  naturalWidth?: number | null;
+
+  @IsInt()
+  @Min(1)
+  @Max(20000)
+  @IsOptional()
+  naturalHeight?: number | null;
+
+  @IsBoolean()
+  @IsOptional()
+  autoDetectedFocal?: boolean;
+
+  @IsInt()
+  @Min(0)
+  @Max(50)
+  @IsOptional()
+  detectedFaceCount?: number;
+}
+
+function assertPersistentImageUrl(url?: string | null, fieldName = 'coverImageUrl') {
+  if (!url) return;
+  const trimmed = url.trim().toLowerCase();
+  if (trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+    throw new BadRequestException(
+      `${fieldName} cannot store temporary browser object or inline data URLs`,
+    );
+  }
+}
+
+class UpdateInvitationDesignDto {
+  @IsUUID()
+  @IsOptional()
+  themeId?: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  @IsOptional()
+  headline?: string;
+
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  subheadline?: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(2500)
+  @IsOptional()
+  invitationMessage?: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(160)
+  @IsOptional()
+  coupleOrHostNames?: string;
+
+  @IsString()
+  @MaxLength(400)
+  @IsOptional()
+  familyBlessings?: string;
+
+  @IsObject()
+  @IsOptional()
+  customPalette?: Record<string, string>;
+
+  @IsObject()
+  @IsOptional()
+  customFonts?: Record<string, string>;
+
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  coverImageUrl?: string | null;
+
+  @ValidateNested()
+  @Type(() => CoverImageSettingsDto)
+  @IsOptional()
+  coverImageSettings?: CoverImageSettingsDto | null;
+
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  galleryImageUrls?: string[];
+
+  @IsObject()
+  @IsOptional()
+  visibleSections?: Record<string, boolean>;
+}
+
+@Injectable()
+export class InvitationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
+    private readonly audit: AuditService,
+    private readonly subscriptions: SubscriptionsService,
+  ) {}
+
+  private get pepper(): string {
+    return (
+      this.config.get<string>('INVITE_TOKEN_PEPPER') ||
+      'utsavly-dev-invite-token-pepper-32chars'
+    );
+  }
+
+  async getDesign(eventId: string) {
+    const design = await this.prisma.invitationDesign.findUnique({
+      where: { eventId },
+      include: {
+        theme: true,
+        event: {
+          include: {
+            functions: {
+              where: { deletedAt: null },
+              orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
+            },
+            venues: { where: { deletedAt: null } },
+            announcements: {
+              where: { deletedAt: null, isPublished: true },
+              orderBy: { publishedAt: 'desc' },
+            },
+            giftItems: {
+              where: { deletedAt: null, isVisible: true },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        },
+      },
+    });
+    if (!design) throw new NotFoundException('Invitation design not found');
+    return design;
+  }
+
+  async updateDesign(eventId: string, user: AuthUser, dto: UpdateInvitationDesignDto) {
+    const existing = await this.prisma.invitationDesign.findUnique({
+      where: { eventId },
+      include: { theme: true },
+    });
+    if (!existing) throw new NotFoundException('Invitation design not found');
+
+    if (dto.themeId && dto.themeId !== existing.themeId) {
+      const theme = await this.prisma.invitationTheme.findUnique({ where: { id: dto.themeId } });
+      if (!theme || !theme.isActive) {
+        throw new BadRequestException('Selected theme is unavailable');
+      }
+      if (theme.isPremium) {
+        await this.subscriptions.assertCanUsePremiumTheme(eventId, user.id);
+      }
+    }
+
+    assertPersistentImageUrl(dto.coverImageUrl, 'coverImageUrl');
+    assertPersistentImageUrl(
+      dto.coverImageSettings?.originalImageUrl,
+      'coverImageSettings.originalImageUrl',
+    );
+
+    const nextCoverImageUrl =
+      dto.coverImageUrl !== undefined ? dto.coverImageUrl?.trim() || null : existing.coverImageUrl;
+
+    const normalizedCoverSettings =
+      dto.coverImageSettings === null || nextCoverImageUrl === null
+        ? null
+        : dto.coverImageSettings !== undefined
+          ? normalizeCoverImageSettings(dto.coverImageSettings, nextCoverImageUrl)
+          : undefined;
+
+    const updated = await this.prisma.invitationDesign.update({
+      where: { eventId },
+      data: {
+        ...(dto.themeId !== undefined ? { themeId: dto.themeId } : {}),
+        ...(dto.headline !== undefined ? { headline: dto.headline.trim() } : {}),
+        ...(dto.subheadline !== undefined ? { subheadline: dto.subheadline?.trim() || null } : {}),
+        ...(dto.invitationMessage !== undefined
+          ? { invitationMessage: dto.invitationMessage.trim() }
+          : {}),
+        ...(dto.coupleOrHostNames !== undefined
+          ? { coupleOrHostNames: dto.coupleOrHostNames.trim() }
+          : {}),
+        ...(dto.familyBlessings !== undefined
+          ? { familyBlessings: dto.familyBlessings?.trim() || null }
+          : {}),
+        ...(dto.customPalette !== undefined
+          ? { customPalette: dto.customPalette as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.customFonts !== undefined
+          ? { customFonts: dto.customFonts as Prisma.InputJsonValue }
+          : {}),
+        ...(dto.coverImageUrl !== undefined ? { coverImageUrl: nextCoverImageUrl } : {}),
+        ...(normalizedCoverSettings !== undefined
+          ? {
+              coverImageSettings:
+                normalizedCoverSettings === null
+                  ? Prisma.JsonNull
+                  : (normalizedCoverSettings as unknown as Prisma.InputJsonValue),
+            }
+          : {}),
+        ...(dto.galleryImageUrls !== undefined ? { galleryImageUrls: dto.galleryImageUrls } : {}),
+        ...(dto.visibleSections !== undefined
+          ? { visibleSections: dto.visibleSections as Prisma.InputJsonValue }
+          : {}),
+      },
+      include: { theme: true },
+    });
+
+    await this.audit.log({
+      actorUserId: user.id,
+      eventId,
+      action: 'INVITATION_DESIGN_UPDATED',
+      entityType: 'InvitationDesign',
+      entityId: updated.id,
+    });
+
+    return updated;
+  }
+
+  async publish(eventId: string, userId: string) {
+    const design = await this.prisma.invitationDesign.findUnique({
+      where: { eventId },
+      include: { theme: true },
+    });
+    if (!design) throw new NotFoundException('Invitation design not found');
+
+    const snapshot = {
+      themeSlug: design.theme.slug,
+      themeName: design.theme.name,
+      headline: design.headline,
+      subheadline: design.subheadline,
+      invitationMessage: design.invitationMessage,
+      coupleOrHostNames: design.coupleOrHostNames,
+      familyBlessings: design.familyBlessings,
+      customPalette: design.customPalette ?? design.theme.defaultPalette,
+      customFonts: design.customFonts ?? design.theme.defaultFonts,
+      coverImageUrl: design.coverImageUrl,
+      coverImageSettings: design.coverImageSettings,
+      galleryImageUrls: design.galleryImageUrls,
+      visibleSections: design.visibleSections,
+    };
+
+    const [updatedDesign] = await this.prisma.$transaction([
+      this.prisma.invitationDesign.update({
+        where: { eventId },
+        data: {
+          isPublished: true,
+          publishedAt: new Date(),
+          publishedSnapshot: snapshot as Prisma.InputJsonValue,
+        },
+        include: { theme: true },
+      }),
+      this.prisma.event.update({
+        where: { id: eventId },
+        data: { status: EventStatus.PUBLISHED },
+      }),
+    ]);
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'INVITATION_PUBLISHED',
+      entityType: 'InvitationDesign',
+      entityId: design.id,
+    });
+
+    return updatedDesign;
+  }
+
+  async unpublish(eventId: string, userId: string) {
+    const [updatedDesign] = await this.prisma.$transaction([
+      this.prisma.invitationDesign.update({
+        where: { eventId },
+        data: { isPublished: false },
+        include: { theme: true },
+      }),
+      this.prisma.event.update({
+        where: { id: eventId },
+        data: { status: EventStatus.DRAFT },
+      }),
+    ]);
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'INVITATION_UNPUBLISHED',
+      entityType: 'InvitationDesign',
+      entityId: updatedDesign.id,
+    });
+
+    return updatedDesign;
+  }
+
+  async resolvePublicGuestInvitation(rawToken: string) {
+    const tokenHash = hashTokenWithPepper(rawToken, this.pepper);
+    const household = await this.prisma.guestHousehold.findUnique({
+      where: { tokenHash },
+      include: {
+        members: { orderBy: { createdAt: 'asc' } },
+        rsvp: { include: { functionRsvps: true } },
+        event: {
+          include: {
+            invitationDesign: { include: { theme: true } },
+            functions: {
+              where: { deletedAt: null, isPublished: true },
+              include: { venue: true },
+              orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
+            },
+            venues: { where: { deletedAt: null } },
+            announcements: {
+              where: { deletedAt: null, isPublished: true },
+              orderBy: { publishedAt: 'desc' },
+              take: 10,
+            },
+            giftItems: {
+              where: { deletedAt: null, isVisible: true },
+              include: {
+                intents: {
+                  select: {
+                    householdId: true,
+                    intentType: true,
+                    pledgeAmount: true,
+                  },
+                },
+              },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    if (!household || household.deletedAt) {
+      throw new NotFoundException('Invitation not found');
+    }
+    if (household.tokenRevokedAt) {
+      throw new GoneException('This invitation link has been revoked by the host');
+    }
+    if (household.tokenExpiresAt && household.tokenExpiresAt < new Date()) {
+      throw new GoneException('This invitation link has expired');
+    }
+
+    const event = household.event;
+    if (
+      event.deletedAt ||
+      event.status !== EventStatus.PUBLISHED ||
+      !event.invitationDesign?.isPublished
+    ) {
+      throw new NotFoundException('This invitation is not currently published');
+    }
+
+    // Measurable open tracking: only mark OPENED when genuinely loaded by guest token endpoint
+    const now = new Date();
+    await this.prisma.guestHousehold.update({
+      where: { id: household.id },
+      data: {
+        firstOpenedAt: household.firstOpenedAt ?? now,
+        lastOpenedAt: now,
+        ...(household.invitationStatus === InvitationStatus.NOT_SENT ||
+        household.invitationStatus === InvitationStatus.SENT
+          ? { invitationStatus: InvitationStatus.OPENED }
+          : {}),
+      },
+    });
+
+    // Audience filtering for functions
+    const permittedFunctions = event.functions
+      .filter((fn) => {
+        if (!fn.audienceGroups || fn.audienceGroups.length === 0) return true;
+        return (
+          fn.audienceGroups.includes(household.guestGroup) ||
+          (household.familySide ? fn.audienceGroups.includes(household.familySide) : false)
+        );
+      })
+      .map((fn) => ({
+        id: fn.id,
+        title: fn.title,
+        description: fn.description,
+        functionDate: fn.functionDate,
+        startTime: fn.startTime,
+        endTime: fn.endTime,
+        venueName: fn.venueName || fn.venue?.name || null,
+        address: fn.address || fn.venue?.addressLine || null,
+        googleMapsUrl: fn.googleMapsUrl || fn.venue?.googleMapsUrl || null,
+        dressCode: fn.dressCode,
+        imageUrl: fn.imageUrl,
+        publishedNotes: fn.publishedNotes,
+      }));
+
+    // Strict guest-facing DTO: serve publishedSnapshot so unpublished draft edits never leak
+    const design = event.invitationDesign;
+    const snap = (design.publishedSnapshot as Record<string, unknown> | null) || null;
+    const effectiveDeadline = event.rsvpReopenedUntil || event.rsvpDeadline;
+    const canSubmitRsvp =
+      event.rsvpEnabled && (!effectiveDeadline || effectiveDeadline > now);
+
+    return {
+      event: {
+        id: event.id,
+        eventType: event.eventType,
+        title: event.title,
+        subtitle: event.subtitle,
+        hostNames: event.hostNames,
+        honoreePrimaryName: event.honoreePrimaryName,
+        honoreeSecondaryName: event.honoreeSecondaryName,
+        familyNames: event.familyNames,
+        description: event.description,
+        startDate: event.startDate,
+        endDate: event.endDate,
+        timezone: event.timezone,
+        city: event.city,
+        primaryVenueName: event.primaryVenueName,
+        travelNotes: event.travelNotes,
+        guestContactPhone: event.guestContactPhone,
+        guestContactEmail: event.guestContactEmail,
+        rsvpEnabled: event.rsvpEnabled,
+        rsvpDeadline: effectiveDeadline,
+        canSubmitRsvp,
+        allowAdultsChildren: event.allowAdultsChildren,
+        attendeeNamesOptional: event.attendeeNamesOptional,
+        maybeResponseEnabled: event.maybeResponseEnabled,
+      },
+      design: {
+        themeSlug: (snap?.themeSlug as string) || design.theme.slug,
+        themeName: (snap?.themeName as string) || design.theme.name,
+        headline: (snap?.headline as string) || design.headline,
+        subheadline:
+          snap && 'subheadline' in snap
+            ? (snap.subheadline as string | null)
+            : design.subheadline,
+        invitationMessage: (snap?.invitationMessage as string) || design.invitationMessage,
+        coupleOrHostNames: (snap?.coupleOrHostNames as string) || design.coupleOrHostNames,
+        familyBlessings:
+          snap && 'familyBlessings' in snap
+            ? (snap.familyBlessings as string | null)
+            : design.familyBlessings,
+        customPalette:
+          (snap?.customPalette as Record<string, string>) ??
+          design.customPalette ??
+          design.theme.defaultPalette,
+        customFonts:
+          (snap?.customFonts as Record<string, string>) ??
+          design.customFonts ??
+          design.theme.defaultFonts,
+        coverImageUrl:
+          snap && 'coverImageUrl' in snap
+            ? (snap.coverImageUrl as string | null)
+            : design.coverImageUrl,
+        coverImageSettings:
+          snap && 'coverImageSettings' in snap
+            ? (snap.coverImageSettings as Record<string, unknown> | null)
+            : (design.coverImageSettings as Record<string, unknown> | null),
+        galleryImageUrls: (snap?.galleryImageUrls as string[]) ?? design.galleryImageUrls,
+        visibleSections:
+          (snap?.visibleSections as Record<string, boolean>) ?? design.visibleSections,
+      },
+      household: {
+        id: household.id,
+        householdName: household.householdName,
+        maxAttendees: household.maxAttendees,
+        guestGroup: household.guestGroup,
+        members: household.members.map((m) => ({
+          id: m.id,
+          fullName: m.fullName,
+          isChild: m.isChild,
+        })),
+      },
+      rsvp: household.rsvp
+        ? {
+            status: household.rsvp.status,
+            adultsCount: household.rsvp.adultsCount,
+            childrenCount: household.rsvp.childrenCount,
+            attendeeNames: household.rsvp.attendeeNames,
+            guestMessage: household.rsvp.guestMessage,
+            respondedAt: household.rsvp.respondedAt,
+            functionRsvps: household.rsvp.functionRsvps.map((fr) => ({
+              functionId: fr.functionId,
+              attending: fr.attending,
+            })),
+          }
+        : null,
+      functions: permittedFunctions,
+      venues: event.venues.map((v) => ({
+        id: v.id,
+        name: v.name,
+        addressLine: v.addressLine,
+        city: v.city,
+        state: v.state,
+        googleMapsUrl: v.googleMapsUrl,
+        landmark: v.landmark,
+        parkingNotes: v.parkingNotes,
+      })),
+      announcements: event.announcements.map((a) => ({
+        id: a.id,
+        title: a.title,
+        message: a.message,
+        publishedAt: a.publishedAt,
+      })),
+      gifts: event.giftItems.map((g) => {
+        const reservedCount = g.intents.filter(
+          (i) => i.intentType === GiftIntentType.RESERVED || i.intentType === GiftIntentType.PLEDGED,
+        ).length;
+        const myIntent = g.intents.find((i) => i.householdId === household.id) || null;
+        return {
+          id: g.id,
+          title: g.title,
+          description: g.description,
+          imageUrl: g.imageUrl,
+          category: g.category,
+          targetAmount: g.targetAmount ? Number(g.targetAmount) : null,
+          currency: g.currency,
+          externalUrl: g.externalUrl,
+          quantity: g.quantity,
+          allowMultiplePledges: g.allowMultiplePledges,
+          reservedCount,
+          isFullyReserved: !g.allowMultiplePledges && reservedCount >= g.quantity,
+          myIntent: myIntent
+            ? {
+                intentType: myIntent.intentType,
+                pledgeAmount: myIntent.pledgeAmount ? Number(myIntent.pledgeAmount) : null,
+              }
+            : null,
+        };
+      }),
+    };
+  }
+}
+
+@ApiTags('Invitations')
+@Controller('events/:eventId/invitation')
+@UseGuards(JwtAuthGuard, EventAccessGuard)
+@ApiBearerAuth()
+export class InvitationsController {
+  constructor(private readonly invitationsService: InvitationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Get event invitation design and preview context' })
+  getDesign(@Param('eventId') eventId: string) {
+    return this.invitationsService.getDesign(eventId);
+  }
+
+  @Patch()
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Save invitation design draft changes' })
+  updateDesign(
+    @Param('eventId') eventId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateInvitationDesignDto,
+  ) {
+    return this.invitationsService.updateDesign(eventId, user, dto);
+  }
+
+  @Post('publish')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Publish invitation and make event live for guests' })
+  publish(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
+    return this.invitationsService.publish(eventId, user.id);
+  }
+
+  @Post('unpublish')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Unpublish invitation back to draft' })
+  unpublish(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
+    return this.invitationsService.unpublish(eventId, user.id);
+  }
+}
+
+@ApiTags('Public Guest Invitation')
+@Controller('public/invite')
+export class PublicInvitationController {
+  constructor(private readonly invitationsService: InvitationsService) {}
+
+  @Get(':token')
+  @Throttle({ default: { limit: 2000, ttl: 60000 } })
+  @ApiOperation({ summary: 'Load guest-facing invitation via secure household token (no login)' })
+  getPublicInvitation(@Param('token') token: string) {
+    return this.invitationsService.resolvePublicGuestInvitation(token);
+  }
+}
+
+@Module({
+  controllers: [InvitationsController, PublicInvitationController],
+  providers: [InvitationsService],
+  exports: [InvitationsService],
+})
+export class InvitationsModule {}

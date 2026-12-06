@@ -1,0 +1,652 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlatformRole {
+  USER
+  ADMIN
+}
+
+enum PlanTier {
+  FREE
+  PREMIUM
+  PROFESSIONAL
+}
+
+enum EventTypeSlug {
+  WEDDING
+  BIRTHDAY
+  ANNIVERSARY
+  ENGAGEMENT
+  BABY_SHOWER
+  HOUSEWARMING
+  CORPORATE_EVENT
+  OTHER
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  MODERATED
+}
+
+enum EventMemberRole {
+  OWNER
+  COLLABORATOR
+}
+
+enum InvitationStatus {
+  NOT_SENT
+  SENT
+  OPENED
+  RESPONDED
+}
+
+enum RsvpStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  MAYBE
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum GiftIntentType {
+  INTERESTED
+  RESERVED
+  PLEDGED
+}
+
+enum NotificationChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  NOT_CONFIGURED
+}
+
+enum AbuseReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+model PlanConfig {
+  id                     String   @id @default(uuid()) @db.Uuid
+  tier                   PlanTier @unique
+  displayName            String
+  description            String?
+  maxActiveEvents        Int      @default(2)
+  maxHouseholdsPerEvent  Int      @default(75)
+  maxCollaborators       Int      @default(1)
+  maxMediaStorageMb      Int      @default(50)
+  allowPremiumThemes     Boolean  @default(false)
+  allowCustomSlug        Boolean  @default(false)
+  allowAdvancedReports   Boolean  @default(false)
+  isActive               Boolean  @default(true)
+  createdAt              DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model User {
+  id                  String        @id @default(uuid()) @db.Uuid
+  email               String        @unique
+  phone               String?
+  fullName            String
+  passwordHash        String
+  role                    PlatformRole  @default(USER)
+  planTier                PlanTier      @default(FREE)
+  subscriptionPlanCode    String        @default("FREE")
+  subscriptionStatus      String        @default("ACTIVE")
+  subscriptionActivatedAt DateTime?     @db.Timestamptz(3)
+  subscriptionExpiresAt   DateTime?     @db.Timestamptz(3)
+  subscriptionAutoRenew   Boolean       @default(false)
+  emailVerifiedAt         DateTime?     @db.Timestamptz(3)
+  phoneVerifiedAt     DateTime?     @db.Timestamptz(3)
+  verificationToken   String?
+  isSuspended         Boolean       @default(false)
+  suspensionReason    String?
+  lastLoginAt         DateTime?     @db.Timestamptz(3)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?     @db.Timestamptz(3)
+
+  refreshTokens       RefreshToken[]
+  ownedEvents         Event[]       @relation("EventOwner")
+  eventMemberships    EventMember[]
+  assignedTasks       PlanningTask[] @relation("TaskAssignee")
+  createdTasks        PlanningTask[] @relation("TaskCreator")
+  mediaAssets         MediaAsset[]
+  auditLogs           AuditLog[]    @relation("AuditActor")
+  abuseReports        AbuseReport[] @relation("ReportCreator")
+
+  @@index([email])
+  @@index([role])
+  @@index([deletedAt])
+}
+
+model RefreshToken {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model EventTemplate {
+  id                String        @id @default(uuid()) @db.Uuid
+  slug              String        @unique
+  eventType         EventTypeSlug
+  name              String
+  description       String
+  defaultFunctions  Json          @default("[]")
+  defaultCategories Json          @default("[]")
+  configSchema      Json          @default("{}")
+  isActive          Boolean       @default(true)
+  sortOrder         Int           @default(0)
+  createdAt         DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @db.Timestamptz(3)
+
+  events            Event[]
+
+  @@index([eventType, isActive])
+}
+
+model InvitationTheme {
+  id              String        @id @default(uuid()) @db.Uuid
+  slug            String        @unique
+  name            String
+  category        EventTypeSlug
+  description     String
+  previewImageUrl String?
+  isPremium       Boolean       @default(false)
+  isActive        Boolean       @default(true)
+  defaultPalette  Json
+  defaultFonts    Json
+  layoutConfig    Json
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+
+  designs         InvitationDesign[]
+
+  @@index([category, isActive])
+}
+
+model Event {
+  id                   String        @id @default(uuid()) @db.Uuid
+  ownerId              String        @db.Uuid
+  templateId           String?       @db.Uuid
+  eventType            EventTypeSlug @default(WEDDING)
+  slug                 String        @unique
+  title                String
+  subtitle             String?
+  hostNames            String
+  honoreePrimaryName   String?
+  honoreeSecondaryName String?
+  familyNames          String?
+  description          String?
+  startDate            DateTime      @db.Timestamptz(3)
+  endDate              DateTime      @db.Timestamptz(3)
+  timezone             String        @default("Asia/Kolkata")
+  city                 String?
+  primaryVenueName     String?
+  coverImageUrl        String?
+  status               EventStatus   @default(DRAFT)
+  moderationReason     String?
+  rsvpEnabled          Boolean       @default(true)
+  rsvpDeadline         DateTime?     @db.Timestamptz(3)
+  rsvpReopenedUntil    DateTime?     @db.Timestamptz(3)
+  defaultMaxGuests     Int           @default(4)
+  allowAdultsChildren  Boolean       @default(true)
+  attendeeNamesOptional Boolean      @default(true)
+  maybeResponseEnabled Boolean       @default(true)
+  travelNotes          String?
+  guestContactPhone    String?
+  guestContactEmail    String?
+  metadata             Json          @default("{}")
+  createdAt            DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?     @db.Timestamptz(3)
+
+  owner                User               @relation("EventOwner", fields: [ownerId], references: [id])
+  template             EventTemplate?     @relation(fields: [templateId], references: [id])
+  members              EventMember[]
+  invitationDesign     InvitationDesign?
+  venues               Venue[]
+  functions            EventFunction[]
+  households           GuestHousehold[]
+  rsvps                RSVP[]
+  planningCategories   PlanningCategory[]
+  planningTasks        PlanningTask[]
+  giftItems            GiftItem[]
+  announcements        Announcement[]
+  mediaAssets          MediaAsset[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  abuseReports         AbuseReport[]
+
+  @@index([ownerId, deletedAt])
+  @@index([status, deletedAt])
+  @@index([eventType])
+}
+
+model EventMember {
+  id           String          @id @default(uuid()) @db.Uuid
+  eventId      String          @db.Uuid
+  userId       String?         @db.Uuid
+  invitedEmail String
+  role         EventMemberRole @default(COLLABORATOR)
+  permissions  String[]        @default([])
+  inviteStatus String          @default("PENDING")
+  acceptedAt   DateTime?       @db.Timestamptz(3)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+
+  event        Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([eventId, invitedEmail])
+  @@index([userId])
+  @@index([eventId])
+}
+
+model InvitationDesign {
+  id                   String          @id @default(uuid()) @db.Uuid
+  eventId              String          @unique @db.Uuid
+  themeId              String          @db.Uuid
+  isPublished          Boolean         @default(false)
+  publishedAt          DateTime?       @db.Timestamptz(3)
+  headline             String
+  subheadline          String?
+  invitationMessage    String
+  coupleOrHostNames    String
+  familyBlessings      String?
+  customPalette        Json?
+  customFonts          Json?
+  coverImageUrl        String?
+  coverImageSettings   Json?
+  galleryImageUrls     String[]        @default([])
+  visibleSections      Json            @default("{\"hero\":true,\"story\":true,\"functions\":true,\"venue\":true,\"travel\":true,\"rsvp\":true,\"wishlist\":true,\"announcements\":true,\"contacts\":true}")
+  draftPayload         Json?
+  publishedSnapshot    Json?
+  createdAt            DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(3)
+
+  event                Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  theme                InvitationTheme @relation(fields: [themeId], references: [id])
+
+  @@index([themeId])
+}
+
+model Venue {
+  id            String          @id @default(uuid()) @db.Uuid
+  eventId       String          @db.Uuid
+  name          String
+  addressLine   String
+  city          String?
+  state         String?
+  postalCode    String?
+  country       String?         @default("India")
+  googleMapsUrl String?
+  landmark      String?
+  parkingNotes  String?
+  createdAt     DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?       @db.Timestamptz(3)
+
+  event         Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  functions     EventFunction[]
+
+  @@index([eventId, deletedAt])
+}
+
+model EventFunction {
+  id              String         @id @default(uuid()) @db.Uuid
+  eventId         String         @db.Uuid
+  venueId         String?        @db.Uuid
+  title           String
+  description     String?
+  functionDate    DateTime       @db.Timestamptz(3)
+  startTime       String
+  endTime         String?
+  venueName       String?
+  address         String?
+  googleMapsUrl   String?
+  dressCode       String?
+  imageUrl        String?
+  audienceGroups  String[]       @default([])
+  publishedNotes  String?
+  isPublished     Boolean        @default(true)
+  sortOrder       Int            @default(0)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?      @db.Timestamptz(3)
+
+  event           Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  venue           Venue?         @relation(fields: [venueId], references: [id], onDelete: SetNull)
+  functionRsvps   FunctionRSVP[]
+  planningTasks   PlanningTask[]
+
+  @@index([eventId, functionDate, deletedAt])
+}
+
+model GuestHousehold {
+  id                  String               @id @default(uuid()) @db.Uuid
+  eventId             String               @db.Uuid
+  householdName       String
+  primaryContactName  String?
+  phone               String?
+  email               String?
+  familySide          String?
+  guestGroup          String               @default("Friends")
+  maxAttendees        Int                  @default(2)
+  internalNotes       String?
+  invitationStatus    InvitationStatus     @default(NOT_SENT)
+  tokenHash           String?              @unique
+  encryptedToken      String?
+  tokenIssuedAt       DateTime?            @db.Timestamptz(3)
+  tokenExpiresAt      DateTime?            @db.Timestamptz(3)
+  tokenRevokedAt      DateTime?            @db.Timestamptz(3)
+  firstOpenedAt       DateTime?            @db.Timestamptz(3)
+  lastOpenedAt        DateTime?            @db.Timestamptz(3)
+  whatsappConsent     Boolean              @default(true)
+  emailConsent        Boolean              @default(true)
+  createdAt           DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?            @db.Timestamptz(3)
+
+  event               Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members             GuestMember[]
+  deliveries          InvitationDelivery[]
+  rsvp                RSVP?
+  giftIntents         GiftIntent[]
+  notifications       Notification[]
+
+  @@index([eventId, deletedAt])
+  @@index([eventId, guestGroup])
+  @@index([eventId, phone])
+  @@index([eventId, email])
+}
+
+model GuestMember {
+  id            String         @id @default(uuid()) @db.Uuid
+  householdId   String         @db.Uuid
+  fullName      String
+  isChild       Boolean        @default(false)
+  ageGroup      String         @default("ADULT")
+  dietaryNotes  String?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+
+  household     GuestHousehold @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+}
+
+model InvitationDelivery {
+  id              String              @id @default(uuid()) @db.Uuid
+  householdId     String              @db.Uuid
+  channel         NotificationChannel
+  status          NotificationStatus  @default(NOT_CONFIGURED)
+  recipient       String?
+  providerRef     String?
+  errorMessage    String?
+  dispatchedAt    DateTime?           @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+
+  household       GuestHousehold      @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@index([householdId])
+}
+
+model RSVP {
+  id                String         @id @default(uuid()) @db.Uuid
+  eventId           String         @db.Uuid
+  householdId       String         @unique @db.Uuid
+  status            RsvpStatus     @default(PENDING)
+  adultsCount       Int            @default(0)
+  childrenCount     Int            @default(0)
+  attendeeNames     String[]       @default([])
+  guestMessage      String?
+  submittedByGuest  Boolean        @default(false)
+  lastModifiedBy    String?
+  respondedAt       DateTime?      @db.Timestamptz(3)
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+
+  event             Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  household         GuestHousehold @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  functionRsvps     FunctionRSVP[]
+
+  @@index([eventId, status])
+}
+
+model FunctionRSVP {
+  id            String        @id @default(uuid()) @db.Uuid
+  rsvpId        String        @db.Uuid
+  functionId    String        @db.Uuid
+  attending     Boolean       @default(true)
+  adultsCount   Int           @default(0)
+  childrenCount Int           @default(0)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  rsvp          RSVP          @relation(fields: [rsvpId], references: [id], onDelete: Cascade)
+  eventFunction EventFunction @relation(fields: [functionId], references: [id], onDelete: Cascade)
+
+  @@unique([rsvpId, functionId])
+  @@index([functionId])
+}
+
+model PlanningCategory {
+  id        String         @id @default(uuid()) @db.Uuid
+  eventId   String         @db.Uuid
+  name      String
+  sortOrder Int            @default(0)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tasks     PlanningTask[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model PlanningTask {
+  id             String            @id @default(uuid()) @db.Uuid
+  eventId        String            @db.Uuid
+  categoryId     String?           @db.Uuid
+  functionId     String?           @db.Uuid
+  assignedUserId String?           @db.Uuid
+  createdById    String?           @db.Uuid
+  assignedName   String?
+  title          String
+  description    String?
+  dueDate        DateTime?         @db.Timestamptz(3)
+  priority       TaskPriority      @default(MEDIUM)
+  status         TaskStatus        @default(TODO)
+  privateNotes   String?
+  completedAt    DateTime?         @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?         @db.Timestamptz(3)
+
+  event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category       PlanningCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  eventFunction  EventFunction?    @relation(fields: [functionId], references: [id], onDelete: SetNull)
+  assignedUser   User?             @relation("TaskAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  createdBy      User?             @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([eventId, status, deletedAt])
+  @@index([eventId, dueDate])
+}
+
+model GiftItem {
+  id                   String       @id @default(uuid()) @db.Uuid
+  eventId              String       @db.Uuid
+  title                String
+  description          String?
+  imageUrl             String?
+  category             String       @default("Custom")
+  targetAmount         Decimal?     @db.Decimal(12, 2)
+  currency             String       @default("INR")
+  externalUrl          String?
+  isVisible            Boolean      @default(true)
+  quantity             Int          @default(1)
+  allowMultiplePledges Boolean      @default(false)
+  sortOrder            Int          @default(0)
+  createdAt            DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime     @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?    @db.Timestamptz(3)
+
+  event                Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  intents              GiftIntent[]
+
+  @@index([eventId, isVisible, deletedAt])
+}
+
+model GiftIntent {
+  id            String         @id @default(uuid()) @db.Uuid
+  giftItemId    String         @db.Uuid
+  householdId   String         @db.Uuid
+  intentType    GiftIntentType
+  pledgeAmount  Decimal?       @db.Decimal(12, 2)
+  note          String?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+
+  giftItem      GiftItem       @relation(fields: [giftItemId], references: [id], onDelete: Cascade)
+  household     GuestHousehold @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([giftItemId, householdId])
+  @@index([giftItemId, intentType])
+}
+
+model Announcement {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventId     String    @db.Uuid
+  title       String
+  message     String
+  isPublished Boolean   @default(true)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  event       Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, isPublished, deletedAt])
+}
+
+model MediaAsset {
+  id          String    @id @default(uuid()) @db.Uuid
+  eventId     String?   @db.Uuid
+  userId      String    @db.Uuid
+  fileName    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String
+  publicUrl   String
+  purpose     String    @default("general")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  event       Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, deletedAt])
+  @@index([userId])
+}
+
+model Notification {
+  id           String              @id @default(uuid()) @db.Uuid
+  eventId      String?             @db.Uuid
+  householdId  String?             @db.Uuid
+  channel      NotificationChannel
+  templateKey  String
+  recipient    String
+  subject      String?
+  bodyPreview  String
+  status       NotificationStatus  @default(QUEUED)
+  provider     String              @default("console")
+  providerRef  String?
+  errorMessage String?
+  sentAt       DateTime?           @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @db.Timestamptz(3)
+
+  event        Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  household    GuestHousehold?     @relation(fields: [householdId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  eventId     String?  @db.Uuid
+  action      String
+  entityType  String
+  entityId    String?
+  ipAddress   String?
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  actor       User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  event       Event?   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([action])
+}
+
+model AbuseReport {
+  id          String            @id @default(uuid()) @db.Uuid
+  eventId     String?           @db.Uuid
+  reporterId  String?           @db.Uuid
+  reason      String
+  details     String?
+  status      AbuseReportStatus @default(OPEN)
+  resolution  String?
+  resolvedAt  DateTime?         @db.Timestamptz(3)
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+
+  event       Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  reporter    User?             @relation("ReportCreator", fields: [reporterId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}

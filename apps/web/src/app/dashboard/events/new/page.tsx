@@ -1,0 +1,647 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { DEFAULT_WEDDING_FUNCTIONS, EventTypeSlug } from '@utsavly/shared';
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
+import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
+import { Button, Card, Input, Textarea } from '@/components/ui';
+import { apiFetch } from '@/lib/api';
+
+const EVENT_TYPES: Array<{ value: EventTypeSlug; label: string; desc: string }> = [
+  { value: EventTypeSlug.WEDDING, label: 'Wedding', desc: 'Multi-function ceremonies, Haldi to Reception' },
+  { value: EventTypeSlug.BIRTHDAY, label: 'Birthday', desc: 'Milestones, kids parties & evening dinners' },
+  { value: EventTypeSlug.ANNIVERSARY, label: 'Anniversary', desc: 'Silver, Golden & intimate family toasts' },
+  { value: EventTypeSlug.ENGAGEMENT, label: 'Engagement', desc: 'Roka, Sagai & ring exchange celebrations' },
+  { value: EventTypeSlug.BABY_SHOWER, label: 'Baby Shower', desc: 'Godh Bharai & daytime family blessings' },
+  { value: EventTypeSlug.HOUSEWARMING, label: 'Housewarming', desc: 'Griha Pravesh puja & welcoming meal' },
+  { value: EventTypeSlug.CORPORATE_EVENT, label: 'Corporate Event', desc: 'Offsites, townhalls & annual galas' },
+  { value: EventTypeSlug.OTHER, label: 'Other / Reunion', desc: 'Custom gatherings and family reunions' },
+];
+
+interface WizardFunctionRow {
+  title: string;
+  description: string;
+  functionDate: string;
+  startTime: string;
+  endTime: string;
+  venueName: string;
+  address: string;
+  googleMapsUrl: string;
+  dressCode: string;
+}
+
+export default function NewEventWizardPage() {
+  const router = useRouter();
+  const { setActiveEventId, refetchEvents } = useDashboardEvent();
+  const [step, setStep] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const defaultStart = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+  const defaultEnd = new Date(Date.now() + 33 * 86400000).toISOString().slice(0, 10);
+
+  const [eventType, setEventType] = useState<EventTypeSlug>(EventTypeSlug.WEDDING);
+  const [title, setTitle] = useState('');
+  const [hostNames, setHostNames] = useState('');
+  const [honoreePrimaryName, setHonoreePrimaryName] = useState('');
+  const [honoreeSecondaryName, setHonoreeSecondaryName] = useState('');
+  const [familyNames, setFamilyNames] = useState('');
+  const [description, setDescription] = useState('');
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(defaultEnd);
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
+  const [city, setCity] = useState('');
+  const [primaryVenueName, setPrimaryVenueName] = useState('');
+  const [coverImageUrl, setCoverImageUrl] = useState('');
+
+  const [functions, setFunctions] = useState<WizardFunctionRow[]>(() =>
+    DEFAULT_WEDDING_FUNCTIONS.map((fn) => {
+      const d = new Date(Date.now() + (30 + fn.offsetDays) * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      return {
+        title: fn.title,
+        description: fn.description,
+        functionDate: d,
+        startTime: fn.startTime,
+        endTime: fn.endTime,
+        venueName: '',
+        address: '',
+        googleMapsUrl: '',
+        dressCode: fn.dressCode,
+      };
+    }),
+  );
+
+  const [themeId, setThemeId] = useState<string>('');
+  const [rsvpEnabled, setRsvpEnabled] = useState(true);
+  const [rsvpDeadline, setRsvpDeadline] = useState('');
+  const [defaultMaxGuests, setDefaultMaxGuests] = useState(4);
+  const [allowAdultsChildren, setAllowAdultsChildren] = useState(true);
+  const [attendeeNamesOptional, setAttendeeNamesOptional] = useState(true);
+  const [maybeResponseEnabled, setMaybeResponseEnabled] = useState(true);
+
+  const { data: themes = [] } = useQuery({
+    queryKey: ['wizard-themes'],
+    queryFn: () =>
+      apiFetch<
+        Array<{
+          id: string;
+          slug: string;
+          name: string;
+          category: string;
+          description: string;
+          previewImageUrl?: string;
+        }>
+      >('/templates/themes', { skipAuth: true }),
+  });
+
+  const handleSelectEventType = (val: EventTypeSlug) => {
+    setEventType(val);
+    if (val === EventTypeSlug.WEDDING) {
+      setFunctions(
+        DEFAULT_WEDDING_FUNCTIONS.map((fn) => ({
+          title: fn.title,
+          description: fn.description,
+          functionDate: startDate,
+          startTime: fn.startTime,
+          endTime: fn.endTime,
+          venueName: primaryVenueName,
+          address: '',
+          googleMapsUrl: '',
+          dressCode: fn.dressCode,
+        })),
+      );
+    } else {
+      setFunctions([
+        {
+          title: 'Main Celebration',
+          description: 'Join us for an unforgettable gathering.',
+          functionDate: startDate,
+          startTime: '18:30',
+          endTime: '22:30',
+          venueName: primaryVenueName,
+          address: '',
+          googleMapsUrl: '',
+          dressCode: 'Festive / Smart Casual',
+        },
+      ]);
+    }
+  };
+
+  const handleSaveDraft = async () => {
+    setError(null);
+    if (!title.trim() || !hostNames.trim()) {
+      setError('Please enter Event Title and Host Names.');
+      setStep(2);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await apiFetch<{ id: string }>('/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          eventType,
+          title,
+          hostNames,
+          honoreePrimaryName: honoreePrimaryName || undefined,
+          honoreeSecondaryName: honoreeSecondaryName || undefined,
+          familyNames: familyNames || undefined,
+          description: description || undefined,
+          startDate: new Date(`${startDate}T09:00:00`).toISOString(),
+          endDate: new Date(`${endDate}T23:00:00`).toISOString(),
+          timezone,
+          city: city || undefined,
+          primaryVenueName: primaryVenueName || undefined,
+          coverImageUrl: coverImageUrl || undefined,
+          themeId: themeId || undefined,
+          rsvpEnabled,
+          rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
+          defaultMaxGuests,
+          allowAdultsChildren,
+          attendeeNamesOptional,
+          maybeResponseEnabled,
+          functions: functions
+            .filter((f) => f.title.trim())
+            .map((f) => ({
+              title: f.title,
+              description: f.description || undefined,
+              functionDate: new Date(`${f.functionDate || startDate}T${f.startTime || '12:00'}:00`).toISOString(),
+              startTime: f.startTime || '18:00',
+              endTime: f.endTime || undefined,
+              venueName: f.venueName || primaryVenueName || undefined,
+              address: f.address || undefined,
+              googleMapsUrl: f.googleMapsUrl || undefined,
+              dressCode: f.dressCode || undefined,
+            })),
+        }),
+      });
+      refetchEvents();
+      setActiveEventId(created.id);
+      router.push('/dashboard/designer');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create event');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const STEP_LABELS = [
+    'Event Type',
+    'Basic Details',
+    'Functions',
+    'Invitation Theme',
+    'Guest Settings',
+    'Review & Save',
+  ];
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
+          Step {step} of 6
+        </p>
+        <h1 className="mt-1 font-serif text-3xl font-semibold text-maroon-900 sm:text-4xl">
+          Create New Celebration
+        </h1>
+      </div>
+
+      {/* Stepper */}
+      <nav aria-label="Wizard Progress">
+        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+          {STEP_LABELS.map((label, idx) => {
+            const num = idx + 1;
+            const current = step === num;
+            const done = step > num;
+            return (
+              <li
+                key={label}
+                aria-current={current ? 'step' : undefined}
+                className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                  current
+                    ? 'border-maroon-800 bg-maroon-800 text-white'
+                    : done
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                      : 'border-ivory-300 bg-white text-ink-500'
+                }`}
+              >
+                {num}. {label}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
+      <Card className="p-6 sm:p-8">
+        {step === 1 && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              What are we celebrating?
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {EVENT_TYPES.map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => handleSelectEventType(t.value)}
+                  className={`rounded-2xl border p-4 text-left transition-colors ${
+                    eventType === t.value
+                      ? 'border-maroon-800 bg-maroon-50 ring-2 ring-maroon-800/30'
+                      : 'border-ivory-300 bg-white hover:bg-ivory-50'
+                  }`}
+                >
+                  <p className="font-serif text-xl font-semibold text-maroon-900">{t.label}</p>
+                  <p className="mt-1 text-xs text-ink-700">{t.desc}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              Basic Event Details
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Event title"
+                required
+                placeholder="e.g., Aarav & Meera Wedding"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <Input
+                label="Host names"
+                required
+                placeholder="e.g., Kapoor & Mehta Families"
+                value={hostNames}
+                onChange={(e) => setHostNames(e.target.value)}
+              />
+              <Input
+                label={eventType === 'WEDDING' ? 'Bride / Groom Name 1' : 'Honoree Name'}
+                placeholder="e.g., Rahul Mehta"
+                value={honoreePrimaryName}
+                onChange={(e) => setHonoreePrimaryName(e.target.value)}
+              />
+              {eventType === 'WEDDING' && (
+                <Input
+                  label="Bride / Groom Name 2"
+                  placeholder="e.g., Priya Kapoor"
+                  value={honoreeSecondaryName}
+                  onChange={(e) => setHonoreeSecondaryName(e.target.value)}
+                />
+              )}
+              <Input
+                label="Start date"
+                type="date"
+                required
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+              <Input
+                label="End date"
+                type="date"
+                required
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+              <Input
+                label="City"
+                placeholder="Jaipur"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+              <Input
+                label="Primary venue"
+                placeholder="Heritage Courtyard"
+                value={primaryVenueName}
+                onChange={(e) => setPrimaryVenueName(e.target.value)}
+              />
+              <Input
+                label="Timezone (IANA)"
+                value={timezone}
+                onChange={(e) => setTimezone(e.target.value)}
+              />
+              <Input
+                label="Cover image URL (optional)"
+                placeholder="/images/hero-indian-wedding.jpg"
+                value={coverImageUrl}
+                onChange={(e) => setCoverImageUrl(e.target.value)}
+              />
+            </div>
+            <Input
+              label="Family names / blessings line"
+              placeholder="Smt. Sunita & Shri Rajesh Kapoor"
+              value={familyNames}
+              onChange={(e) => setFamilyNames(e.target.value)}
+            />
+            <Textarea
+              label="Event description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+                Functions &amp; Ceremonies
+              </h2>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setFunctions((prev) => [
+                    ...prev,
+                    {
+                      title: '',
+                      description: '',
+                      functionDate: startDate,
+                      startTime: '18:00',
+                      endTime: '22:00',
+                      venueName: primaryVenueName,
+                      address: '',
+                      googleMapsUrl: '',
+                      dressCode: '',
+                    },
+                  ])
+                }
+              >
+                <Plus className="h-4 w-4" /> Add Custom Function
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              {functions.map((fn, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-2xl border border-ivory-300 bg-ivory-50/70 p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-maroon-800">
+                      Function #{idx + 1}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove function ${idx + 1}`}
+                      onClick={() =>
+                        setFunctions((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="text-red-700 hover:underline text-xs inline-flex items-center gap-1"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Input
+                      label="Title"
+                      value={fn.title}
+                      onChange={(e) =>
+                        setFunctions((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, title: e.target.value } : row,
+                          ),
+                        )
+                      }
+                    />
+                    <Input
+                      label="Date"
+                      type="date"
+                      value={fn.functionDate}
+                      onChange={(e) =>
+                        setFunctions((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, functionDate: e.target.value } : row,
+                          ),
+                        )
+                      }
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        label="Start"
+                        value={fn.startTime}
+                        onChange={(e) =>
+                          setFunctions((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, startTime: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                      <Input
+                        label="End"
+                        value={fn.endTime}
+                        onChange={(e) =>
+                          setFunctions((prev) =>
+                            prev.map((row, i) =>
+                              i === idx ? { ...row, endTime: e.target.value } : row,
+                            ),
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      label="Venue name"
+                      value={fn.venueName}
+                      onChange={(e) =>
+                        setFunctions((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, venueName: e.target.value } : row,
+                          ),
+                        )
+                      }
+                    />
+                    <Input
+                      label="Dress code"
+                      value={fn.dressCode}
+                      onChange={(e) =>
+                        setFunctions((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, dressCode: e.target.value } : row,
+                          ),
+                        )
+                      }
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              Select Invitation Theme
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {themes.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setThemeId(t.id)}
+                  className={`overflow-hidden rounded-2xl border text-left transition-all ${
+                    themeId === t.id
+                      ? 'border-maroon-800 ring-2 ring-maroon-800'
+                      : 'border-ivory-300 bg-white'
+                  }`}
+                >
+                  <img
+                    src={t.previewImageUrl || '/images/themes/royal-indian.jpg'}
+                    alt={t.name}
+                    className="h-32 w-full object-cover"
+                  />
+                  <div className="p-3.5">
+                    <p className="text-[11px] font-semibold uppercase text-gold-700">{t.category}</p>
+                    <p className="font-serif text-lg font-semibold text-maroon-900">{t.name}</p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              Guest &amp; RSVP Settings
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Default max guests per household"
+                type="number"
+                min={1}
+                max={30}
+                value={defaultMaxGuests}
+                onChange={(e) => setDefaultMaxGuests(Number(e.target.value) || 1)}
+              />
+              <Input
+                label="RSVP deadline (optional)"
+                type="date"
+                value={rsvpDeadline}
+                onChange={(e) => setRsvpDeadline(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2.5 pt-2">
+              {[
+                {
+                  label: 'Enable RSVP collection on guest invitation links',
+                  checked: rsvpEnabled,
+                  onChange: setRsvpEnabled,
+                },
+                {
+                  label: 'Capture Adults and Children separately',
+                  checked: allowAdultsChildren,
+                  onChange: setAllowAdultsChildren,
+                },
+                {
+                  label: 'Make individual attendee names optional during RSVP',
+                  checked: attendeeNamesOptional,
+                  onChange: setAttendeeNamesOptional,
+                },
+                {
+                  label: 'Allow "Maybe" response option',
+                  checked: maybeResponseEnabled,
+                  onChange: setMaybeResponseEnabled,
+                },
+              ].map((opt) => (
+                <label
+                  key={opt.label}
+                  className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-ivory-200 bg-ivory-50 px-4 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    checked={opt.checked}
+                    onChange={(e) => opt.onChange(e.target.checked)}
+                    className="h-4 w-4 accent-maroon-800"
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step === 6 && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              Review &amp; Save Draft
+            </h2>
+            <dl className="grid gap-3 rounded-2xl border border-ivory-200 bg-ivory-50 p-5 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-ink-500">Event Type</dt>
+                <dd className="font-semibold text-maroon-900">{eventType}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Title</dt>
+                <dd className="font-semibold text-maroon-900">{title || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Hosts</dt>
+                <dd className="font-semibold text-maroon-900">{hostNames || '—'}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Dates &amp; Location</dt>
+                <dd className="font-semibold text-maroon-900">
+                  {startDate} to {endDate} • {city || 'City TBD'}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">Functions</dt>
+                <dd className="font-semibold text-maroon-900">
+                  {functions.filter((f) => f.title.trim()).length} functions configured
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-500">RSVP Allowance</dt>
+                <dd className="font-semibold text-maroon-900">
+                  Up to {defaultMaxGuests} guests / household
+                </dd>
+              </div>
+            </dl>
+            <p className="text-xs text-ink-600">
+              Your event will be saved as a Draft so you can refine the invitation design and publish whenever ready.
+            </p>
+          </div>
+        )}
+
+        {/* Navigation buttons */}
+        <div className="mt-8 flex items-center justify-between border-t border-ivory-200 pt-5">
+          <Button
+            variant="outline"
+            disabled={step === 1}
+            onClick={() => setStep((s) => Math.max(1, s - 1))}
+          >
+            <ArrowLeft className="h-4 w-4" /> Previous
+          </Button>
+
+          {step < 6 ? (
+            <Button onClick={() => setStep((s) => Math.min(6, s + 1))}>
+              Next Step <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button onClick={handleSaveDraft} disabled={submitting}>
+              <Check className="h-4 w-4" />
+              {submitting ? 'Saving Draft...' : 'Save Event Draft'}
+            </Button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
