@@ -273,8 +273,24 @@ async function runFullFunctionalVerification(baseUrl) {
     token: activeTokenA,
     expectStatus: 200,
   });
-  const inviteToken = share.json.inviteUrl.split('/invite/')[1];
+  const inviteToken = share.json.inviteToken || share.json.inviteUrl.split('/invite/')[1];
   assert.ok(inviteToken && inviteToken.length >= 20);
+  assert.ok(share.json.eventUrl && share.json.inviteUrl.includes('/' + share.json.eventSlug + '/'));
+
+  const publicEventPage = await api(baseUrl, `/public/event/${share.json.eventSlug}`, { expectStatus: 200 });
+  assert.ok(publicEventPage.json.event && !publicEventPage.text.includes(secretTaskTitle));
+
+  const guestBySlug = await api(
+    baseUrl,
+    `/public/event/${share.json.eventSlug}/guest/${share.json.inviteSlug}`,
+    { expectStatus: 200 },
+  );
+  assert.strictEqual(guestBySlug.json.household.householdName, 'Mehta Household');
+
+  const ssrEventPage = await fetch(`${baseUrl}/${share.json.eventSlug}`);
+  assert.strictEqual(ssrEventPage.status, 200);
+  const ssrGuestPage = await fetch(`${baseUrl}/${share.json.eventSlug}/${share.json.inviteSlug}`);
+  assert.strictEqual(ssrGuestPage.status, 200);
 
   const guestInvite = await api(baseUrl, `/public/invite/${inviteToken}`, { expectStatus: 200 });
   assert.strictEqual(guestInvite.json.design.coverImageUrl, uploadUrl);
@@ -285,18 +301,18 @@ async function runFullFunctionalVerification(baseUrl) {
   assert.ok(!fnTitles.includes('Private Host Rehearsal'));
   record('8-9-12-13. Household token access, function visibility & private task isolation', `Token ${inviteToken.slice(0, 8)}...`);
 
-  // 10 & 11. RSVP submission & adult/child allowance enforcement
+  // 10 & 11. RSVP submission with flexible adult/child counts (no household allowance rejection)
   await api(baseUrl, `/public/invite/${inviteToken}/rsvp`, {
     method: 'POST',
-    body: { status: 'ACCEPTED', adultsCount: 3, childrenCount: 1 },
-    expectStatus: 400,
+    body: { status: 'ACCEPTED', adultsCount: 5, childrenCount: 2 },
+    expectStatus: 201,
   });
   await api(baseUrl, `/public/invite/${inviteToken}/rsvp`, {
     method: 'POST',
     body: { status: 'ACCEPTED', adultsCount: 2, childrenCount: 1 },
     expectStatus: 201,
   });
-  record('10-11. RSVP submission & household capacity enforcement', '2 adults + 1 child accepted; 4 rejected');
+  record('10-11. Flexible RSVP adult/child submission', '5 adults + 2 children and 2 adults + 1 child accepted');
 
   // 14. Wishlist reserve without payment
   await api(baseUrl, `/public/invite/${inviteToken}/gifts/${giftId}/intent`, {
@@ -324,7 +340,7 @@ async function runFullFunctionalVerification(baseUrl) {
     token: activeTokenA,
     expectStatus: 200,
   });
-  const revokedToken = shareRevoke.json.inviteUrl.split('/invite/')[1];
+  const revokedToken = shareRevoke.json.inviteToken || shareRevoke.json.inviteUrl.split('/invite/')[1];
   await api(baseUrl, `/events/${eventId}/households/${hhRevoke.json.id}/revoke-token`, {
     method: 'POST',
     token: activeTokenA,

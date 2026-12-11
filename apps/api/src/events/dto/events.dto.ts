@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -72,6 +73,30 @@ export class WizardFunctionInputDto {
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
+  @MaxLength(120)
+  dressCodeTitle?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(160)
+  dressCodeColors?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  dressCodeDescription?: string;
+
+  @ApiPropertyOptional()
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  dressCodeImages?: string[];
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
   @MaxLength(500)
   imageUrl?: string;
 
@@ -103,6 +128,12 @@ export class CreateEventDto {
   @MinLength(2)
   @MaxLength(140)
   title!: string;
+
+  @ApiPropertyOptional({ example: 'yashanjali', description: 'Optional custom branded invitation URL slug' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  slug?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -144,6 +175,11 @@ export class CreateEventDto {
   @IsDateString()
   startDate!: string;
 
+  @ApiPropertyOptional()
+  @IsDateString()
+  @IsOptional()
+  mainEventDate?: string;
+
   @ApiProperty()
   @IsDateString()
   endDate!: string;
@@ -165,6 +201,30 @@ export class CreateEventDto {
   @IsOptional()
   @MaxLength(160)
   primaryVenueName?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  directionsUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  directionsLabel?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  directionsNotes?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  parkingNotes?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -209,6 +269,31 @@ export class CreateEventDto {
   @IsOptional()
   maybeResponseEnabled?: boolean;
 
+  @ApiPropertyOptional({ default: true })
+  @IsBoolean()
+  @IsOptional()
+  collectTravelDetails?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsBoolean()
+  @IsOptional()
+  collectAccommodation?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsBoolean()
+  @IsOptional()
+  collectPickupDrop?: boolean;
+
+  @ApiPropertyOptional({ default: true })
+  @IsBoolean()
+  @IsOptional()
+  collectDepartureDetails?: boolean;
+
+  @ApiPropertyOptional({ description: 'Per-event guest invitation & RSVP configuration' })
+  @IsObject()
+  @IsOptional()
+  guestExperienceConfig?: Record<string, unknown>;
+
   @ApiPropertyOptional({ type: [WizardFunctionInputDto] })
   @IsArray()
   @ValidateNested({ each: true })
@@ -223,6 +308,12 @@ export class UpdateEventDto {
   @MaxLength(140)
   @IsOptional()
   title?: string;
+
+  @IsString()
+  @MinLength(3)
+  @MaxLength(60)
+  @IsOptional()
+  slug?: string;
 
   @IsString()
   @MaxLength(200)
@@ -260,6 +351,10 @@ export class UpdateEventDto {
 
   @IsDateString()
   @IsOptional()
+  mainEventDate?: string | null;
+
+  @IsDateString()
+  @IsOptional()
   endDate?: string;
 
   @IsString()
@@ -276,6 +371,26 @@ export class UpdateEventDto {
   @MaxLength(160)
   @IsOptional()
   primaryVenueName?: string;
+
+  @IsString()
+  @MaxLength(600)
+  @IsOptional()
+  directionsUrl?: string | null;
+
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  directionsLabel?: string | null;
+
+  @IsString()
+  @MaxLength(600)
+  @IsOptional()
+  directionsNotes?: string | null;
+
+  @IsString()
+  @MaxLength(600)
+  @IsOptional()
+  parkingNotes?: string | null;
 
   @IsString()
   @MaxLength(500)
@@ -311,6 +426,26 @@ export class UpdateEventDto {
   @IsBoolean()
   @IsOptional()
   maybeResponseEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  collectTravelDetails?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  collectAccommodation?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  collectPickupDrop?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  collectDepartureDetails?: boolean;
+
+  @IsObject()
+  @IsOptional()
+  guestExperienceConfig?: Record<string, unknown>;
 
   @IsString()
   @MaxLength(2000)

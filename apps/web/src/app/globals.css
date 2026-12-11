@@ -70,3 +70,166 @@ dialog::backdrop {
   max-inline-size: 100%;
   container-type: inline-size;
 }
+
+/* Guest invitation ceremonial animations */
+@keyframes utsavly-soft-glow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.9;
+  }
+}
+
+@keyframes utsavly-petal-fall {
+  0% {
+    transform: translate3d(0, -10%, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(26px, 110vh, 0) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+@keyframes utsavly-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.utsavly-glow {
+  animation: utsavly-soft-glow 5.5s ease-in-out infinite;
+}
+
+.utsavly-petal {
+  animation: utsavly-petal-fall 11s linear infinite;
+}
+
+.utsavly-fade-up {
+  animation: utsavly-fade-up 0.7s ease-out both;
+}
+
+/* Couple hands hasta-milap animation (graceful curved entry + gentle breathing union) */
+@keyframes utsavly-hand-meet-left {
+  0% {
+    transform: translate(-24px, 7px) rotate(-4deg);
+    opacity: 0.15;
+  }
+  72% {
+    transform: translate(2px, -1px) rotate(0.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes utsavly-hand-meet-right {
+  0% {
+    transform: translate(24px, -7px) rotate(4deg);
+    opacity: 0.15;
+  }
+  72% {
+    transform: translate(-2px, 1px) rotate(-0.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes utsavly-kaleere-pendulum {
+  0%, 100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes utsavly-union-bloom {
+  0%, 45% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0.94;
+    transform: scale(1);
+  }
+}
+
+.utsavly-hand-left {
+  animation: utsavly-hand-meet-left 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.utsavly-hand-right {
+  animation: utsavly-hand-meet-right 2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.utsavly-kaleere-sway {
+  animation: utsavly-kaleere-pendulum 3.6s ease-in-out infinite;
+}
+
+.utsavly-union-sparkle,
+.utsavly-union-heart {
+  animation: utsavly-union-bloom 2.2s ease-out forwards;
+}
+
+.utsavly-union-aura {
+  animation: utsavly-soft-glow 4.5s ease-in-out infinite;
+}
+
+@keyframes utsavly-hands-photo-reveal {
+  0% {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.utsavly-hands-photo-reveal {
+  animation: utsavly-hands-photo-reveal 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .utsavly-glow,
+  .utsavly-petal,
+  .utsavly-fade-up,
+  .utsavly-hand-left,
+  .utsavly-hand-right,
+  .utsavly-kaleere-sway,
+  .utsavly-union-sparkle,
+  .utsavly-union-heart,
+  .utsavly-union-aura,
+  .utsavly-hands-photo-reveal {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

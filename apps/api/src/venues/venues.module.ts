@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -12,7 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CollaboratorPermission } from '@utsavly/shared';
+import { CollaboratorPermission, isValidHttpUrl } from '@utsavly/shared';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { RequireEventPermissions } from '../common/decorators/auth.decorators';
 import { EventAccessGuard } from '../common/guards/event-access.guard';
@@ -78,6 +79,11 @@ export class VenuesService {
   }
 
   create(eventId: string, dto: VenueDto) {
+    if (dto.googleMapsUrl?.trim() && !isValidHttpUrl(dto.googleMapsUrl)) {
+      throw new BadRequestException(
+        'Please provide a valid Google Maps URL starting with http:// or https://.',
+      );
+    }
     return this.prisma.venue.create({
       data: {
         eventId,
@@ -95,6 +101,13 @@ export class VenuesService {
   }
 
   async update(eventId: string, venueId: string, dto: Partial<VenueDto>) {
+    if (dto.googleMapsUrl !== undefined && dto.googleMapsUrl?.trim()) {
+      if (!isValidHttpUrl(dto.googleMapsUrl)) {
+        throw new BadRequestException(
+          'Please provide a valid Google Maps URL starting with http:// or https://.',
+        );
+      }
+    }
     const existing = await this.prisma.venue.findFirst({
       where: { id: venueId, eventId, deletedAt: null },
     });

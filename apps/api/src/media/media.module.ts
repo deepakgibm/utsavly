@@ -31,15 +31,18 @@ import { isValidUuid } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 
-const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm']);
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
 };
-const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp)$/i;
+const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/i;
 
-function hasValidImageSignature(buffer: Buffer, mimeType: string): boolean {
+function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 12) return false;
   if (mimeType === 'image/jpeg') {
     return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
@@ -56,6 +59,17 @@ function hasValidImageSignature(buffer: Buffer, mimeType: string): boolean {
     return (
       buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+    );
+  }
+  if (mimeType === 'video/mp4') {
+    return buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  if (mimeType === 'video/webm') {
+    return (
+      buffer[0] === 0x1a &&
+      buffer[1] === 0x45 &&
+      buffer[2] === 0xdf &&
+      buffer[3] === 0xa3
     );
   }
   return false;
@@ -107,17 +121,25 @@ export class MediaService {
     purpose = 'general',
   ) {
     if (!file) {
-      throw new BadRequestException('Image file is required');
+      throw new BadRequestException('Media file is required');
     }
-    if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
-      throw new BadRequestException('Only JPEG, PNG, and WebP images are permitted');
+    const isImage = ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype);
+    const isVideo = ALLOWED_VIDEO_MIME_TYPES.has(file.mimetype);
+    if (!isImage && !isVideo) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, WebP images and MP4/WebM clips are permitted',
+      );
     }
-    const maxBytes = Number(this.config.get<string>('UPLOAD_MAX_BYTES') || 5 * 1024 * 1024);
+    const maxBytes = isVideo
+      ? Number(this.config.get<string>('UPLOAD_VIDEO_MAX_BYTES') || 15 * 1024 * 1024)
+      : Number(this.config.get<string>('UPLOAD_MAX_BYTES') || 5 * 1024 * 1024);
     if (file.size > maxBytes) {
-      throw new BadRequestException(`Image exceeds maximum size of ${Math.round(maxBytes / 1024 / 1024)} MB`);
+      throw new BadRequestException(
+        `File exceeds maximum size of ${Math.round(maxBytes / 1024 / 1024)} MB`,
+      );
     }
-    if (!hasValidImageSignature(file.buffer, file.mimetype)) {
-      throw new BadRequestException('Invalid or corrupted image file content');
+    if (!hasValidMediaSignature(file.buffer, file.mimetype)) {
+      throw new BadRequestException('Invalid or corrupted media file content');
     }
 
     if (eventId) {
@@ -298,7 +320,7 @@ export class MediaController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
-      limits: { fileSize: 6 * 1024 * 1024 },
+      limits: { fileSize: 16 * 1024 * 1024 },
     }),
   )
   upload(

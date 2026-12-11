@@ -22,7 +22,9 @@ import {
   CoverAspectPreset,
   CoverFitMode,
   CoverImageLayout,
+  getEffectiveGuestConfig,
   normalizeCoverImageSettings,
+  normalizeGuestExperienceConfig,
 } from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
@@ -184,6 +186,10 @@ class UpdateInvitationDesignDto {
   @IsObject()
   @IsOptional()
   visibleSections?: Record<string, boolean>;
+
+  @IsObject()
+  @IsOptional()
+  guestExperienceConfig?: Record<string, unknown>;
 }
 
 @Injectable()
@@ -233,7 +239,7 @@ export class InvitationsService {
   async updateDesign(eventId: string, user: AuthUser, dto: UpdateInvitationDesignDto) {
     const existing = await this.prisma.invitationDesign.findUnique({
       where: { eventId },
-      include: { theme: true },
+      include: { theme: true, event: { select: { eventType: true, guestExperienceConfig: true } } },
     });
     if (!existing) throw new NotFoundException('Invitation design not found');
 
@@ -263,42 +269,57 @@ export class InvitationsService {
           ? normalizeCoverImageSettings(dto.coverImageSettings, nextCoverImageUrl)
           : undefined;
 
-    const updated = await this.prisma.invitationDesign.update({
-      where: { eventId },
-      data: {
-        ...(dto.themeId !== undefined ? { themeId: dto.themeId } : {}),
-        ...(dto.headline !== undefined ? { headline: dto.headline.trim() } : {}),
-        ...(dto.subheadline !== undefined ? { subheadline: dto.subheadline?.trim() || null } : {}),
-        ...(dto.invitationMessage !== undefined
-          ? { invitationMessage: dto.invitationMessage.trim() }
-          : {}),
-        ...(dto.coupleOrHostNames !== undefined
-          ? { coupleOrHostNames: dto.coupleOrHostNames.trim() }
-          : {}),
-        ...(dto.familyBlessings !== undefined
-          ? { familyBlessings: dto.familyBlessings?.trim() || null }
-          : {}),
-        ...(dto.customPalette !== undefined
-          ? { customPalette: dto.customPalette as Prisma.InputJsonValue }
-          : {}),
-        ...(dto.customFonts !== undefined
-          ? { customFonts: dto.customFonts as Prisma.InputJsonValue }
-          : {}),
-        ...(dto.coverImageUrl !== undefined ? { coverImageUrl: nextCoverImageUrl } : {}),
-        ...(normalizedCoverSettings !== undefined
-          ? {
-              coverImageSettings:
-                normalizedCoverSettings === null
-                  ? Prisma.JsonNull
-                  : (normalizedCoverSettings as unknown as Prisma.InputJsonValue),
-            }
-          : {}),
-        ...(dto.galleryImageUrls !== undefined ? { galleryImageUrls: dto.galleryImageUrls } : {}),
-        ...(dto.visibleSections !== undefined
-          ? { visibleSections: dto.visibleSections as Prisma.InputJsonValue }
-          : {}),
-      },
-      include: { theme: true },
+    const nextGuestConfig = dto.guestExperienceConfig
+      ? normalizeGuestExperienceConfig(dto.guestExperienceConfig, existing.event.eventType)
+      : undefined;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (nextGuestConfig) {
+        await tx.event.update({
+          where: { id: eventId },
+          data: {
+            guestExperienceConfig: nextGuestConfig as unknown as Prisma.InputJsonValue,
+          },
+        });
+      }
+
+      return tx.invitationDesign.update({
+        where: { eventId },
+        data: {
+          ...(dto.themeId !== undefined ? { themeId: dto.themeId } : {}),
+          ...(dto.headline !== undefined ? { headline: dto.headline.trim() } : {}),
+          ...(dto.subheadline !== undefined ? { subheadline: dto.subheadline?.trim() || null } : {}),
+          ...(dto.invitationMessage !== undefined
+            ? { invitationMessage: dto.invitationMessage.trim() }
+            : {}),
+          ...(dto.coupleOrHostNames !== undefined
+            ? { coupleOrHostNames: dto.coupleOrHostNames.trim() }
+            : {}),
+          ...(dto.familyBlessings !== undefined
+            ? { familyBlessings: dto.familyBlessings?.trim() || null }
+            : {}),
+          ...(dto.customPalette !== undefined
+            ? { customPalette: dto.customPalette as Prisma.InputJsonValue }
+            : {}),
+          ...(dto.customFonts !== undefined
+            ? { customFonts: dto.customFonts as Prisma.InputJsonValue }
+            : {}),
+          ...(dto.coverImageUrl !== undefined ? { coverImageUrl: nextCoverImageUrl } : {}),
+          ...(normalizedCoverSettings !== undefined
+            ? {
+                coverImageSettings:
+                  normalizedCoverSettings === null
+                    ? Prisma.JsonNull
+                    : (normalizedCoverSettings as unknown as Prisma.InputJsonValue),
+              }
+            : {}),
+          ...(dto.galleryImageUrls !== undefined ? { galleryImageUrls: dto.galleryImageUrls } : {}),
+          ...(dto.visibleSections !== undefined
+            ? { visibleSections: dto.visibleSections as Prisma.InputJsonValue }
+            : {}),
+        },
+        include: { theme: true },
+      });
     });
 
     await this.audit.log({
@@ -424,6 +445,120 @@ export class InvitationsService {
         },
       },
     });
+    return this.buildPublicGuestPayload(household, true);
+  }
+
+  async resolvePublicGuestInvitationBySlug(eventSlug: string, guestSlug: string) {
+    const household = await this.prisma.guestHousehold.findFirst({
+      where: {
+        inviteSlug: guestSlug,
+        deletedAt: null,
+        event: { slug: eventSlug, deletedAt: null },
+      },
+      include: {
+        members: { orderBy: { createdAt: 'asc' } },
+        rsvp: { include: { functionRsvps: true } },
+        event: {
+          include: {
+            invitationDesign: { include: { theme: true } },
+            functions: {
+              where: { deletedAt: null, isPublished: true },
+              include: { venue: true },
+              orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
+            },
+            venues: { where: { deletedAt: null } },
+            announcements: {
+              where: { deletedAt: null, isPublished: true },
+              orderBy: { publishedAt: 'desc' },
+              take: 10,
+            },
+            giftItems: {
+              where: { deletedAt: null, isVisible: true },
+              include: {
+                intents: {
+                  select: {
+                    householdId: true,
+                    intentType: true,
+                    pledgeAmount: true,
+                  },
+                },
+              },
+              orderBy: { sortOrder: 'asc' },
+            },
+          },
+        },
+      },
+    });
+    return this.buildPublicGuestPayload(household, true);
+  }
+
+  async resolvePublicEventBySlug(eventSlug: string) {
+    const event = await this.prisma.event.findUnique({
+      where: { slug: eventSlug },
+      include: {
+        invitationDesign: { include: { theme: true } },
+        functions: {
+          where: { deletedAt: null, isPublished: true },
+          include: { venue: true },
+          orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
+        },
+        venues: { where: { deletedAt: null } },
+        announcements: {
+          where: { deletedAt: null, isPublished: true },
+          orderBy: { publishedAt: 'desc' },
+          take: 10,
+        },
+        giftItems: {
+          where: { deletedAt: null, isVisible: true },
+          include: {
+            intents: {
+              select: {
+                householdId: true,
+                intentType: true,
+                pledgeAmount: true,
+              },
+            },
+          },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+    });
+
+    if (
+      !event ||
+      event.deletedAt ||
+      event.status !== EventStatus.PUBLISHED ||
+      !event.invitationDesign?.isPublished
+    ) {
+      throw new NotFoundException('This invitation is not currently published');
+    }
+
+    const now = new Date();
+    const publicFunctions = event.functions
+      .filter((fn) => !fn.audienceGroups || fn.audienceGroups.length === 0)
+      .map((fn) => ({
+        id: fn.id,
+        title: fn.title,
+        description: fn.description,
+        functionDate: fn.functionDate,
+        startTime: fn.startTime,
+        endTime: fn.endTime,
+        venueName: fn.venueName || fn.venue?.name || null,
+        address: fn.address || fn.venue?.addressLine || null,
+        googleMapsUrl: fn.googleMapsUrl || fn.venue?.googleMapsUrl || null,
+        dressCode: fn.dressCode,
+        dressCodeTitle: fn.dressCodeTitle,
+        dressCodeColors: fn.dressCodeColors,
+        dressCodeDescription: fn.dressCodeDescription,
+        dressCodeImages: Array.isArray(fn.dressCodeImages) ? fn.dressCodeImages : [],
+        imageUrl: fn.imageUrl,
+        publishedNotes: fn.publishedNotes,
+      }));
+
+    return this.formatPublicInvitationResponse(event, publicFunctions, null, now);
+  }
+
+  private async buildPublicGuestPayload(household: any, trackOpen: boolean) {
 
     if (!household || household.deletedAt) {
       throw new NotFoundException('Invitation not found');
@@ -446,28 +581,30 @@ export class InvitationsService {
 
     // Measurable open tracking: only mark OPENED when genuinely loaded by guest token endpoint
     const now = new Date();
-    await this.prisma.guestHousehold.update({
-      where: { id: household.id },
-      data: {
-        firstOpenedAt: household.firstOpenedAt ?? now,
-        lastOpenedAt: now,
-        ...(household.invitationStatus === InvitationStatus.NOT_SENT ||
-        household.invitationStatus === InvitationStatus.SENT
-          ? { invitationStatus: InvitationStatus.OPENED }
-          : {}),
-      },
-    });
+    if (trackOpen) {
+      await this.prisma.guestHousehold.update({
+        where: { id: household.id },
+        data: {
+          firstOpenedAt: household.firstOpenedAt ?? now,
+          lastOpenedAt: now,
+          ...(household.invitationStatus === InvitationStatus.NOT_SENT ||
+          household.invitationStatus === InvitationStatus.SENT
+            ? { invitationStatus: InvitationStatus.OPENED }
+            : {}),
+        },
+      });
+    }
 
     // Audience filtering for functions
     const permittedFunctions = event.functions
-      .filter((fn) => {
+      .filter((fn: any) => {
         if (!fn.audienceGroups || fn.audienceGroups.length === 0) return true;
         return (
           fn.audienceGroups.includes(household.guestGroup) ||
           (household.familySide ? fn.audienceGroups.includes(household.familySide) : false)
         );
       })
-      .map((fn) => ({
+      .map((fn: any) => ({
         id: fn.id,
         title: fn.title,
         description: fn.description,
@@ -478,42 +615,89 @@ export class InvitationsService {
         address: fn.address || fn.venue?.addressLine || null,
         googleMapsUrl: fn.googleMapsUrl || fn.venue?.googleMapsUrl || null,
         dressCode: fn.dressCode,
+        dressCodeTitle: fn.dressCodeTitle,
+        dressCodeColors: fn.dressCodeColors,
+        dressCodeDescription: fn.dressCodeDescription,
+        dressCodeImages: Array.isArray(fn.dressCodeImages) ? fn.dressCodeImages : [],
         imageUrl: fn.imageUrl,
         publishedNotes: fn.publishedNotes,
       }));
 
-    // Strict guest-facing DTO: serve publishedSnapshot so unpublished draft edits never leak
+    return this.formatPublicInvitationResponse(event, permittedFunctions, household, now);
+  }
+
+  private formatPublicInvitationResponse(
+    event: any,
+    functionsList: any[],
+    household: any | null,
+    now: Date,
+  ) {
+
+    // Strict guest-facing DTO: serve publishedSnapshot & enforce event guest configuration
     const design = event.invitationDesign;
     const snap = (design.publishedSnapshot as Record<string, unknown> | null) || null;
     const effectiveDeadline = event.rsvpReopenedUntil || event.rsvpDeadline;
     const canSubmitRsvp =
       event.rsvpEnabled && (!effectiveDeadline || effectiveDeadline > now);
+    const guestConfig = getEffectiveGuestConfig(
+      normalizeGuestExperienceConfig(
+        event.guestExperienceConfig as Record<string, unknown>,
+        event.eventType,
+      ),
+    );
+
+    const familyBlessingsVal = guestConfig.sections.showFamilyDetails
+      ? snap && 'familyBlessings' in snap
+        ? (snap.familyBlessings as string | null)
+        : design.familyBlessings
+      : null;
 
     return {
+      guestConfig,
       event: {
         id: event.id,
+        slug: event.slug,
         eventType: event.eventType,
         title: event.title,
         subtitle: event.subtitle,
         hostNames: event.hostNames,
         honoreePrimaryName: event.honoreePrimaryName,
         honoreeSecondaryName: event.honoreeSecondaryName,
-        familyNames: event.familyNames,
-        description: event.description,
+        familyNames: guestConfig.sections.showFamilyDetails ? event.familyNames : null,
+        description: guestConfig.sections.showCoupleStory ? event.description : null,
         startDate: event.startDate,
+        mainEventDate: event.mainEventDate || event.startDate,
         endDate: event.endDate,
         timezone: event.timezone,
         city: event.city,
         primaryVenueName: event.primaryVenueName,
-        travelNotes: event.travelNotes,
-        guestContactPhone: event.guestContactPhone,
-        guestContactEmail: event.guestContactEmail,
+        directionsUrl: guestConfig.sections.showVenue ? event.directionsUrl || null : null,
+        directionsLabel: guestConfig.sections.showVenue ? event.directionsLabel || 'Get Directions' : null,
+        directionsNotes: guestConfig.sections.showVenue ? event.directionsNotes || null : null,
+        parkingNotes: guestConfig.sections.showVenue ? event.parkingNotes || null : null,
+        travelNotes:
+          guestConfig.sections.showTravel || guestConfig.sections.showHospitality
+            ? event.travelNotes
+            : null,
+        guestContactPhone: guestConfig.sections.showContactInformation
+          ? event.guestContactPhone
+          : null,
+        guestContactEmail: guestConfig.sections.showContactInformation
+          ? event.guestContactEmail
+          : null,
         rsvpEnabled: event.rsvpEnabled,
         rsvpDeadline: effectiveDeadline,
         canSubmitRsvp,
-        allowAdultsChildren: event.allowAdultsChildren,
+        allowAdultsChildren:
+          guestConfig.rsvp.collectAdultCount || guestConfig.rsvp.collectChildCount,
         attendeeNamesOptional: event.attendeeNamesOptional,
         maybeResponseEnabled: event.maybeResponseEnabled,
+        collectTravelDetails: guestConfig.rsvp.collectTravelInfo,
+        collectAccommodation: guestConfig.rsvp.collectAccommodation,
+        collectPickupDrop:
+          guestConfig.rsvp.collectPickupRequired || guestConfig.rsvp.collectDropRequired,
+        collectDepartureDetails:
+          guestConfig.rsvp.collectDepartureDate || guestConfig.rsvp.collectDepartureTime,
       },
       design: {
         themeSlug: (snap?.themeSlug as string) || design.theme.slug,
@@ -525,10 +709,7 @@ export class InvitationsService {
             : design.subheadline,
         invitationMessage: (snap?.invitationMessage as string) || design.invitationMessage,
         coupleOrHostNames: (snap?.coupleOrHostNames as string) || design.coupleOrHostNames,
-        familyBlessings:
-          snap && 'familyBlessings' in snap
-            ? (snap.familyBlessings as string | null)
-            : design.familyBlessings,
+        familyBlessings: familyBlessingsVal,
         customPalette:
           (snap?.customPalette as Record<string, string>) ??
           design.customPalette ??
@@ -537,86 +718,116 @@ export class InvitationsService {
           (snap?.customFonts as Record<string, string>) ??
           design.customFonts ??
           design.theme.defaultFonts,
-        coverImageUrl:
-          snap && 'coverImageUrl' in snap
+        coverImageUrl: guestConfig.sections.showMainCover
+          ? snap && 'coverImageUrl' in snap
             ? (snap.coverImageUrl as string | null)
-            : design.coverImageUrl,
+            : design.coverImageUrl
+          : null,
         coverImageSettings:
           snap && 'coverImageSettings' in snap
             ? (snap.coverImageSettings as Record<string, unknown> | null)
             : (design.coverImageSettings as Record<string, unknown> | null),
-        galleryImageUrls: (snap?.galleryImageUrls as string[]) ?? design.galleryImageUrls,
+        galleryImageUrls: guestConfig.sections.showGallery
+          ? (snap?.galleryImageUrls as string[]) ?? design.galleryImageUrls
+          : [],
         visibleSections:
           (snap?.visibleSections as Record<string, boolean>) ?? design.visibleSections,
       },
-      household: {
-        id: household.id,
-        householdName: household.householdName,
-        maxAttendees: household.maxAttendees,
-        guestGroup: household.guestGroup,
-        members: household.members.map((m) => ({
-          id: m.id,
-          fullName: m.fullName,
-          isChild: m.isChild,
-        })),
-      },
-      rsvp: household.rsvp
+      household: household
+        ? {
+            id: household.id,
+            householdName: household.householdName,
+            inviteSlug: household.inviteSlug || null,
+            guestGroup: household.guestGroup,
+            members: household.members.map((m: any) => ({
+              id: m.id,
+              fullName: m.fullName,
+              isChild: m.isChild,
+            })),
+          }
+        : undefined,
+      rsvp: household?.rsvp
         ? {
             status: household.rsvp.status,
             adultsCount: household.rsvp.adultsCount,
             childrenCount: household.rsvp.childrenCount,
             attendeeNames: household.rsvp.attendeeNames,
             guestMessage: household.rsvp.guestMessage,
+            arrivalDate: household.rsvp.arrivalDate,
+            arrivalTime: household.rsvp.arrivalTime,
+            arrivalUnconfirmed: household.rsvp.arrivalUnconfirmed,
+            travelNote: household.rsvp.travelNote,
+            travelGroups: household.rsvp.travelGroups,
+            needsAccommodation: household.rsvp.needsAccommodation,
+            checkInDate: household.rsvp.checkInDate,
+            checkOutDate: household.rsvp.checkOutDate,
+            needsPickup: household.rsvp.needsPickup,
+            needsDrop: household.rsvp.needsDrop,
+            pickupLocation: household.rsvp.pickupLocation,
+            hospitalityNotes: household.rsvp.hospitalityNotes,
+            specialArrangements: household.rsvp.specialArrangements,
+            departureDate: household.rsvp.departureDate,
+            departureTime: household.rsvp.departureTime,
+            departureMode: household.rsvp.departureMode,
+            departureAssistance: household.rsvp.departureAssistance,
             respondedAt: household.rsvp.respondedAt,
-            functionRsvps: household.rsvp.functionRsvps.map((fr) => ({
+            functionRsvps: household.rsvp.functionRsvps.map((fr: any) => ({
               functionId: fr.functionId,
               attending: fr.attending,
+              adultsCount: fr.adultsCount,
+              childrenCount: fr.childrenCount,
             })),
           }
         : null,
-      functions: permittedFunctions,
-      venues: event.venues.map((v) => ({
-        id: v.id,
-        name: v.name,
-        addressLine: v.addressLine,
-        city: v.city,
-        state: v.state,
-        googleMapsUrl: v.googleMapsUrl,
-        landmark: v.landmark,
-        parkingNotes: v.parkingNotes,
-      })),
-      announcements: event.announcements.map((a) => ({
+      functions: guestConfig.sections.showFunctions ? functionsList : [],
+      venues: guestConfig.sections.showVenue
+        ? event.venues.map((v: any) => ({
+            id: v.id,
+            name: v.name,
+            addressLine: v.addressLine,
+            city: v.city,
+            state: v.state,
+            googleMapsUrl: v.googleMapsUrl,
+            landmark: v.landmark,
+            parkingNotes: v.parkingNotes,
+          }))
+        : [],
+      announcements: event.announcements.map((a: any) => ({
         id: a.id,
         title: a.title,
         message: a.message,
         publishedAt: a.publishedAt,
       })),
-      gifts: event.giftItems.map((g) => {
-        const reservedCount = g.intents.filter(
-          (i) => i.intentType === GiftIntentType.RESERVED || i.intentType === GiftIntentType.PLEDGED,
-        ).length;
-        const myIntent = g.intents.find((i) => i.householdId === household.id) || null;
-        return {
-          id: g.id,
-          title: g.title,
-          description: g.description,
-          imageUrl: g.imageUrl,
-          category: g.category,
-          targetAmount: g.targetAmount ? Number(g.targetAmount) : null,
-          currency: g.currency,
-          externalUrl: g.externalUrl,
-          quantity: g.quantity,
-          allowMultiplePledges: g.allowMultiplePledges,
-          reservedCount,
-          isFullyReserved: !g.allowMultiplePledges && reservedCount >= g.quantity,
-          myIntent: myIntent
-            ? {
-                intentType: myIntent.intentType,
-                pledgeAmount: myIntent.pledgeAmount ? Number(myIntent.pledgeAmount) : null,
-              }
-            : null,
-        };
-      }),
+      gifts: guestConfig.sections.showGifts
+        ? event.giftItems.map((g: any) => {
+            const reservedCount = g.intents.filter(
+              (i: any) => i.intentType === GiftIntentType.RESERVED || i.intentType === GiftIntentType.PLEDGED,
+            ).length;
+            const myIntent = household
+              ? g.intents.find((i: any) => i.householdId === household.id) || null
+              : null;
+            return {
+              id: g.id,
+              title: g.title,
+              description: g.description,
+              imageUrl: g.imageUrl,
+              category: g.category,
+              targetAmount: g.targetAmount ? Number(g.targetAmount) : null,
+              currency: g.currency,
+              externalUrl: g.externalUrl,
+              quantity: g.quantity,
+              allowMultiplePledges: g.allowMultiplePledges,
+              reservedCount,
+              isFullyReserved: !g.allowMultiplePledges && reservedCount >= g.quantity,
+              myIntent: myIntent
+                ? {
+                    intentType: myIntent.intentType,
+                    pledgeAmount: myIntent.pledgeAmount ? Number(myIntent.pledgeAmount) : null,
+                  }
+                : null,
+            };
+          })
+        : [],
     };
   }
 }
@@ -673,8 +884,31 @@ export class PublicInvitationController {
   }
 }
 
+@ApiTags('Public Event Invitation')
+@Controller('public/event')
+export class PublicEventController {
+  constructor(private readonly invitationsService: InvitationsService) {}
+
+  @Get(':slug')
+  @Throttle({ default: { limit: 2000, ttl: 60000 } })
+  @ApiOperation({ summary: 'Load public branded event invitation by custom event slug' })
+  getPublicEventBySlug(@Param('slug') slug: string) {
+    return this.invitationsService.resolvePublicEventBySlug(slug);
+  }
+
+  @Get(':slug/guest/:guestSlug')
+  @Throttle({ default: { limit: 2000, ttl: 60000 } })
+  @ApiOperation({ summary: 'Load personalized household invitation by event slug and household inviteSlug' })
+  getPublicGuestBySlug(
+    @Param('slug') slug: string,
+    @Param('guestSlug') guestSlug: string,
+  ) {
+    return this.invitationsService.resolvePublicGuestInvitationBySlug(slug, guestSlug);
+  }
+}
+
 @Module({
-  controllers: [InvitationsController, PublicInvitationController],
+  controllers: [InvitationsController, PublicInvitationController, PublicEventController],
   providers: [InvitationsService],
   exports: [InvitationsService],
 })

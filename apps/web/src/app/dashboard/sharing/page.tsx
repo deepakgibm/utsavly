@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Copy, ExternalLink, Mail, MessageCircle, QrCode, Share2, Smartphone } from 'lucide-react';
+import { Check, Copy, ExternalLink, Link2, Mail, MessageCircle, QrCode, Share2, Smartphone } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
@@ -10,6 +11,9 @@ import { apiFetch } from '@/lib/api';
 interface SharePayload {
   householdId: string;
   householdName: string;
+  eventSlug?: string;
+  inviteSlug?: string;
+  eventUrl?: string;
   inviteUrl: string;
   whatsappMessage: string;
   whatsappUrl: string;
@@ -24,6 +28,7 @@ export default function SharingPage() {
   const { activeEventId, activeEvent } = useDashboardEvent();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedEventUrl, setCopiedEventUrl] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const { data: householdRes, refetch: refetchHouseholds } = useQuery({
@@ -60,6 +65,18 @@ export default function SharingPage() {
       </Card>
     );
   }
+
+  const originUrl =
+    typeof window !== 'undefined' ? window.location.origin : 'https://utsavly.com';
+  const eventSlug = shareData?.eventSlug || activeEvent?.slug;
+  const publicEventUrl = shareData?.eventUrl || (eventSlug ? `${originUrl}/${eventSlug}` : '');
+
+  const handleCopyEventLink = async () => {
+    if (!publicEventUrl) return;
+    await navigator.clipboard.writeText(publicEventUrl);
+    setCopiedEventUrl(true);
+    setTimeout(() => setCopiedEventUrl(false), 2000);
+  };
 
   const handleCopy = async () => {
     if (!shareData) return;
@@ -103,6 +120,47 @@ export default function SharingPage() {
         <div role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
           {statusMsg}
         </div>
+      )}
+
+      {publicEventUrl && (
+        <Card className="border-gold-400/70 bg-ivory-50/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-gold-700">
+                <Link2 className="h-3.5 w-3.5" /> Personalized Event Invitation Link
+              </div>
+              <p className="mt-1 text-sm text-ink-700">
+                Share this clean branded link with guests — anyone opening it can view the invitation and submit their RSVP directly.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/settings"
+              className="text-xs font-semibold text-maroon-800 underline hover:opacity-80"
+            >
+              Customize Link Name
+            </Link>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <input
+              readOnly
+              aria-label="Branded event invitation link"
+              value={publicEventUrl}
+              className="min-h-[42px] flex-1 rounded-xl border border-ivory-300 bg-white px-3 text-xs font-mono"
+            />
+            <Button variant="outline" size="sm" onClick={handleCopyEventLink}>
+              {copiedEventUrl ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copiedEventUrl ? 'Copied' : 'Copy Link'}
+            </Button>
+            <a
+              href={publicEventUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-maroon-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-maroon-700"
+            >
+              Open <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </Card>
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">

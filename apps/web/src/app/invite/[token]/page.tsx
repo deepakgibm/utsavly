@@ -11,14 +11,27 @@ export async function generateMetadata({
   const { token } = await params;
   try {
     const invite = await serverApiFetch<PublicGuestInvitePayload>(`/public/invite/${token}`);
+    const formattedDate = new Intl.DateTimeFormat('en-IN', {
+      timeZone: invite.event.timezone || 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(invite.event.mainEventDate || invite.event.startDate));
+    const ogTitle = invite.household
+      ? `${invite.design.coupleOrHostNames} — Personal Invitation for ${invite.household.householdName}`
+      : `${invite.design.coupleOrHostNames} — ${invite.event.title}`;
+    const ogDesc = `${formattedDate}${invite.event.city ? ` • ${invite.event.city}` : ''} — ${invite.design.invitationMessage.slice(0, 130)}`;
+    const ogImage = invite.design.coverImageUrl || '/images/hero-indian-wedding.jpg';
+
     return {
-      title: `${invite.event.title} — Invitation for ${invite.household.householdName}`,
-      description: invite.design.invitationMessage.slice(0, 155),
+      title: ogTitle,
+      description: ogDesc,
       robots: { index: false, follow: false },
       openGraph: {
-        title: `${invite.event.title} — Utsavly Invitation`,
-        description: invite.design.invitationMessage.slice(0, 155),
+        title: ogTitle,
+        description: ogDesc,
         type: 'website',
+        images: [{ url: ogImage, alt: invite.design.coupleOrHostNames }],
       },
     };
   } catch {

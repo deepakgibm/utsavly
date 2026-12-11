@@ -17,12 +17,17 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Request } from 'express';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InvitationStatus, NotificationChannel, NotificationStatus, Prisma, RsvpStatus } from '@prisma/client';
-import { CollaboratorPermission } from '@utsavly/shared';
+import {
+  CollaboratorPermission,
+  normalizeCustomSlug,
+  normalizeHouseholdBaseSlug,
+} from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -138,6 +143,11 @@ class CreateHouseholdDto {
   @MaxLength(1000)
   internalNotes?: string;
 
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  inviteSlug?: string;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => GuestMemberInputDto)
@@ -186,6 +196,11 @@ class UpdateHouseholdDto {
   @IsOptional()
   @MaxLength(1000)
   internalNotes?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  inviteSlug?: string;
 
   @IsArray()
   @ValidateNested({ each: true })
@@ -274,6 +289,43 @@ export class HouseholdsService {
     };
   }
 
+  private async resolveUniqueHouseholdInviteSlug(
+    eventId: string,
+    householdName: string,
+    customSlug?: string,
+    excludeHouseholdId?: string,
+  ): Promise<string> {
+    if (customSlug && customSlug.trim().length > 0) {
+      const cleaned = normalizeCustomSlug(customSlug).slice(0, 48);
+      if (cleaned.length < 2) {
+        throw new BadRequestException('Personalized guest link name must be at least 2 characters');
+      }
+      const conflict = await this.prisma.guestHousehold.findFirst({
+        where: {
+          eventId,
+          inviteSlug: cleaned,
+          ...(excludeHouseholdId ? { id: { not: excludeHouseholdId } } : {}),
+        },
+        select: { id: true },
+      });
+      if (conflict) {
+        throw new BadRequestException(`Guest link name "${cleaned}" is already used in this event`);
+      }
+      return cleaned;
+    }
+
+    const base = normalizeHouseholdBaseSlug(householdName);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = `${base}-${crypto.randomBytes(3).toString('hex')}`;
+      const conflict = await this.prisma.guestHousehold.findFirst({
+        where: { eventId, inviteSlug: candidate },
+        select: { id: true },
+      });
+      if (!conflict) return candidate;
+    }
+    return `${base}-${crypto.randomBytes(4).toString('hex')}`;
+  }
+
   async list(eventId: string, query: HouseholdsQueryDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
@@ -327,6 +379,11 @@ export class HouseholdsService {
     await this.subscriptions.assertCanAddHouseholds(eventId, user.id, 1);
 
     const { rawToken, tokenHash, encryptedToken } = this.issueTokenPair();
+    const inviteSlug = await this.resolveUniqueHouseholdInviteSlug(
+      eventId,
+      dto.householdName,
+      dto.inviteSlug,
+    );
     const household = await this.prisma.guestHousehold.create({
       data: {
         eventId,
@@ -338,6 +395,7 @@ export class HouseholdsService {
         guestGroup: dto.guestGroup?.trim() || 'Friends',
         maxAttendees: dto.maxAttendees ?? event.defaultMaxGuests,
         internalNotes: dto.internalNotes?.trim() || null,
+        inviteSlug,
         tokenHash,
         encryptedToken,
         tokenIssuedAt: new Date(),
@@ -366,7 +424,10 @@ export class HouseholdsService {
       tokenHash: undefined,
       encryptedToken: undefined,
       inviteToken: rawToken,
-      inviteUrl: `${this.appUrl}/invite/${rawToken}`,
+      inviteSlug,
+      eventUrl: `${this.appUrl}/${event.slug}`,
+      inviteUrl: `${this.appUrl}/${event.slug}/${inviteSlug}`,
+      legacyInviteUrl: `${this.appUrl}/invite/${rawToken}`,
     };
   }
 
@@ -375,6 +436,16 @@ export class HouseholdsService {
       where: { id: householdId, eventId, deletedAt: null },
     });
     if (!existing) throw new NotFoundException('Household not found');
+
+    const resolvedInviteSlug =
+      dto.inviteSlug !== undefined
+        ? await this.resolveUniqueHouseholdInviteSlug(
+            eventId,
+            dto.householdName || existing.householdName,
+            dto.inviteSlug,
+            householdId,
+          )
+        : undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.members) {
@@ -404,6 +475,7 @@ export class HouseholdsService {
           ...(dto.familySide !== undefined ? { familySide: dto.familySide?.trim() || null } : {}),
           ...(dto.guestGroup !== undefined ? { guestGroup: dto.guestGroup?.trim() || 'Friends' } : {}),
           ...(dto.maxAttendees !== undefined ? { maxAttendees: dto.maxAttendees } : {}),
+          ...(resolvedInviteSlug !== undefined ? { inviteSlug: resolvedInviteSlug } : {}),
           ...(dto.internalNotes !== undefined
             ? { internalNotes: dto.internalNotes?.trim() || null }
             : {}),
@@ -431,13 +503,21 @@ export class HouseholdsService {
   async regenerateToken(eventId: string, householdId: string, userId: string) {
     const existing = await this.prisma.guestHousehold.findFirst({
       where: { id: householdId, eventId, deletedAt: null },
+      include: { event: { select: { slug: true } } },
     });
     if (!existing) throw new NotFoundException('Household not found');
 
     const { rawToken, tokenHash, encryptedToken } = this.issueTokenPair();
+    const inviteSlug = await this.resolveUniqueHouseholdInviteSlug(
+      eventId,
+      existing.householdName,
+      undefined,
+      householdId,
+    );
     await this.prisma.guestHousehold.update({
       where: { id: householdId },
       data: {
+        inviteSlug,
         tokenHash,
         encryptedToken,
         tokenIssuedAt: new Date(),
@@ -455,7 +535,10 @@ export class HouseholdsService {
 
     return {
       inviteToken: rawToken,
-      inviteUrl: `${this.appUrl}/invite/${rawToken}`,
+      inviteSlug,
+      eventUrl: `${this.appUrl}/${existing.event.slug}`,
+      inviteUrl: `${this.appUrl}/${existing.event.slug}/${inviteSlug}`,
+      legacyInviteUrl: `${this.appUrl}/invite/${rawToken}`,
     };
   }
 
@@ -495,22 +578,38 @@ export class HouseholdsService {
       ? decryptTokenWithPepper(household.encryptedToken, this.pepper)
       : null;
 
-    if (!rawToken) {
-      const pair = this.issueTokenPair();
-      rawToken = pair.rawToken;
+    let inviteSlug = household.inviteSlug;
+    if (!rawToken || !inviteSlug) {
+      const pair = !rawToken ? this.issueTokenPair() : null;
+      if (pair) rawToken = pair.rawToken;
+      if (!inviteSlug) {
+        inviteSlug = await this.resolveUniqueHouseholdInviteSlug(
+          eventId,
+          household.householdName,
+          undefined,
+          household.id,
+        );
+      }
       await this.prisma.guestHousehold.update({
         where: { id: household.id },
         data: {
-          tokenHash: pair.tokenHash,
-          encryptedToken: pair.encryptedToken,
-          tokenIssuedAt: new Date(),
+          inviteSlug,
+          ...(pair
+            ? {
+                tokenHash: pair.tokenHash,
+                encryptedToken: pair.encryptedToken,
+                tokenIssuedAt: new Date(),
+              }
+            : {}),
         },
       });
     }
 
     const baseUrl = this.resolveShareBaseUrl(req);
-    const inviteUrl = `${baseUrl}/invite/${rawToken}`;
-    const whatsappMessage = `Dear ${household.householdName},\n\nWe warmly invite you to celebrate ${household.event.title}.\n\nPlease find your personal invitation and RSVP here: ${inviteUrl}\n\nWe look forward to celebrating with you!`;
+    const eventUrl = `${baseUrl}/${household.event.slug}`;
+    const inviteUrl = `${baseUrl}/${household.event.slug}/${inviteSlug}`;
+    const legacyInviteUrl = `${baseUrl}/invite/${rawToken}`;
+    const whatsappMessage = `Something beautiful is about to happen!\n\nDear ${household.householdName}, with love and joy we invite you to celebrate ${household.event.title}.\n\nOpen your personal invitation and RSVP here: ${inviteUrl}\n\nWe look forward to celebrating with you!`;
     const encodedMsg = encodeURIComponent(whatsappMessage);
     const cleanedPhone = household.phone ? household.phone.replace(/[^0-9]/g, '') : '';
     const whatsappUrl = cleanedPhone
@@ -530,7 +629,12 @@ export class HouseholdsService {
     return {
       householdId: household.id,
       householdName: household.householdName,
+      eventSlug: household.event.slug,
+      inviteSlug,
+      inviteToken: rawToken,
+      eventUrl,
       inviteUrl,
+      legacyInviteUrl,
       whatsappMessage,
       whatsappUrl,
       smsUrl,

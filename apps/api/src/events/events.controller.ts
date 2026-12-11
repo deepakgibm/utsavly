@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -35,6 +36,15 @@ export class EventsController {
   @ApiOperation({ summary: 'Create a new event via the multi-step wizard payload' })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateEventDto) {
     return this.eventsService.createEvent(user, dto);
+  }
+
+  @Get('slug-availability')
+  @ApiOperation({ summary: 'Check if a custom event URL slug is valid and available' })
+  checkSlug(
+    @Query('slug') slug: string,
+    @Query('excludeEventId') excludeEventId?: string,
+  ) {
+    return this.eventsService.checkSlugAvailability(slug, excludeEventId);
   }
 
   @Get(':eventId')

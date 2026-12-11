@@ -1,4 +1,10 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   EventMemberRole,
   EventStatus,
@@ -10,6 +16,13 @@ import {
 import {
   ALL_COLLABORATOR_PERMISSIONS,
   DEFAULT_PLANNING_CATEGORIES,
+  getEffectiveGuestConfig,
+  isValidEventSlug,
+  isValidHttpUrl,
+  normalizeCustomSlug,
+  normalizeGuestExperienceConfig,
+  RESERVED_EVENT_SLUGS,
+  suggestEventSlug,
 } from '@utsavly/shared';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators/current-user.decorator';
@@ -62,6 +75,76 @@ export class EventsService {
     });
   }
 
+  private async resolveUniqueEventSlug(
+    desiredRaw: string | undefined,
+    fallback: { primaryName?: string | null; secondaryName?: string | null; title?: string | null },
+    excludeEventId?: string,
+  ): Promise<string> {
+    if (desiredRaw !== undefined && desiredRaw.trim().length > 0) {
+      const cleaned = normalizeCustomSlug(desiredRaw);
+      if (!isValidEventSlug(cleaned)) {
+        throw new BadRequestException(
+          RESERVED_EVENT_SLUGS.has(cleaned)
+            ? `"${cleaned}" is a reserved platform path. Please choose another link name.`
+            : 'Custom invitation link must be 3–60 lowercase letters, numbers, or hyphens.',
+        );
+      }
+      const conflict = await this.prisma.event.findFirst({
+        where: {
+          slug: cleaned,
+          ...(excludeEventId ? { id: { not: excludeEventId } } : {}),
+        },
+        select: { id: true },
+      });
+      if (conflict) {
+        throw new ConflictException(
+          `The invitation link "${cleaned}" is already taken. Try adding a city or year.`,
+        );
+      }
+      return cleaned;
+    }
+
+    const base = suggestEventSlug(fallback);
+    const candidates = [base];
+    for (let i = 2; i <= 15; i++) {
+      candidates.push(`${base}${i}`);
+    }
+    const existing = await this.prisma.event.findMany({
+      where: { slug: { in: candidates } },
+      select: { slug: true },
+    });
+    const taken = new Set(existing.map((e) => e.slug));
+    const available = candidates.find((c) => !taken.has(c) && isValidEventSlug(c));
+    return available || sanitizeSlug(base);
+  }
+
+  async checkSlugAvailability(rawSlug: string, excludeEventId?: string) {
+    const slug = normalizeCustomSlug(rawSlug || '');
+    if (!isValidEventSlug(slug)) {
+      return {
+        slug,
+        valid: false,
+        available: false,
+        reason: RESERVED_EVENT_SLUGS.has(slug)
+          ? 'This name is reserved by Utsavly. Please try a different name.'
+          : 'Use 3–60 lowercase letters, numbers, or hyphens.',
+      };
+    }
+    const conflict = await this.prisma.event.findFirst({
+      where: {
+        slug,
+        ...(excludeEventId ? { id: { not: excludeEventId } } : {}),
+      },
+      select: { id: true },
+    });
+    return {
+      slug,
+      valid: true,
+      available: !conflict,
+      reason: conflict ? 'Already in use by another celebration.' : undefined,
+    };
+  }
+
   async createEvent(user: AuthUser, dto: CreateEventDto) {
     // Enforce centralized subscription limit for active events (respects expiry & event pass)
     await this.subscriptions.assertCanCreateEvent(user.id);
@@ -82,9 +165,27 @@ export class EventsService {
       throw new NotFoundException('No active invitation theme available');
     }
 
-    const slug = sanitizeSlug(dto.title);
+    const slug = await this.resolveUniqueEventSlug(dto.slug, {
+      primaryName: dto.honoreePrimaryName,
+      secondaryName: dto.honoreeSecondaryName,
+      title: dto.title,
+    });
+    const initialGuestConfig = normalizeGuestExperienceConfig(
+      dto.guestExperienceConfig,
+      dto.eventType,
+    );
+
+    if (dto.directionsUrl?.trim() && !isValidHttpUrl(dto.directionsUrl)) {
+      throw new BadRequestException(
+        'Please provide a valid Google Maps or directions URL starting with http:// or https://.',
+      );
+    }
 
     const created = await this.prisma.$transaction(async (tx) => {
+      const parsedStartDate = new Date(dto.startDate);
+      const parsedMainEventDate = dto.mainEventDate
+        ? new Date(dto.mainEventDate)
+        : parsedStartDate;
       const event = await tx.event.create({
         data: {
           ownerId: user.id,
@@ -98,11 +199,16 @@ export class EventsService {
           honoreeSecondaryName: dto.honoreeSecondaryName?.trim() || null,
           familyNames: dto.familyNames?.trim() || null,
           description: dto.description?.trim() || null,
-          startDate: new Date(dto.startDate),
+          startDate: parsedStartDate,
+          mainEventDate: parsedMainEventDate,
           endDate: new Date(dto.endDate),
           timezone: dto.timezone || 'Asia/Kolkata',
           city: dto.city?.trim() || null,
           primaryVenueName: dto.primaryVenueName?.trim() || null,
+          directionsUrl: dto.directionsUrl?.trim() || null,
+          directionsLabel: dto.directionsLabel?.trim() || 'Get Directions',
+          directionsNotes: dto.directionsNotes?.trim() || null,
+          parkingNotes: dto.parkingNotes?.trim() || null,
           coverImageUrl: dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
           status: EventStatus.DRAFT,
           rsvpEnabled: dto.rsvpEnabled ?? true,
@@ -111,6 +217,17 @@ export class EventsService {
           allowAdultsChildren: dto.allowAdultsChildren ?? true,
           attendeeNamesOptional: dto.attendeeNamesOptional ?? true,
           maybeResponseEnabled: dto.maybeResponseEnabled ?? true,
+          collectTravelDetails:
+            dto.collectTravelDetails ?? initialGuestConfig.rsvp.collectTravelInfo,
+          collectAccommodation:
+            dto.collectAccommodation ?? initialGuestConfig.rsvp.collectAccommodation,
+          collectPickupDrop:
+            dto.collectPickupDrop ?? initialGuestConfig.rsvp.collectPickupRequired,
+          collectDepartureDetails:
+            dto.collectDepartureDetails ??
+            (initialGuestConfig.rsvp.collectDepartureDate ||
+              initialGuestConfig.rsvp.collectDepartureTime),
+          guestExperienceConfig: initialGuestConfig as unknown as Prisma.InputJsonValue,
         },
       });
 
@@ -139,7 +256,7 @@ export class EventsService {
           headline: dto.title.trim(),
           subheadline: dto.subtitle?.trim() || 'Cordially invites you',
           coupleOrHostNames: coupleOrHost,
-          familyBlessings: dto.familyNames?.trim() || dto.hostNames.trim(),
+          familyBlessings: dto.familyNames?.trim() || null,
           invitationMessage:
             dto.description?.trim() ||
             'Join us as we celebrate this cherished milestone together with family and friends.',
@@ -164,6 +281,12 @@ export class EventsService {
               address: fn.address?.trim() || null,
               googleMapsUrl: fn.googleMapsUrl?.trim() || null,
               dressCode: fn.dressCode?.trim() || null,
+              dressCodeTitle: fn.dressCodeTitle?.trim() || fn.dressCode?.trim() || null,
+              dressCodeColors: fn.dressCodeColors?.trim() || null,
+              dressCodeDescription: fn.dressCodeDescription?.trim() || null,
+              dressCodeImages: Array.isArray(fn.dressCodeImages)
+                ? fn.dressCodeImages.map((u) => u.trim()).filter(Boolean).slice(0, 6)
+                : [],
               imageUrl: fn.imageUrl?.trim() || null,
               audienceGroups: fn.audienceGroups || [],
               publishedNotes: fn.publishedNotes?.trim() || null,
@@ -215,13 +338,61 @@ export class EventsService {
     if (!event) {
       throw new NotFoundException('Event not found');
     }
-    return event;
+    const normalizedGuestConfig = normalizeGuestExperienceConfig(
+      event.guestExperienceConfig as Record<string, unknown>,
+      event.eventType,
+    );
+    return {
+      ...event,
+      guestExperienceConfig: normalizedGuestConfig,
+    };
   }
 
   async updateEvent(eventId: string, userId: string, dto: UpdateEventDto) {
+    const existing = await this.prisma.event.findFirst({
+      where: { id: eventId, deletedAt: null },
+      select: {
+        eventType: true,
+        guestExperienceConfig: true,
+        honoreePrimaryName: true,
+        honoreeSecondaryName: true,
+        title: true,
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Event not found');
+    }
+
+    const resolvedSlug =
+      dto.slug !== undefined
+        ? await this.resolveUniqueEventSlug(
+            dto.slug,
+            {
+              primaryName: dto.honoreePrimaryName ?? existing.honoreePrimaryName,
+              secondaryName: dto.honoreeSecondaryName ?? existing.honoreeSecondaryName,
+              title: dto.title ?? existing.title,
+            },
+            eventId,
+          )
+        : undefined;
+
+    const nextGuestConfig = dto.guestExperienceConfig
+      ? normalizeGuestExperienceConfig(dto.guestExperienceConfig, existing.eventType)
+      : undefined;
+    const effectiveConfig = nextGuestConfig ? getEffectiveGuestConfig(nextGuestConfig) : undefined;
+
+    if (dto.directionsUrl !== undefined && dto.directionsUrl?.trim()) {
+      if (!isValidHttpUrl(dto.directionsUrl)) {
+        throw new BadRequestException(
+          'Please provide a valid Google Maps or directions URL starting with http:// or https://.',
+        );
+      }
+    }
+
     const updated = await this.prisma.event.update({
       where: { id: eventId },
       data: {
+        ...(resolvedSlug !== undefined ? { slug: resolvedSlug } : {}),
         ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
         ...(dto.subtitle !== undefined ? { subtitle: dto.subtitle?.trim() || null } : {}),
         ...(dto.hostNames !== undefined ? { hostNames: dto.hostNames.trim() } : {}),
@@ -234,11 +405,26 @@ export class EventsService {
         ...(dto.familyNames !== undefined ? { familyNames: dto.familyNames?.trim() || null } : {}),
         ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
         ...(dto.startDate !== undefined ? { startDate: new Date(dto.startDate) } : {}),
+        ...(dto.mainEventDate !== undefined
+          ? { mainEventDate: dto.mainEventDate ? new Date(dto.mainEventDate) : null }
+          : {}),
         ...(dto.endDate !== undefined ? { endDate: new Date(dto.endDate) } : {}),
         ...(dto.timezone !== undefined ? { timezone: dto.timezone } : {}),
         ...(dto.city !== undefined ? { city: dto.city?.trim() || null } : {}),
         ...(dto.primaryVenueName !== undefined
           ? { primaryVenueName: dto.primaryVenueName?.trim() || null }
+          : {}),
+        ...(dto.directionsUrl !== undefined
+          ? { directionsUrl: dto.directionsUrl?.trim() || null }
+          : {}),
+        ...(dto.directionsLabel !== undefined
+          ? { directionsLabel: dto.directionsLabel?.trim() || null }
+          : {}),
+        ...(dto.directionsNotes !== undefined
+          ? { directionsNotes: dto.directionsNotes?.trim() || null }
+          : {}),
+        ...(dto.parkingNotes !== undefined
+          ? { parkingNotes: dto.parkingNotes?.trim() || null }
           : {}),
         ...(dto.coverImageUrl !== undefined
           ? { coverImageUrl: dto.coverImageUrl?.trim() || null }
@@ -257,6 +443,33 @@ export class EventsService {
           : {}),
         ...(dto.maybeResponseEnabled !== undefined
           ? { maybeResponseEnabled: dto.maybeResponseEnabled }
+          : {}),
+        ...(dto.collectTravelDetails !== undefined
+          ? { collectTravelDetails: dto.collectTravelDetails }
+          : {}),
+        ...(dto.collectAccommodation !== undefined
+          ? { collectAccommodation: dto.collectAccommodation }
+          : {}),
+        ...(dto.collectPickupDrop !== undefined
+          ? { collectPickupDrop: dto.collectPickupDrop }
+          : {}),
+        ...(dto.collectDepartureDetails !== undefined
+          ? { collectDepartureDetails: dto.collectDepartureDetails }
+          : {}),
+        ...(nextGuestConfig !== undefined && effectiveConfig !== undefined
+          ? {
+              guestExperienceConfig: nextGuestConfig as unknown as Prisma.InputJsonValue,
+              allowAdultsChildren:
+                effectiveConfig.rsvp.collectAdultCount || effectiveConfig.rsvp.collectChildCount,
+              collectTravelDetails: effectiveConfig.rsvp.collectTravelInfo,
+              collectAccommodation: effectiveConfig.rsvp.collectAccommodation,
+              collectPickupDrop:
+                effectiveConfig.rsvp.collectPickupRequired ||
+                effectiveConfig.rsvp.collectDropRequired,
+              collectDepartureDetails:
+                effectiveConfig.rsvp.collectDepartureDate ||
+                effectiveConfig.rsvp.collectDepartureTime,
+            }
           : {}),
         ...(dto.travelNotes !== undefined ? { travelNotes: dto.travelNotes?.trim() || null } : {}),
         ...(dto.guestContactPhone !== undefined

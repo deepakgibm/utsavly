@@ -219,10 +219,15 @@ model Event {
   familyNames          String?
   description          String?
   startDate            DateTime      @db.Timestamptz(3)
+  mainEventDate        DateTime?     @db.Timestamptz(3)
   endDate              DateTime      @db.Timestamptz(3)
   timezone             String        @default("Asia/Kolkata")
   city                 String?
   primaryVenueName     String?
+  directionsUrl        String?
+  directionsLabel      String?
+  directionsNotes      String?
+  parkingNotes         String?
   coverImageUrl        String?
   status               EventStatus   @default(DRAFT)
   moderationReason     String?
@@ -230,10 +235,15 @@ model Event {
   rsvpDeadline         DateTime?     @db.Timestamptz(3)
   rsvpReopenedUntil    DateTime?     @db.Timestamptz(3)
   defaultMaxGuests     Int           @default(4)
-  allowAdultsChildren  Boolean       @default(true)
-  attendeeNamesOptional Boolean      @default(true)
-  maybeResponseEnabled Boolean       @default(true)
-  travelNotes          String?
+  allowAdultsChildren     Boolean       @default(true)
+  attendeeNamesOptional   Boolean       @default(true)
+  maybeResponseEnabled    Boolean       @default(true)
+  collectTravelDetails    Boolean       @default(true)
+  collectAccommodation    Boolean       @default(true)
+  collectPickupDrop       Boolean       @default(true)
+  collectDepartureDetails Boolean       @default(true)
+  guestExperienceConfig   Json          @default("{}")
+  travelNotes             String?
   guestContactPhone    String?
   guestContactEmail    String?
   metadata             Json          @default("{}")
@@ -345,8 +355,12 @@ model EventFunction {
   venueName       String?
   address         String?
   googleMapsUrl   String?
-  dressCode       String?
-  imageUrl        String?
+  dressCode            String?
+  dressCodeTitle       String?
+  dressCodeColors      String?
+  dressCodeDescription String?
+  dressCodeImages      String[]       @default([])
+  imageUrl             String?
   audienceGroups  String[]       @default([])
   publishedNotes  String?
   isPublished     Boolean        @default(true)
@@ -375,6 +389,7 @@ model GuestHousehold {
   maxAttendees        Int                  @default(2)
   internalNotes       String?
   invitationStatus    InvitationStatus     @default(NOT_SENT)
+  inviteSlug          String?
   tokenHash           String?              @unique
   encryptedToken      String?
   tokenIssuedAt       DateTime?            @db.Timestamptz(3)
@@ -395,6 +410,7 @@ model GuestHousehold {
   giftIntents         GiftIntent[]
   notifications       Notification[]
 
+  @@unique([eventId, inviteSlug])
   @@index([eventId, deletedAt])
   @@index([eventId, guestGroup])
   @@index([eventId, phone])
@@ -440,8 +456,25 @@ model RSVP {
   adultsCount       Int            @default(0)
   childrenCount     Int            @default(0)
   attendeeNames     String[]       @default([])
-  guestMessage      String?
-  submittedByGuest  Boolean        @default(false)
+  guestMessage        String?
+  arrivalDate         DateTime?      @db.Timestamptz(3)
+  arrivalTime         String?
+  arrivalUnconfirmed  Boolean        @default(false)
+  travelNote          String?
+  travelGroups        Json           @default("[]")
+  needsAccommodation  Boolean        @default(false)
+  checkInDate         DateTime?      @db.Timestamptz(3)
+  checkOutDate        DateTime?      @db.Timestamptz(3)
+  needsPickup         Boolean        @default(false)
+  needsDrop           Boolean        @default(false)
+  pickupLocation      String?
+  hospitalityNotes    String?
+  specialArrangements String?
+  departureDate       DateTime?      @db.Timestamptz(3)
+  departureTime       String?
+  departureMode       String?
+  departureAssistance String?
+  submittedByGuest    Boolean        @default(false)
   lastModifiedBy    String?
   respondedAt       DateTime?      @db.Timestamptz(3)
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)

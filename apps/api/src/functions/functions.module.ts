@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -12,8 +13,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CollaboratorPermission, DEFAULT_WEDDING_FUNCTIONS } from '@utsavly/shared';
 import {
+  CollaboratorPermission,
+  DEFAULT_WEDDING_FUNCTIONS,
+  isValidHttpUrl,
+} from '@utsavly/shared';
+import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -76,6 +82,27 @@ class CreateFunctionDto {
   @IsOptional()
   @MaxLength(160)
   dressCode?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(120)
+  dressCodeTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(160)
+  dressCodeColors?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  dressCodeDescription?: string;
+
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @IsOptional()
+  dressCodeImages?: string[];
 
   @IsString()
   @IsOptional()
@@ -154,6 +181,27 @@ class UpdateFunctionDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(120)
+  dressCodeTitle?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(160)
+  dressCodeColors?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(600)
+  dressCodeDescription?: string;
+
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @IsOptional()
+  dressCodeImages?: string[];
+
+  @IsString()
+  @IsOptional()
   @MaxLength(500)
   imageUrl?: string;
 
@@ -190,6 +238,11 @@ export class FunctionsService {
   }
 
   async create(eventId: string, dto: CreateFunctionDto) {
+    if (dto.googleMapsUrl?.trim() && !isValidHttpUrl(dto.googleMapsUrl)) {
+      throw new BadRequestException(
+        'Please provide a valid Google Maps URL starting with http:// or https://.',
+      );
+    }
     const maxSort = await this.prisma.eventFunction.aggregate({
       where: { eventId, deletedAt: null },
       _max: { sortOrder: true },
@@ -208,6 +261,12 @@ export class FunctionsService {
         address: dto.address?.trim() || null,
         googleMapsUrl: dto.googleMapsUrl?.trim() || null,
         dressCode: dto.dressCode?.trim() || null,
+        dressCodeTitle: dto.dressCodeTitle?.trim() || dto.dressCode?.trim() || null,
+        dressCodeColors: dto.dressCodeColors?.trim() || null,
+        dressCodeDescription: dto.dressCodeDescription?.trim() || null,
+        dressCodeImages: Array.isArray(dto.dressCodeImages)
+          ? dto.dressCodeImages.map((u) => u.trim()).filter(Boolean).slice(0, 6)
+          : [],
         imageUrl: dto.imageUrl?.trim() || null,
         audienceGroups: dto.audienceGroups || [],
         publishedNotes: dto.publishedNotes?.trim() || null,
@@ -246,6 +305,13 @@ export class FunctionsService {
   }
 
   async update(eventId: string, functionId: string, dto: UpdateFunctionDto) {
+    if (dto.googleMapsUrl !== undefined && dto.googleMapsUrl?.trim()) {
+      if (!isValidHttpUrl(dto.googleMapsUrl)) {
+        throw new BadRequestException(
+          'Please provide a valid Google Maps URL starting with http:// or https://.',
+        );
+      }
+    }
     const existing = await this.prisma.eventFunction.findFirst({
       where: { id: functionId, eventId, deletedAt: null },
     });
@@ -266,6 +332,22 @@ export class FunctionsService {
           ? { googleMapsUrl: dto.googleMapsUrl?.trim() || null }
           : {}),
         ...(dto.dressCode !== undefined ? { dressCode: dto.dressCode?.trim() || null } : {}),
+        ...(dto.dressCodeTitle !== undefined
+          ? { dressCodeTitle: dto.dressCodeTitle?.trim() || null }
+          : {}),
+        ...(dto.dressCodeColors !== undefined
+          ? { dressCodeColors: dto.dressCodeColors?.trim() || null }
+          : {}),
+        ...(dto.dressCodeDescription !== undefined
+          ? { dressCodeDescription: dto.dressCodeDescription?.trim() || null }
+          : {}),
+        ...(dto.dressCodeImages !== undefined
+          ? {
+              dressCodeImages: Array.isArray(dto.dressCodeImages)
+                ? dto.dressCodeImages.map((u) => u.trim()).filter(Boolean).slice(0, 6)
+                : [],
+            }
+          : {}),
         ...(dto.imageUrl !== undefined ? { imageUrl: dto.imageUrl?.trim() || null } : {}),
         ...(dto.audienceGroups !== undefined ? { audienceGroups: dto.audienceGroups } : {}),
         ...(dto.publishedNotes !== undefined

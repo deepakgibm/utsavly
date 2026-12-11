@@ -3,16 +3,25 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  CelebrationsBgStyle,
+  CoupleHandsMediaType,
+  CoupleNameFormat,
   CoverImageLayout,
   CoverImageSettings,
   DEFAULT_COVER_IMAGE_SETTINGS,
+  EventGuestExperienceConfig,
+  formatEnvelopeCoupleNames,
+  getDefaultGuestExperienceConfig,
+  HostDisplayType,
   normalizeCoverImageSettings,
+  normalizeGuestExperienceConfig,
 } from '@utsavly/shared';
 import {
   AlertTriangle,
   Crop,
   Globe,
   Image as ImageIcon,
+  MailOpen,
   Monitor,
   Save,
   Smartphone,
@@ -59,12 +68,20 @@ interface DesignResponse {
     title: string;
     subtitle?: string | null;
     hostNames: string;
+    honoreePrimaryName?: string | null;
+    honoreeSecondaryName?: string | null;
     familyNames?: string | null;
+    guestExperienceConfig?: Partial<EventGuestExperienceConfig> | null;
     startDate: string;
+    mainEventDate?: string | null;
     endDate: string;
     timezone: string;
     city?: string | null;
     primaryVenueName?: string | null;
+    directionsUrl?: string | null;
+    directionsLabel?: string | null;
+    directionsNotes?: string | null;
+    parkingNotes?: string | null;
     travelNotes?: string | null;
     guestContactPhone?: string | null;
     guestContactEmail?: string | null;
@@ -87,6 +104,7 @@ interface DesignResponse {
 export default function InvitationDesignerPage() {
   const { activeEventId, refetchEvents } = useDashboardEvent();
   const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop');
+  const [previewStage, setPreviewStage] = useState<'envelope' | 'invitation'>('envelope');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,6 +116,9 @@ export default function InvitationDesignerPage() {
   const [coupleOrHostNames, setCoupleOrHostNames] = useState('');
   const [familyBlessings, setFamilyBlessings] = useState('');
   const [invitationMessage, setInvitationMessage] = useState('');
+  const [guestConfig, setGuestConfig] = useState<EventGuestExperienceConfig>(() =>
+    getDefaultGuestExperienceConfig('WEDDING'),
+  );
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [coverImageSettings, setCoverImageSettings] = useState<CoverImageSettings>(
     DEFAULT_COVER_IMAGE_SETTINGS,
@@ -176,6 +197,12 @@ export default function InvitationDesignerPage() {
     if (design.visibleSections) {
       setVisibleSections(design.visibleSections);
     }
+    setGuestConfig(
+      normalizeGuestExperienceConfig(
+        design.event?.guestExperienceConfig as Partial<EventGuestExperienceConfig> | undefined,
+        design.event?.eventType,
+      ),
+    );
   }, [design]);
 
   if (!activeEventId) {
@@ -224,6 +251,7 @@ export default function InvitationDesignerPage() {
           coverImageSettings: effectiveSettings,
           customPalette: palette,
           visibleSections,
+          guestExperienceConfig: guestConfig,
         }),
       });
       await refetch();
@@ -426,10 +454,15 @@ export default function InvitationDesignerPage() {
           coverImageSettings,
           visibleSections,
         },
-        household: { householdName: 'Sharma Family (Preview)', maxAttendees: 4 },
-        functions: design.event.functions,
-        venues: design.event.venues,
-        announcements: design.event.announcements,
+        household: guestConfig.sections.showEnvelopeFamilyName
+          ? {
+              householdName:
+                guestConfig.sections.envelopeFamilyNameText.trim() || 'Sample Guest Household',
+            }
+          : undefined,
+        functions: design.event.functions || [],
+        venues: design.event.venues || [],
+        announcements: design.event.announcements || [],
         gifts: (design.event.giftItems || []).map((g) => ({
           ...g,
           targetAmount: g.targetAmount ? Number(g.targetAmount) : null,
@@ -543,6 +576,285 @@ export default function InvitationDesignerPage() {
             value={invitationMessage}
             onChange={(e) => setInvitationMessage(e.target.value)}
           />
+
+          <div className="space-y-3 rounded-2xl border border-ivory-300 bg-ivory-50/70 p-4">
+            <p className="text-sm font-semibold text-maroon-900">
+              Envelope Display &amp; Family Name Settings
+            </p>
+            <div>
+              <label
+                htmlFor="designer-couple-format"
+                className="text-xs font-semibold text-ink-800"
+              >
+                Couple Name Display Format
+              </label>
+              <select
+                id="designer-couple-format"
+                value={guestConfig.sections.coupleNameFormat}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      coupleNameFormat: e.target.value as CoupleNameFormat,
+                    },
+                  }))
+                }
+                className="mt-1 min-h-[42px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-sm"
+              >
+                <option value="and">
+                  {formatEnvelopeCoupleNames({
+                    primaryName: design?.event?.honoreePrimaryName,
+                    secondaryName: design?.event?.honoreeSecondaryName,
+                    coupleOrHostNames: coupleOrHostNames || 'Partner 1 & Partner 2',
+                    format: 'and',
+                  }).displayText}{' '}
+                  (Default)
+                </option>
+                <option value="ampersand">
+                  {formatEnvelopeCoupleNames({
+                    primaryName: design?.event?.honoreePrimaryName,
+                    secondaryName: design?.event?.honoreeSecondaryName,
+                    coupleOrHostNames: coupleOrHostNames || 'Partner 1 & Partner 2',
+                    format: 'ampersand',
+                  }).displayText}
+                </option>
+                <option value="weds">
+                  {formatEnvelopeCoupleNames({
+                    primaryName: design?.event?.honoreePrimaryName,
+                    secondaryName: design?.event?.honoreeSecondaryName,
+                    coupleOrHostNames: coupleOrHostNames || 'Partner 1 & Partner 2',
+                    format: 'weds',
+                  }).displayText}
+                </option>
+                <option value="custom">Custom text / separator</option>
+              </select>
+            </div>
+
+            {guestConfig.sections.coupleNameFormat === 'custom' && (
+              <Input
+                label="Custom text or separator"
+                value={guestConfig.sections.customCoupleSeparator}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      customCoupleSeparator: e.target.value,
+                    },
+                  }))
+                }
+                placeholder="e.g., marries  OR  Yash & Anjali Kapoor"
+              />
+            )}
+
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-ivory-300 bg-white px-3 py-2 text-xs font-medium text-ink-900">
+              <span>Show Family / Household Name on Envelope</span>
+              <input
+                type="checkbox"
+                checked={guestConfig.sections.showEnvelopeFamilyName}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      showEnvelopeFamilyName: e.target.checked,
+                    },
+                  }))
+                }
+                className="h-4 w-4 accent-maroon-800"
+              />
+            </label>
+
+            {guestConfig.sections.showEnvelopeFamilyName && (
+              <Input
+                label="Custom Family Display Text (optional)"
+                value={guestConfig.sections.envelopeFamilyNameText}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      envelopeFamilyNameText: e.target.value,
+                    },
+                  }))
+                }
+                placeholder="Leave blank to use invited guest household name"
+              />
+            )}
+
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-ivory-300 bg-white px-3 py-2 text-xs font-medium text-ink-900">
+              <span>Show Couple Hands Visual on Envelope</span>
+              <input
+                type="checkbox"
+                checked={guestConfig.sections.showCoupleHandsAnimation}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      showCoupleHandsAnimation: e.target.checked,
+                    },
+                  }))
+                }
+                className="h-4 w-4 accent-maroon-800"
+              />
+            </label>
+
+            {guestConfig.sections.showCoupleHandsAnimation && (
+              <div className="space-y-2 rounded-xl border border-ivory-200 bg-white p-3">
+                <label htmlFor="designer-hands-source" className="text-xs font-semibold text-ink-800">
+                  Couple Hands Visual Source
+                </label>
+                <select
+                  id="designer-hands-source"
+                  value={guestConfig.sections.coupleHandsMediaType}
+                  onChange={(e) =>
+                    setGuestConfig((prev) => ({
+                      ...prev,
+                      sections: {
+                        ...prev.sections,
+                        coupleHandsMediaType: e.target.value as CoupleHandsMediaType,
+                      },
+                    }))
+                  }
+                  className="min-h-[38px] w-full rounded-xl border border-ivory-300 bg-white px-2.5 text-xs"
+                >
+                  <option value="default">Default Premium Wedding Photo</option>
+                  <option value="image">Custom Photo URL</option>
+                  <option value="video">Custom Cinematic Video (MP4/WebM)</option>
+                </select>
+                {guestConfig.sections.coupleHandsMediaType !== 'default' && (
+                  <Input
+                    label="Media URL"
+                    value={guestConfig.sections.coupleHandsMediaUrl}
+                    onChange={(e) =>
+                      setGuestConfig((prev) => ({
+                        ...prev,
+                        sections: {
+                          ...prev.sections,
+                          coupleHandsMediaUrl: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="https://... or /uploads/..."
+                  />
+                )}
+              </div>
+            )}
+
+            <label className="flex min-h-[40px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-ivory-300 bg-white px-3 py-2 text-xs font-medium text-ink-900">
+              <span>Show Host Name on Hero (&ldquo;Invitation Hosted By&rdquo;)</span>
+              <input
+                type="checkbox"
+                checked={guestConfig.sections.showHostInvitationName}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      showHostInvitationName: e.target.checked,
+                    },
+                  }))
+                }
+                className="h-4 w-4 accent-maroon-800"
+              />
+            </label>
+
+            {guestConfig.sections.showHostInvitationName && (
+              <div className="space-y-2 rounded-xl border border-ivory-200 bg-white p-3">
+                <div>
+                  <label htmlFor="designer-host-type" className="text-xs font-semibold text-ink-800">
+                    Host Display Type
+                  </label>
+                  <select
+                    id="designer-host-type"
+                    value={guestConfig.sections.hostDisplayType}
+                    onChange={(e) =>
+                      setGuestConfig((prev) => ({
+                        ...prev,
+                        sections: {
+                          ...prev.sections,
+                          hostDisplayType: e.target.value as HostDisplayType,
+                        },
+                      }))
+                    }
+                    className="mt-1 min-h-[38px] w-full rounded-xl border border-ivory-300 bg-white px-2.5 text-xs"
+                  >
+                    <option value="family">Family Name</option>
+                    <option value="individual">Individual Host Name</option>
+                    <option value="custom">Custom Host Name</option>
+                  </select>
+                </div>
+                <Input
+                  label="Host Display Name"
+                  value={guestConfig.sections.hostDisplayName}
+                  onChange={(e) =>
+                    setGuestConfig((prev) => ({
+                      ...prev,
+                      sections: { ...prev.sections, hostDisplayName: e.target.value },
+                    }))
+                  }
+                  placeholder="e.g., The Sarswat Family"
+                />
+                <Input
+                  label="Host Invite Phrase"
+                  value={guestConfig.sections.hostInvitePhrase}
+                  onChange={(e) =>
+                    setGuestConfig((prev) => ({
+                      ...prev,
+                      sections: { ...prev.sections, hostInvitePhrase: e.target.value },
+                    }))
+                  }
+                  placeholder="Cordially invites you to"
+                />
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="designer-celebrations-bg" className="text-xs font-semibold text-ink-800">
+                Celebrations Background Pattern
+              </label>
+              <select
+                id="designer-celebrations-bg"
+                value={guestConfig.sections.celebrationsBgStyle}
+                onChange={(e) =>
+                  setGuestConfig((prev) => ({
+                    ...prev,
+                    sections: {
+                      ...prev.sections,
+                      celebrationsBgStyle: e.target.value as CelebrationsBgStyle,
+                    },
+                  }))
+                }
+                className="mt-1 min-h-[40px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-xs"
+              >
+                <option value="default">Default (Clean Cards)</option>
+                <option value="mandala">Traditional Mandala Motif</option>
+                <option value="floral">Botanical Floral Vines</option>
+                <option value="royal-jali">Royal Palace Jali Frame</option>
+                <option value="custom">Custom Image URL</option>
+              </select>
+              {guestConfig.sections.celebrationsBgStyle === 'custom' && (
+                <div className="mt-2">
+                  <Input
+                    label="Celebrations Background Image URL"
+                    value={guestConfig.sections.celebrationsBgImageUrl}
+                    onChange={(e) =>
+                      setGuestConfig((prev) => ({
+                        ...prev,
+                        sections: {
+                          ...prev.sections,
+                          celebrationsBgImageUrl: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="https://..."
+                  />
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="space-y-3 rounded-2xl border border-ivory-300 bg-ivory-50/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -747,7 +1059,29 @@ export default function InvitationDesignerPage() {
             <span className="text-xs font-semibold uppercase tracking-wider text-ink-500">
               Live Preview
             </span>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setPreviewStage('envelope')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                  previewStage === 'envelope'
+                    ? 'bg-gold-500 text-ink-900 font-semibold'
+                    : 'text-ink-700 hover:bg-ivory-100'
+                }`}
+              >
+                <MailOpen className="h-3.5 w-3.5" /> Envelope
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewStage('invitation')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                  previewStage === 'invitation'
+                    ? 'bg-gold-500 text-ink-900 font-semibold'
+                    : 'text-ink-700 hover:bg-ivory-100'
+                }`}
+              >
+                Invitation
+              </button>
               <button
                 type="button"
                 onClick={() => setPreviewMode('desktop')}
@@ -783,7 +1117,14 @@ export default function InvitationDesignerPage() {
               }`}
             >
               {previewData ? (
-                <InvitationRenderer data={previewData} compact={previewMode === 'mobile'} />
+                <InvitationRenderer
+                  data={previewData}
+                  compact={previewMode === 'mobile'}
+                  guestConfigOverride={guestConfig}
+                  forceEnvelopePreview={previewStage === 'envelope'}
+                  skipEnvelopeGate={previewStage === 'invitation'}
+                  introKey={`designer-${activeEventId}`}
+                />
               ) : (
                 <div className="p-10 text-center text-sm text-ink-500">Loading preview...</div>
               )}

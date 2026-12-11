@@ -428,6 +428,378 @@ export const DEFAULT_PLANNING_CATEGORIES = [
   'Other',
 ] as const;
 
+export type TravelMode = 'FLIGHT' | 'TRAIN' | 'BUS' | 'CAR' | 'OTHER';
+
+export interface TravelGroupItem {
+  id: string;
+  label?: string;
+  travellersCount: number;
+  arrivalDate?: string;
+  arrivalTime?: string;
+  transportMode: TravelMode;
+  departureCity?: string;
+  arrivalPoint?: string;
+  carrierNumber?: string;
+  notes?: string;
+}
+
+export type CoupleNameFormat = 'and' | 'ampersand' | 'weds' | 'custom';
+export type HostDisplayType = 'family' | 'individual' | 'custom';
+export type CelebrationsBgStyle = 'default' | 'mandala' | 'floral' | 'royal-jali' | 'custom';
+export type CoupleHandsMediaType = 'default' | 'image' | 'video';
+export type TravelCollectionMode =
+  | 'none'
+  | 'arrival_date_only'
+  | 'arrival_date_note'
+  | 'detailed';
+
+export interface EventGuestSectionsConfig {
+  showPersonalizedWelcome: boolean;
+  showGaneshBlessing: boolean;
+  showCoupleHandsAnimation: boolean;
+  coupleHandsMediaType: CoupleHandsMediaType;
+  coupleHandsMediaUrl: string;
+  coupleHandsPosterUrl: string;
+  showEnvelopeAnimation: boolean;
+  showMainCover: boolean;
+  showCountdown: boolean;
+  showFamilyDetails: boolean;
+  showFunctions: boolean;
+  showVenue: boolean;
+  showDressCode: boolean;
+  showTravel: boolean;
+  showHospitality: boolean;
+  showAccommodation: boolean;
+  showPickupDrop: boolean;
+  showGifts: boolean;
+  showCoupleStory: boolean;
+  showGallery: boolean;
+  showContactInformation: boolean;
+  hospitalityInfoMessage: string;
+  coupleNameFormat: CoupleNameFormat;
+  customCoupleSeparator: string;
+  showEnvelopeFamilyName: boolean;
+  envelopeFamilyNameText: string;
+  showHostInvitationName: boolean;
+  hostDisplayName: string;
+  hostDisplayType: HostDisplayType;
+  hostInvitePhrase: string;
+  celebrationsBgStyle: CelebrationsBgStyle;
+  celebrationsBgImageUrl: string;
+  celebrationsBgOpacity: number;
+}
+
+export interface EventRsvpConfig {
+  collectAttendance: true;
+  showDeclineOption: boolean;
+  collectAdultCount: boolean;
+  collectChildCount: boolean;
+  collectFunctionAttendance: boolean;
+  collectTravelInfo: boolean;
+  travelCollectionMode: TravelCollectionMode;
+  collectArrivalDate: boolean;
+  collectArrivalTime: boolean;
+  collectTransportMode: boolean;
+  collectFlightDetails: boolean;
+  collectTrainDetails: boolean;
+  collectBusDetails: boolean;
+  collectVehicleDetails: boolean;
+  allowMultipleTravelGroups: boolean;
+  collectDepartureDate: boolean;
+  collectDepartureTime: boolean;
+  collectHospitality: boolean;
+  collectAccommodation: boolean;
+  collectCheckInDate: boolean;
+  collectCheckOutDate: boolean;
+  collectPickupRequired: boolean;
+  collectDropRequired: boolean;
+  collectPickupLocation: boolean;
+  collectHospitalityNotes: boolean;
+  collectSpecialRequests: boolean;
+  collectDietaryPreferences: boolean;
+  collectAdditionalNotes: boolean;
+}
+
+export interface EventGuestExperienceConfig {
+  sections: EventGuestSectionsConfig;
+  rsvp: EventRsvpConfig;
+}
+
+export function getDefaultGuestExperienceConfig(
+  eventType?: string | null,
+): EventGuestExperienceConfig {
+  const isWedding = !eventType || eventType === EventTypeSlug.WEDDING;
+  return {
+    sections: {
+      showPersonalizedWelcome: true,
+      showGaneshBlessing: isWedding,
+      showCoupleHandsAnimation: isWedding,
+      coupleHandsMediaType: 'default',
+      coupleHandsMediaUrl: '',
+      coupleHandsPosterUrl: '',
+      showEnvelopeAnimation: true,
+      showMainCover: true,
+      showCountdown: true,
+      showFamilyDetails: true,
+      showFunctions: true,
+      showVenue: true,
+      showDressCode: true,
+      showTravel: false,
+      showHospitality: false,
+      showAccommodation: false,
+      showPickupDrop: false,
+      showGifts: false,
+      showCoupleStory: false,
+      showGallery: false,
+      showContactInformation: true,
+      hospitalityInfoMessage: '',
+      coupleNameFormat: 'and',
+      customCoupleSeparator: '',
+      showEnvelopeFamilyName: false,
+      envelopeFamilyNameText: '',
+      showHostInvitationName: false,
+      hostDisplayName: '',
+      hostDisplayType: 'family',
+      hostInvitePhrase: 'Cordially invites you to',
+      celebrationsBgStyle: isWedding ? 'mandala' : 'default',
+      celebrationsBgImageUrl: '',
+      celebrationsBgOpacity: 18,
+    },
+    rsvp: {
+      collectAttendance: true,
+      showDeclineOption: true,
+      collectAdultCount: true,
+      collectChildCount: true,
+      collectFunctionAttendance: true,
+      collectTravelInfo: false,
+      travelCollectionMode: 'none',
+      collectArrivalDate: true,
+      collectArrivalTime: true,
+      collectTransportMode: true,
+      collectFlightDetails: true,
+      collectTrainDetails: true,
+      collectBusDetails: true,
+      collectVehicleDetails: true,
+      allowMultipleTravelGroups: true,
+      collectDepartureDate: false,
+      collectDepartureTime: false,
+      collectHospitality: false,
+      collectAccommodation: true,
+      collectCheckInDate: false,
+      collectCheckOutDate: false,
+      collectPickupRequired: true,
+      collectDropRequired: false,
+      collectPickupLocation: false,
+      collectHospitalityNotes: false,
+      collectSpecialRequests: true,
+      collectDietaryPreferences: true,
+      collectAdditionalNotes: true,
+    },
+  };
+}
+
+export function normalizeGuestExperienceConfig(
+  raw?: Partial<EventGuestExperienceConfig> | Record<string, unknown> | null,
+  eventType?: string | null,
+): EventGuestExperienceConfig {
+  const defaults = getDefaultGuestExperienceConfig(eventType);
+  const rawObj = (raw && typeof raw === 'object' ? raw : {}) as {
+    sections?: Partial<EventGuestSectionsConfig>;
+    rsvp?: Partial<EventRsvpConfig>;
+  };
+  const s = rawObj.sections || {};
+  const r = rawObj.rsvp || {};
+  const bool = (val: unknown, fb: boolean) => (typeof val === 'boolean' ? val : fb);
+  const rawOpacity =
+    typeof s.celebrationsBgOpacity === 'number' && Number.isFinite(s.celebrationsBgOpacity)
+      ? Math.min(60, Math.max(5, Math.round(s.celebrationsBgOpacity)))
+      : defaults.sections.celebrationsBgOpacity;
+
+  const sections: EventGuestSectionsConfig = {
+    showPersonalizedWelcome: bool(s.showPersonalizedWelcome, defaults.sections.showPersonalizedWelcome),
+    showGaneshBlessing: bool(s.showGaneshBlessing, defaults.sections.showGaneshBlessing),
+    showCoupleHandsAnimation: bool(
+      s.showCoupleHandsAnimation,
+      defaults.sections.showCoupleHandsAnimation,
+    ),
+    coupleHandsMediaType:
+      s.coupleHandsMediaType === 'default' ||
+      s.coupleHandsMediaType === 'image' ||
+      s.coupleHandsMediaType === 'video'
+        ? s.coupleHandsMediaType
+        : defaults.sections.coupleHandsMediaType,
+    coupleHandsMediaUrl:
+      typeof s.coupleHandsMediaUrl === 'string'
+        ? s.coupleHandsMediaUrl.slice(0, 500)
+        : defaults.sections.coupleHandsMediaUrl,
+    coupleHandsPosterUrl:
+      typeof s.coupleHandsPosterUrl === 'string'
+        ? s.coupleHandsPosterUrl.slice(0, 500)
+        : defaults.sections.coupleHandsPosterUrl,
+    showEnvelopeAnimation: bool(s.showEnvelopeAnimation, defaults.sections.showEnvelopeAnimation),
+    showMainCover: bool(s.showMainCover, defaults.sections.showMainCover),
+    showCountdown: bool(s.showCountdown, defaults.sections.showCountdown),
+    showFamilyDetails: bool(s.showFamilyDetails, defaults.sections.showFamilyDetails),
+    showFunctions: bool(s.showFunctions, defaults.sections.showFunctions),
+    showVenue: bool(s.showVenue, defaults.sections.showVenue),
+    showDressCode: bool(s.showDressCode, defaults.sections.showDressCode),
+    showTravel: bool(s.showTravel, defaults.sections.showTravel),
+    showHospitality: bool(s.showHospitality, defaults.sections.showHospitality),
+    showAccommodation: bool(s.showAccommodation, defaults.sections.showAccommodation),
+    showPickupDrop: bool(s.showPickupDrop, defaults.sections.showPickupDrop),
+    showGifts: bool(s.showGifts, defaults.sections.showGifts),
+    showCoupleStory: bool(s.showCoupleStory, defaults.sections.showCoupleStory),
+    showGallery: bool(s.showGallery, defaults.sections.showGallery),
+    showContactInformation: bool(s.showContactInformation, defaults.sections.showContactInformation),
+    hospitalityInfoMessage:
+      typeof s.hospitalityInfoMessage === 'string'
+        ? s.hospitalityInfoMessage.slice(0, 600)
+        : defaults.sections.hospitalityInfoMessage,
+    coupleNameFormat:
+      s.coupleNameFormat === 'and' ||
+      s.coupleNameFormat === 'ampersand' ||
+      s.coupleNameFormat === 'weds' ||
+      s.coupleNameFormat === 'custom'
+        ? s.coupleNameFormat
+        : defaults.sections.coupleNameFormat,
+    customCoupleSeparator:
+      typeof s.customCoupleSeparator === 'string'
+        ? s.customCoupleSeparator.slice(0, 120)
+        : defaults.sections.customCoupleSeparator,
+    showEnvelopeFamilyName: bool(
+      s.showEnvelopeFamilyName,
+      defaults.sections.showEnvelopeFamilyName,
+    ),
+    envelopeFamilyNameText:
+      typeof s.envelopeFamilyNameText === 'string'
+        ? s.envelopeFamilyNameText.slice(0, 140)
+        : defaults.sections.envelopeFamilyNameText,
+    showHostInvitationName: bool(
+      s.showHostInvitationName,
+      defaults.sections.showHostInvitationName,
+    ),
+    hostDisplayName:
+      typeof s.hostDisplayName === 'string'
+        ? s.hostDisplayName.slice(0, 160)
+        : defaults.sections.hostDisplayName,
+    hostDisplayType:
+      s.hostDisplayType === 'family' ||
+      s.hostDisplayType === 'individual' ||
+      s.hostDisplayType === 'custom'
+        ? s.hostDisplayType
+        : defaults.sections.hostDisplayType,
+    hostInvitePhrase:
+      typeof s.hostInvitePhrase === 'string' && s.hostInvitePhrase.trim()
+        ? s.hostInvitePhrase.slice(0, 140)
+        : defaults.sections.hostInvitePhrase,
+    celebrationsBgStyle:
+      s.celebrationsBgStyle === 'default' ||
+      s.celebrationsBgStyle === 'mandala' ||
+      s.celebrationsBgStyle === 'floral' ||
+      s.celebrationsBgStyle === 'royal-jali' ||
+      s.celebrationsBgStyle === 'custom'
+        ? s.celebrationsBgStyle
+        : defaults.sections.celebrationsBgStyle,
+    celebrationsBgImageUrl:
+      typeof s.celebrationsBgImageUrl === 'string'
+        ? s.celebrationsBgImageUrl.slice(0, 500)
+        : defaults.sections.celebrationsBgImageUrl,
+    celebrationsBgOpacity: rawOpacity,
+  };
+
+  const explicitTravelMode =
+    r.travelCollectionMode === 'none' ||
+    r.travelCollectionMode === 'arrival_date_only' ||
+    r.travelCollectionMode === 'arrival_date_note' ||
+    r.travelCollectionMode === 'detailed'
+      ? r.travelCollectionMode
+      : undefined;
+
+  const inferredCollectTravel = bool(r.collectTravelInfo, defaults.rsvp.collectTravelInfo);
+  const travelCollectionMode: TravelCollectionMode =
+    explicitTravelMode ?? (inferredCollectTravel ? 'detailed' : 'none');
+
+  const rsvp: EventRsvpConfig = {
+    collectAttendance: true,
+    showDeclineOption: bool(r.showDeclineOption, defaults.rsvp.showDeclineOption),
+    collectAdultCount: bool(r.collectAdultCount, defaults.rsvp.collectAdultCount),
+    collectChildCount: bool(r.collectChildCount, defaults.rsvp.collectChildCount),
+    collectFunctionAttendance: bool(r.collectFunctionAttendance, defaults.rsvp.collectFunctionAttendance),
+    collectTravelInfo: travelCollectionMode !== 'none',
+    travelCollectionMode,
+    collectArrivalDate: bool(r.collectArrivalDate, defaults.rsvp.collectArrivalDate),
+    collectArrivalTime: bool(r.collectArrivalTime, defaults.rsvp.collectArrivalTime),
+    collectTransportMode: bool(r.collectTransportMode, defaults.rsvp.collectTransportMode),
+    collectFlightDetails: bool(r.collectFlightDetails, defaults.rsvp.collectFlightDetails),
+    collectTrainDetails: bool(r.collectTrainDetails, defaults.rsvp.collectTrainDetails),
+    collectBusDetails: bool(r.collectBusDetails, defaults.rsvp.collectBusDetails),
+    collectVehicleDetails: bool(r.collectVehicleDetails, defaults.rsvp.collectVehicleDetails),
+    allowMultipleTravelGroups: bool(r.allowMultipleTravelGroups, defaults.rsvp.allowMultipleTravelGroups),
+    collectDepartureDate: bool(r.collectDepartureDate, defaults.rsvp.collectDepartureDate),
+    collectDepartureTime: bool(r.collectDepartureTime, defaults.rsvp.collectDepartureTime),
+    collectHospitality: bool(r.collectHospitality, defaults.rsvp.collectHospitality),
+    collectAccommodation: bool(r.collectAccommodation, defaults.rsvp.collectAccommodation),
+    collectCheckInDate: bool(r.collectCheckInDate, defaults.rsvp.collectCheckInDate),
+    collectCheckOutDate: bool(r.collectCheckOutDate, defaults.rsvp.collectCheckOutDate),
+    collectPickupRequired: bool(r.collectPickupRequired, defaults.rsvp.collectPickupRequired),
+    collectDropRequired: bool(r.collectDropRequired, defaults.rsvp.collectDropRequired),
+    collectPickupLocation: bool(r.collectPickupLocation, defaults.rsvp.collectPickupLocation),
+    collectHospitalityNotes: bool(r.collectHospitalityNotes, defaults.rsvp.collectHospitalityNotes),
+    collectSpecialRequests: bool(r.collectSpecialRequests, defaults.rsvp.collectSpecialRequests),
+    collectDietaryPreferences: bool(r.collectDietaryPreferences, defaults.rsvp.collectDietaryPreferences),
+    collectAdditionalNotes: bool(r.collectAdditionalNotes, defaults.rsvp.collectAdditionalNotes),
+  };
+
+  return { sections, rsvp };
+}
+
+export function getEffectiveGuestConfig(
+  cfg: EventGuestExperienceConfig,
+): EventGuestExperienceConfig {
+  const mode: TravelCollectionMode =
+    cfg.rsvp.travelCollectionMode || (cfg.rsvp.collectTravelInfo ? 'detailed' : 'none');
+  const travelOn = mode !== 'none' && cfg.rsvp.collectTravelInfo;
+  const isDetailedTravel = mode === 'detailed' && travelOn;
+  const hospOn = cfg.rsvp.collectHospitality;
+  const transportOn = isDetailedTravel && cfg.rsvp.collectTransportMode;
+
+  return {
+    sections: {
+      ...cfg.sections,
+      showTravel: cfg.sections.showTravel && travelOn,
+      showAccommodation: cfg.sections.showAccommodation && hospOn,
+      showPickupDrop: cfg.sections.showPickupDrop && hospOn,
+    },
+    rsvp: {
+      ...cfg.rsvp,
+      collectTravelInfo: travelOn,
+      travelCollectionMode: travelOn ? mode : 'none',
+      collectArrivalDate:
+        travelOn &&
+        (mode === 'arrival_date_only' ||
+          mode === 'arrival_date_note' ||
+          cfg.rsvp.collectArrivalDate),
+      collectArrivalTime: isDetailedTravel && cfg.rsvp.collectArrivalTime,
+      collectTransportMode: transportOn,
+      collectFlightDetails: transportOn && cfg.rsvp.collectFlightDetails,
+      collectTrainDetails: transportOn && cfg.rsvp.collectTrainDetails,
+      collectBusDetails: transportOn && cfg.rsvp.collectBusDetails,
+      collectVehicleDetails: transportOn && cfg.rsvp.collectVehicleDetails,
+      allowMultipleTravelGroups: isDetailedTravel && cfg.rsvp.allowMultipleTravelGroups,
+      collectDepartureDate: isDetailedTravel && cfg.rsvp.collectDepartureDate,
+      collectDepartureTime: isDetailedTravel && cfg.rsvp.collectDepartureTime,
+      collectAccommodation: hospOn && cfg.rsvp.collectAccommodation,
+      collectCheckInDate: hospOn && cfg.rsvp.collectAccommodation && cfg.rsvp.collectCheckInDate,
+      collectCheckOutDate: hospOn && cfg.rsvp.collectAccommodation && cfg.rsvp.collectCheckOutDate,
+      collectPickupRequired: hospOn && cfg.rsvp.collectPickupRequired,
+      collectDropRequired: hospOn && cfg.rsvp.collectDropRequired,
+      collectPickupLocation: hospOn && cfg.rsvp.collectPickupLocation,
+      collectHospitalityNotes: hospOn && cfg.rsvp.collectHospitalityNotes,
+      collectSpecialRequests: hospOn && cfg.rsvp.collectSpecialRequests,
+    },
+  };
+}
+
 export type CoverImageLayout = 'full-hero' | 'portrait-hero' | 'framed' | 'background';
 export type CoverAspectPreset = 'auto' | 'landscape' | 'portrait' | 'square';
 export type CoverFitMode = 'fill' | 'fit';
@@ -530,4 +902,162 @@ export function resolveCoverAspectRatio(settings: CoverImageSettings): string {
     return '4 / 5';
   }
   return '4 / 3';
+}
+
+export const RESERVED_EVENT_SLUGS = new Set([
+  'about',
+  'admin',
+  'api',
+  'auth',
+  'billing',
+  'contact',
+  'dashboard',
+  'demo',
+  'events',
+  'favicon.ico',
+  'features',
+  'guests',
+  'health',
+  'help',
+  'how-it-works',
+  'icons',
+  'images',
+  'invite',
+  'login',
+  'manifest.webmanifest',
+  'offline.html',
+  'pricing',
+  'privacy',
+  'public',
+  'register',
+  'robots.txt',
+  'rsvp',
+  'settings',
+  'sitemap.xml',
+  'static',
+  'support',
+  'sw.js',
+  'templates',
+  'terms',
+  'uploads',
+  '_next',
+]);
+
+export function normalizeCustomSlug(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(/-{2,}/g, '-')
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, '');
+}
+
+export function suggestEventSlug(params: {
+  primaryName?: string | null;
+  secondaryName?: string | null;
+  title?: string | null;
+}): string {
+  const compact = (val?: string | null) =>
+    (val || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+
+  const first = compact(params.primaryName);
+  const second = compact(params.secondaryName);
+
+  let candidate = '';
+  if (first && second) {
+    candidate = `${first}${second}`;
+  } else if (first) {
+    candidate = first;
+  } else {
+    candidate = normalizeCustomSlug(params.title || 'celebration');
+  }
+
+  candidate = normalizeCustomSlug(candidate);
+  if (candidate.length < 3 || RESERVED_EVENT_SLUGS.has(candidate)) {
+    candidate = normalizeCustomSlug(`${candidate || 'celebration'}-invite`);
+  }
+  return candidate.slice(0, 52) || 'celebration-invite';
+}
+
+export function isValidEventSlug(slug: string): boolean {
+  if (!slug || slug.length < 3 || slug.length > 60) return false;
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,58}[a-z0-9])?$/.test(slug)) return false;
+  return !RESERVED_EVENT_SLUGS.has(slug);
+}
+
+export function normalizeHouseholdBaseSlug(householdName: string): string {
+  const cleaned = normalizeCustomSlug(householdName).slice(0, 36).replace(/-+$/g, '');
+  return cleaned.length >= 2 ? cleaned : 'guest';
+}
+
+export function formatEnvelopeCoupleNames(params: {
+  primaryName?: string | null;
+  secondaryName?: string | null;
+  coupleOrHostNames: string;
+  format?: CoupleNameFormat;
+  customText?: string | null;
+}): { displayText: string; first: string; second: string | null } {
+  const rawNames = (params.coupleOrHostNames || '').trim();
+  const splitParts = rawNames
+    .split(/\s+(?:&|weds|and)\s+/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const first =
+    params.primaryName?.trim() || (splitParts.length >= 1 ? splitParts[0] : rawNames);
+  const second =
+    params.secondaryName?.trim() || (splitParts.length >= 2 ? splitParts[1] : null);
+
+  const fmt: CoupleNameFormat = params.format || 'and';
+  const custom = (params.customText || '').trim();
+
+  if (fmt === 'custom' && custom) {
+    if (!second || (first && custom.toLowerCase().includes(first.toLowerCase()))) {
+      return { displayText: custom, first, second };
+    }
+    return { displayText: `${first} ${custom} ${second}`, first, second };
+  }
+
+  if (!second) {
+    return { displayText: rawNames || first, first, second: null };
+  }
+
+  if (fmt === 'ampersand') {
+    return { displayText: `${first} & ${second}`, first, second };
+  }
+  if (fmt === 'weds') {
+    return { displayText: `${first} weds ${second}`, first, second };
+  }
+  return { displayText: `${first} and ${second}`, first, second };
+}
+
+export function isValidHttpUrl(raw?: string | null): boolean {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function formatEventDate(iso?: string | null, timeZone = 'Asia/Kolkata'): string {
+  if (!iso) return '';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-IN', {
+      timeZone: timeZone || 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(parsed);
+  } catch {
+    return parsed.toDateString();
+  }
 }

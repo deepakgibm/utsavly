@@ -201,11 +201,11 @@ export default function HomePage() {
                         Live Guest Experience
                       </p>
                       <p className="font-serif text-xl font-semibold text-maroon-900">
-                        Rahul &amp; Priya • 5 Functions • Jaipur
+                        Yash &amp; Anjali • 5 Functions • Udaipur
                       </p>
                     </div>
                     <Link
-                      href="/invite/demo-sharma-family-token"
+                      href="/demo"
                       className="rounded-xl bg-maroon-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-maroon-700"
                     >
                       Preview Guest Link

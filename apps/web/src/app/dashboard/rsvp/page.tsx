@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_GUEST_GROUPS } from '@utsavly/shared';
-import { Download, Edit3, LockOpen } from 'lucide-react';
+import { BedDouble, Download, Edit3, LockOpen, Plane } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card, Input, ModalDialog } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
@@ -11,6 +11,7 @@ import { apiFetch } from '@/lib/api';
 interface RsvpReportResponse {
   summary: {
     totalHouseholds: number;
+    respondedCount?: number;
     accepted: number;
     declined: number;
     maybe: number;
@@ -19,6 +20,30 @@ interface RsvpReportResponse {
     totalChildren: number;
     totalAttendees: number;
   };
+  travelAnalytics?: {
+    arrivalsByDate: Array<{ date: string; households: number; attendees: number }>;
+    transportModes: Record<string, number>;
+    expectedArrivalTimes: Array<{
+      householdName: string;
+      arrivalDate: string;
+      arrivalTime: string;
+    }>;
+    travelAssistanceCount: number;
+  } | null;
+  hospitalityAnalytics?: {
+    accommodationRequiredCount: number;
+    pickupRequiredCount: number;
+    dropRequiredCount: number;
+    staySchedule: Array<{
+      householdName: string;
+      checkInDate: string | null;
+      checkOutDate: string | null;
+      pickupLocation: string | null;
+      needsAccommodation: boolean;
+      needsPickup: boolean;
+      needsDrop: boolean;
+    }>;
+  } | null;
   functionTotals?: Array<{
     functionId: string;
     title: string;
@@ -32,12 +57,27 @@ interface RsvpReportResponse {
     householdName: string;
     guestGroup: string;
     familySide?: string | null;
-    maxAttendees: number;
     rsvp: {
       status: string;
       adultsCount: number;
       childrenCount: number;
       guestMessage?: string | null;
+      arrivalDate?: string | null;
+      arrivalTime?: string | null;
+      arrivalUnconfirmed?: boolean;
+      travelGroups?: Array<{
+        id: string;
+        travellersCount: number;
+        transportMode: string;
+        departureCity?: string;
+        arrivalPoint?: string;
+      }>;
+      needsAccommodation?: boolean;
+      checkInDate?: string | null;
+      checkOutDate?: string | null;
+      needsPickup?: boolean;
+      needsDrop?: boolean;
+      pickupLocation?: string | null;
       respondedAt?: string | null;
     };
   }>;
@@ -82,6 +122,7 @@ export default function RsvpManagementPage() {
 
   const summary = data?.summary || {
     totalHouseholds: 0,
+    respondedCount: 0,
     accepted: 0,
     declined: 0,
     maybe: 0,
@@ -90,6 +131,8 @@ export default function RsvpManagementPage() {
     totalChildren: 0,
     totalAttendees: 0,
   };
+  const respondedCount =
+    summary.respondedCount ?? summary.accepted + summary.declined + summary.maybe;
 
   const handleExport = async () => {
     const csv = await apiFetch<string>(`/events/${activeEventId}/rsvps/export.csv`);
@@ -145,15 +188,16 @@ export default function RsvpManagementPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {[
-          { label: 'Households', val: summary.totalHouseholds },
-          { label: 'Accepted', val: summary.accepted },
-          { label: 'Declined', val: summary.declined },
-          { label: 'Maybe', val: summary.maybe },
-          { label: 'Pending', val: summary.pending },
+          { label: 'Invited', val: summary.totalHouseholds },
+          { label: 'Responded', val: respondedCount },
+          { label: 'Attendees', val: summary.totalAttendees },
           { label: 'Adults', val: summary.totalAdults },
           { label: 'Children', val: summary.totalChildren },
+          { label: 'Accepted', val: summary.accepted },
+          { label: 'Declined', val: summary.declined },
+          { label: 'Pending', val: summary.pending },
         ].map((k) => (
           <Card key={k.label} className="p-4 text-center">
             <p className="text-[11px] uppercase tracking-wider text-ink-500">{k.label}</p>
@@ -161,6 +205,162 @@ export default function RsvpManagementPage() {
           </Card>
         ))}
       </div>
+
+      {/* Private Host/Coordinator Travel & Hospitality Analytics (only rendered when enabled) */}
+      {(data?.travelAnalytics || data?.hospitalityAnalytics) && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {data?.travelAnalytics && (
+            <Card className="p-5">
+              <div className="flex items-center justify-between gap-2 border-b border-ivory-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <Plane className="h-5 w-5 text-maroon-800" />
+                  <div>
+                    <h2 className="font-serif text-xl font-semibold text-maroon-900">
+                      Travel Analytics (Private)
+                    </h2>
+                    <p className="text-xs text-ink-600">
+                      {data.travelAnalytics.travelAssistanceCount} households with arrival/transport plans
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-4 text-xs">
+                <div>
+                  <p className="font-semibold uppercase tracking-wider text-ink-500">
+                    Travellers by Transport Mode
+                  </p>
+                  <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                    {Object.entries(data.travelAnalytics.transportModes).map(([mode, count]) => (
+                      <div key={mode} className="rounded-xl border border-ivory-200 bg-ivory-50 p-2 text-center">
+                        <p className="text-[10px] font-semibold uppercase text-ink-500">{mode}</p>
+                        <p className="mt-0.5 font-serif text-xl font-semibold text-maroon-900">{count}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {data.travelAnalytics.arrivalsByDate.length > 0 && (
+                  <div>
+                    <p className="font-semibold uppercase tracking-wider text-ink-500">
+                      Arrivals by Date
+                    </p>
+                    <div className="mt-1.5 space-y-1">
+                      {data.travelAnalytics.arrivalsByDate.map((row) => (
+                        <div
+                          key={row.date}
+                          className="flex items-center justify-between rounded-lg bg-ivory-50 px-3 py-1.5"
+                        >
+                          <span className="font-medium text-ink-900">{row.date}</span>
+                          <span className="text-ink-700">
+                            {row.households} households • {row.attendees} guests
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {data.travelAnalytics.expectedArrivalTimes.length > 0 && (
+                  <div>
+                    <p className="font-semibold uppercase tracking-wider text-ink-500">
+                      Expected Arrival Times
+                    </p>
+                    <div className="mt-1.5 space-y-1">
+                      {data.travelAnalytics.expectedArrivalTimes.slice(0, 6).map((item, idx) => (
+                        <div
+                          key={`${item.householdName}-${idx}`}
+                          className="flex items-center justify-between rounded-lg border border-ivory-200 px-3 py-1.5"
+                        >
+                          <span className="font-medium text-ink-900">{item.householdName}</span>
+                          <span className="text-ink-600">
+                            {item.arrivalDate} at {item.arrivalTime}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {data?.hospitalityAnalytics && (
+            <Card className="p-5">
+              <div className="flex items-center gap-2 border-b border-ivory-200 pb-3">
+                <BedDouble className="h-5 w-5 text-maroon-800" />
+                <div>
+                  <h2 className="font-serif text-xl font-semibold text-maroon-900">
+                    Hospitality &amp; Stay Analytics (Private)
+                  </h2>
+                  <p className="text-xs text-ink-600">
+                    Accommodation check-ins, pickup &amp; return drop coordination
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-4 text-xs">
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="rounded-xl border border-ivory-200 bg-ivory-50 p-3 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-ink-500">Rooms Needed</p>
+                    <p className="mt-0.5 font-serif text-2xl font-semibold text-maroon-900">
+                      {data.hospitalityAnalytics.accommodationRequiredCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-ivory-200 bg-ivory-50 p-3 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-ink-500">Pickup</p>
+                    <p className="mt-0.5 font-serif text-2xl font-semibold text-maroon-900">
+                      {data.hospitalityAnalytics.pickupRequiredCount}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-ivory-200 bg-ivory-50 p-3 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-ink-500">Return Drop</p>
+                    <p className="mt-0.5 font-serif text-2xl font-semibold text-maroon-900">
+                      {data.hospitalityAnalytics.dropRequiredCount}
+                    </p>
+                  </div>
+                </div>
+
+                {data.hospitalityAnalytics.staySchedule.length > 0 && (
+                  <div>
+                    <p className="font-semibold uppercase tracking-wider text-ink-500">
+                      Stay &amp; Transfer Schedule
+                    </p>
+                    <div className="mt-1.5 space-y-1.5">
+                      {data.hospitalityAnalytics.staySchedule.slice(0, 8).map((s, idx) => (
+                        <div
+                          key={`${s.householdName}-${idx}`}
+                          className="rounded-lg border border-ivory-200 px-3 py-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-medium text-ink-900">{s.householdName}</span>
+                            <span className="text-ink-600">
+                              {[
+                                s.needsAccommodation ? 'Room' : null,
+                                s.needsPickup ? 'Pickup' : null,
+                                s.needsDrop ? 'Drop' : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </span>
+                          </div>
+                          {(s.checkInDate || s.checkOutDate || s.pickupLocation) && (
+                            <p className="mt-0.5 text-[11px] text-ink-600">
+                              {s.checkInDate ? `In: ${s.checkInDate}` : ''}
+                              {s.checkOutDate ? ` • Out: ${s.checkOutDate}` : ''}
+                              {s.pickupLocation ? ` • Point: ${s.pickupLocation}` : ''}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
 
       <Card className="flex flex-wrap gap-3 p-4">
         <select
@@ -222,6 +422,8 @@ export default function RsvpManagementPage() {
                 <th scope="col" className="px-4 py-3">Status</th>
                 <th scope="col" className="px-4 py-3">Adults</th>
                 <th scope="col" className="px-4 py-3">Children</th>
+                <th scope="col" className="px-4 py-3">Arrival &amp; Travel</th>
+                <th scope="col" className="px-4 py-3">Stay / Pickup</th>
                 <th scope="col" className="px-4 py-3">Message</th>
                 <th scope="col" className="px-4 py-3">Override</th>
               </tr>
@@ -248,6 +450,33 @@ export default function RsvpManagementPage() {
                   </td>
                   <td className="px-4 py-3">{row.rsvp.adultsCount}</td>
                   <td className="px-4 py-3">{row.rsvp.childrenCount}</td>
+                  <td className="px-4 py-3 text-xs text-ink-700">
+                    {row.rsvp.status === 'DECLINED' || row.rsvp.status === 'PENDING'
+                      ? '—'
+                      : row.rsvp.arrivalUnconfirmed
+                        ? 'Unconfirmed'
+                        : row.rsvp.arrivalDate
+                          ? `${new Date(row.rsvp.arrivalDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${row.rsvp.arrivalTime ? ` ${row.rsvp.arrivalTime}` : ''}`
+                          : 'Not set'}
+                    {Array.isArray(row.rsvp.travelGroups) && row.rsvp.travelGroups.length > 0 && (
+                      <span className="block text-[11px] text-ink-500">
+                        {row.rsvp.travelGroups
+                          .map((g) => `${g.transportMode} (${g.travellersCount})`)
+                          .join(', ')}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-ink-700">
+                    {row.rsvp.status === 'DECLINED' || row.rsvp.status === 'PENDING'
+                      ? '—'
+                      : [
+                          row.rsvp.needsAccommodation ? 'Room' : null,
+                          row.rsvp.needsPickup ? 'Pickup' : null,
+                          row.rsvp.needsDrop ? 'Drop' : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' + ') || 'Self'}
+                  </td>
                   <td className="px-4 py-3 text-xs text-ink-600">{row.rsvp.guestMessage || '—'}</td>
                   <td className="px-4 py-3">
                     <button
@@ -295,7 +524,7 @@ export default function RsvpManagementPage() {
               label="Adults"
               type="number"
               min={0}
-              max={editTarget?.maxAttendees || 10}
+              max={50}
               value={editAdults}
               onChange={(e) => setEditAdults(Number(e.target.value) || 0)}
             />
@@ -303,7 +532,7 @@ export default function RsvpManagementPage() {
               label="Children"
               type="number"
               min={0}
-              max={editTarget?.maxAttendees || 10}
+              max={50}
               value={editChildren}
               onChange={(e) => setEditChildren(Number(e.target.value) || 0)}
             />

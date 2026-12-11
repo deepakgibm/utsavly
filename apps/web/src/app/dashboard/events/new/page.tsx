@@ -3,7 +3,12 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { DEFAULT_WEDDING_FUNCTIONS, EventTypeSlug } from '@utsavly/shared';
+import {
+  DEFAULT_WEDDING_FUNCTIONS,
+  EventTypeSlug,
+  normalizeCustomSlug,
+  suggestEventSlug,
+} from '@utsavly/shared';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Button, Card, Input, Textarea } from '@/components/ui';
@@ -44,6 +49,8 @@ export default function NewEventWizardPage() {
 
   const [eventType, setEventType] = useState<EventTypeSlug>(EventTypeSlug.WEDDING);
   const [title, setTitle] = useState('');
+  const [customSlug, setCustomSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
   const [hostNames, setHostNames] = useState('');
   const [honoreePrimaryName, setHonoreePrimaryName] = useState('');
   const [honoreeSecondaryName, setHonoreeSecondaryName] = useState('');
@@ -146,6 +153,7 @@ export default function NewEventWizardPage() {
         body: JSON.stringify({
           eventType,
           title,
+          slug: customSlug.trim() || undefined,
           hostNames,
           honoreePrimaryName: honoreePrimaryName || undefined,
           honoreeSecondaryName: honoreeSecondaryName || undefined,
@@ -278,7 +286,19 @@ export default function NewEventWizardPage() {
                 required
                 placeholder="e.g., Aarav & Meera Wedding"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => {
+                  const nextTitle = e.target.value;
+                  setTitle(nextTitle);
+                  if (!slugTouched) {
+                    setCustomSlug(
+                      suggestEventSlug({
+                        primaryName: honoreePrimaryName,
+                        secondaryName: honoreeSecondaryName,
+                        title: nextTitle,
+                      }),
+                    );
+                  }
+                }}
               />
               <Input
                 label="Host names"
@@ -289,18 +309,58 @@ export default function NewEventWizardPage() {
               />
               <Input
                 label={eventType === 'WEDDING' ? 'Bride / Groom Name 1' : 'Honoree Name'}
-                placeholder="e.g., Rahul Mehta"
+                placeholder="e.g., Yash"
                 value={honoreePrimaryName}
-                onChange={(e) => setHonoreePrimaryName(e.target.value)}
+                onChange={(e) => {
+                  const nextPrimary = e.target.value;
+                  setHonoreePrimaryName(nextPrimary);
+                  if (!slugTouched) {
+                    setCustomSlug(
+                      suggestEventSlug({
+                        primaryName: nextPrimary,
+                        secondaryName: honoreeSecondaryName,
+                        title,
+                      }),
+                    );
+                  }
+                }}
               />
               {eventType === 'WEDDING' && (
                 <Input
                   label="Bride / Groom Name 2"
-                  placeholder="e.g., Priya Kapoor"
+                  placeholder="e.g., Anjali"
                   value={honoreeSecondaryName}
-                  onChange={(e) => setHonoreeSecondaryName(e.target.value)}
+                  onChange={(e) => {
+                    const nextSecondary = e.target.value;
+                    setHonoreeSecondaryName(nextSecondary);
+                    if (!slugTouched) {
+                      setCustomSlug(
+                        suggestEventSlug({
+                          primaryName: honoreePrimaryName,
+                          secondaryName: nextSecondary,
+                          title,
+                        }),
+                      );
+                    }
+                  }}
                 />
               )}
+              <div className="sm:col-span-2">
+                <Input
+                  label="Personalized Invitation Link Name (optional)"
+                  placeholder="e.g., yashanjali"
+                  value={customSlug}
+                  onChange={(e) => {
+                    setSlugTouched(true);
+                    setCustomSlug(normalizeCustomSlug(e.target.value));
+                  }}
+                  hint={
+                    customSlug
+                      ? `Your invitation URL will look like: utsavly.com/${customSlug}`
+                      : 'Auto-generated from couple or event name (e.g., utsavly.com/yashanjali)'
+                  }
+                />
+              </div>
               <Input
                 label="Start date"
                 type="date"

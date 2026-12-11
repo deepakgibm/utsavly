@@ -28,6 +28,7 @@ import { Button } from '@/components/ui';
 
 export interface HostEventSummary {
   id: string;
+  slug?: string;
   title: string;
   eventType: string;
   status: string;

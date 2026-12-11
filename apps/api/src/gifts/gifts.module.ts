@@ -196,6 +196,42 @@ export class GiftsService {
       where: { tokenHash },
       include: { event: { include: { invitationDesign: true } } },
     });
+    return this.executeGiftIntent(household, giftId, dto);
+  }
+
+  async submitGuestGiftIntentBySlug(
+    eventSlug: string,
+    guestSlug: string,
+    giftId: string,
+    dto: GuestGiftIntentDto,
+  ) {
+    const household = await this.prisma.guestHousehold.findFirst({
+      where: {
+        inviteSlug: guestSlug,
+        deletedAt: null,
+        event: { slug: eventSlug, deletedAt: null },
+      },
+      include: { event: { include: { invitationDesign: true } } },
+    });
+    return this.executeGiftIntent(household, giftId, dto);
+  }
+
+  private async executeGiftIntent(
+    household: {
+      id: string;
+      eventId: string;
+      deletedAt: Date | null;
+      tokenRevokedAt: Date | null;
+      tokenExpiresAt: Date | null;
+      event: {
+        deletedAt: Date | null;
+        status: EventStatus;
+        invitationDesign: { isPublished: boolean } | null;
+      };
+    } | null,
+    giftId: string,
+    dto: GuestGiftIntentDto,
+  ) {
 
     if (!household || household.deletedAt) throw new NotFoundException('Invitation not found');
     if (household.tokenRevokedAt) throw new GoneException('Invitation link has been revoked');
@@ -319,11 +355,11 @@ export class HostGiftsController {
 }
 
 @ApiTags('Public Guest Wishlist')
-@Controller('public/invite/:token/gifts')
+@Controller('public')
 export class PublicGiftsController {
   constructor(private readonly giftsService: GiftsService) {}
 
-  @Post(':giftId/intent')
+  @Post('invite/:token/gifts/:giftId/intent')
   @ApiOperation({ summary: 'Reserve, pledge, or express interest in a gift (no payment)' })
   intent(
     @Param('token') token: string,
@@ -331,6 +367,17 @@ export class PublicGiftsController {
     @Body() dto: GuestGiftIntentDto,
   ) {
     return this.giftsService.submitGuestGiftIntent(token, giftId, dto);
+  }
+
+  @Post('event/:slug/guest/:guestSlug/gifts/:giftId/intent')
+  @ApiOperation({ summary: 'Reserve, pledge, or express interest in a gift via branded guest URL' })
+  intentBySlug(
+    @Param('slug') slug: string,
+    @Param('guestSlug') guestSlug: string,
+    @Param('giftId') giftId: string,
+    @Body() dto: GuestGiftIntentDto,
+  ) {
+    return this.giftsService.submitGuestGiftIntentBySlug(slug, guestSlug, giftId, dto);
   }
 }
 

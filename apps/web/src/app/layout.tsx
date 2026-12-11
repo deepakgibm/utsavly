@@ -3,6 +3,9 @@ import './globals.css';
 import { Providers } from '@/components/providers';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000',
+  ),
   title: {
     default: 'Utsavly — Every celebration, beautifully connected',
     template: '%s | Utsavly',
