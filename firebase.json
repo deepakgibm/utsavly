@@ -1,0 +1,36 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": false,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "HamarUtsav",
+        "supportEmail": "avithemagnate@gmail.com",
+        "authorizedRedirectUris": [
+          "https://project-9b8231db-664d-4a43-a7b.firebaseapp.com/__/auth/handler",
+          "https://auth.hamarautsav.com/__/auth/handler",
+          "https://hamarautsav.com",
+          "https://www.hamarautsav.com",
+          "https://project-9b8231db-664d-4a43-a7b.web.app",
+          "https://utsavly-web-122704449637.asia-south1.run.app",
+          "http://localhost"
+        ]
+      }
+    }
+  },
+  "hosting": {
+    "site": "hamarautsav-auth",
+    "public": "deployment/firebase-auth-public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "redirects": [
+      {
+        "source": "/",
+        "destination": "https://hamarautsav.com",
+        "type": 302
+      }
+    ]
+  }
+}

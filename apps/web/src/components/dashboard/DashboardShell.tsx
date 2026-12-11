@@ -210,9 +210,28 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="border-t border-ivory-300 pt-4">
-        <div className="px-2">
-          <p className="truncate text-sm font-semibold text-maroon-900">{user.fullName}</p>
-          <p className="truncate text-xs text-ink-500">{user.email}</p>
+        <div className="flex items-center gap-3 px-2">
+          {user.profileImage ? (
+            <img
+              src={user.profileImage}
+              alt={user.fullName}
+              width={36}
+              height={36}
+              referrerPolicy="no-referrer"
+              className="h-9 w-9 shrink-0 rounded-full border border-ivory-300 object-cover"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon-100 text-sm font-semibold text-maroon-900"
+            >
+              {(user.fullName || user.email || 'U').trim().charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-maroon-900">{user.fullName}</p>
+            <p className="truncate text-xs text-ink-500">{user.email}</p>
+          </div>
         </div>
         <Button
           variant="ghost"

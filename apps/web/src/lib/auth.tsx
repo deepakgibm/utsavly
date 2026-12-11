@@ -1,13 +1,21 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { apiFetch, clearStoredTokens, getStoredTokens, setStoredTokens } from './api';
+import {
+  consumeGoogleRedirectIdToken,
+  signInWithGoogleFirebase,
+  signOutFirebase,
+} from './firebase';
 
 export interface UserProfile {
   id: string;
   email: string;
   fullName: string;
   phone?: string | null;
+  profileImage?: string | null;
+  authProvider?: string;
+  accountStatus?: string;
   role: 'USER' | 'ADMIN';
   planTier: 'FREE' | 'PREMIUM' | 'PROFESSIONAL';
   subscriptionPlanCode?: 'FREE' | 'PREMIUM_ANNUAL' | 'PROFESSIONAL_ANNUAL' | 'SINGLE_EVENT_PASS';
@@ -18,6 +26,8 @@ interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<UserProfile>;
+  loginWithGoogle: () => Promise<UserProfile | null>;
+  completeGoogleRedirect: () => Promise<UserProfile | null>;
   register: (payload: {
     email: string;
     fullName: string;
@@ -33,6 +43,22 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const googleInFlightRef = useRef<Promise<UserProfile | null> | null>(null);
+
+  const exchangeFirebaseIdToken = useCallback(async (idToken: string): Promise<UserProfile> => {
+    const res = await apiFetch<{
+      user: UserProfile;
+      accessToken: string;
+      refreshToken: string;
+    }>('/auth/firebase/google', {
+      method: 'POST',
+      skipAuth: true,
+      body: JSON.stringify({ idToken }),
+    });
+    setStoredTokens(res.accessToken, res.refreshToken);
+    setUser(res.user);
+    return res.user;
+  }, []);
 
   const refreshUser = useCallback(async () => {
     const { accessToken } = getStoredTokens();
@@ -46,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(res.user);
     } catch {
       clearStoredTokens();
+      await signOutFirebase();
       setUser(null);
     } finally {
       setLoading(false);
@@ -55,6 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshUser();
     const onExpired = () => {
+      void signOutFirebase();
       setUser(null);
       setLoading(false);
     };
@@ -76,6 +104,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(res.user);
     return res.user;
   };
+
+  const loginWithGoogle = useCallback(async (): Promise<UserProfile | null> => {
+    if (googleInFlightRef.current) {
+      return googleInFlightRef.current;
+    }
+    const run = (async () => {
+      const result = await signInWithGoogleFirebase();
+      if (result.redirected) {
+        return null;
+      }
+      return exchangeFirebaseIdToken(result.idToken);
+    })();
+
+    googleInFlightRef.current = run;
+    try {
+      return await run;
+    } finally {
+      googleInFlightRef.current = null;
+    }
+  }, [exchangeFirebaseIdToken]);
+
+  const completeGoogleRedirect = useCallback(async (): Promise<UserProfile | null> => {
+    const idToken = await consumeGoogleRedirectIdToken();
+    if (!idToken) return null;
+    return exchangeFirebaseIdToken(idToken);
+  }, [exchangeFirebaseIdToken]);
 
   const register = async (payload: {
     email: string;
@@ -109,11 +163,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
     clearStoredTokens();
+    await signOutFirebase();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        loginWithGoogle,
+        completeGoogleRedirect,
+        register,
+        logout,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

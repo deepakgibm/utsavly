@@ -377,7 +377,7 @@ try {
     --timeout=$TimeoutSec `
     --service-account=$SaEmail `
     --add-cloudsql-instances=$ConnectionName `
-    --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880" `
+    --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880,FIREBASE_PROJECT_ID=$ProjectId" `
     --set-secrets="DATABASE_URL=utsavly-database-url:latest,JWT_ACCESS_SECRET=utsavly-jwt-access:latest,JWT_REFRESH_SECRET=utsavly-jwt-refresh:latest,INVITE_TOKEN_PEPPER=utsavly-invite-pepper:latest,CSRF_COOKIE_SECRET=utsavly-csrf-secret:latest"
   if ($LASTEXITCODE -ne 0) { throw "Backend Cloud Run deployment failed." }
 
@@ -419,10 +419,20 @@ try {
     --region=$Region `
     --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@PUBLIC_APP_URL=$CanonicalPublicUrl@CORS_ORIGINS=$CorsOrigins" | Out-Null
 
+  $frontendUpdateVars = @(
+    "APP_URL=$CanonicalPublicUrl",
+    "NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl"
+  )
+  foreach ($fbKey in @("FIREBASE_WEB_API_KEY", "FIREBASE_WEB_AUTH_DOMAIN", "FIREBASE_WEB_PROJECT_ID", "FIREBASE_WEB_APP_ID", "FIREBASE_WEB_MESSAGING_SENDER_ID", "FIREBASE_WEB_STORAGE_BUCKET")) {
+    if (-not [string]::IsNullOrWhiteSpace($cfg[$fbKey])) {
+      $frontendUpdateVars += "$fbKey=$($cfg[$fbKey])"
+    }
+  }
+  $frontendEnvArg = "^@^" + ($frontendUpdateVars -join "@")
   gcloud run services update $FrontendService `
     --project=$ProjectId `
     --region=$Region `
-    --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl" | Out-Null
+    --update-env-vars="$frontendEnvArg" | Out-Null
 
   if (-not [string]::IsNullOrWhiteSpace($bareDomain)) {
     try {

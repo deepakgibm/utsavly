@@ -68,3 +68,11 @@ export class ResetPasswordDto {
   @MaxLength(128)
   newPassword!: string;
 }
+
+export class FirebaseGoogleAuthDto {
+  @ApiProperty({ description: 'Firebase ID token returned after Google Sign-In' })
+  @IsString()
+  @MinLength(20)
+  @MaxLength(8192)
+  idToken!: string;
+}

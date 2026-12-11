@@ -68,6 +68,8 @@ services:
       EMAIL_FROM: ${EMAIL_FROM:-Utsavly <noreply@utsavly.local>}
       WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-none}
       ENABLE_SWAGGER: ${ENABLE_SWAGGER:-false}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CHECK_REVOKED: ${FIREBASE_CHECK_REVOKED:-false}
     volumes:
       - utsavly_uploads_data:/app/apps/api/uploads
     networks:
@@ -97,6 +99,12 @@ services:
       INTERNAL_API_URL: http://api:4000
       NEXT_PUBLIC_API_URL: /api/v1
       NEXT_PUBLIC_APP_URL: ${APP_URL:-http://localhost:3006}
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY:-}
+      FIREBASE_WEB_AUTH_DOMAIN: ${FIREBASE_WEB_AUTH_DOMAIN:-}
+      FIREBASE_WEB_PROJECT_ID: ${FIREBASE_WEB_PROJECT_ID:-}
+      FIREBASE_WEB_APP_ID: ${FIREBASE_WEB_APP_ID:-}
+      FIREBASE_WEB_MESSAGING_SENDER_ID: ${FIREBASE_WEB_MESSAGING_SENDER_ID:-}
+      FIREBASE_WEB_STORAGE_BUCKET: ${FIREBASE_WEB_STORAGE_BUCKET:-}
     ports:
       - "${WEB_PORT:-3006}:3000"
     networks:

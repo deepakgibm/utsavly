@@ -6,6 +6,7 @@ import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorat
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { AuthService } from './auth.service';
 import {
+  FirebaseGoogleAuthDto,
   ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
@@ -32,6 +33,18 @@ export class AuthController {
   @ApiOperation({ summary: 'Sign in with email and password' })
   login(@Body() dto: LoginDto, @Req() req: Request) {
     return this.authService.login(dto, req.ip, req.headers['user-agent']);
+  }
+
+  @Post('firebase/google')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiOperation({ summary: 'Sign in or register using a verified Firebase Google ID token' })
+  firebaseGoogle(@Body() dto: FirebaseGoogleAuthDto, @Req() req: Request) {
+    return this.authService.loginWithFirebaseGoogle(
+      dto.idToken,
+      req.ip,
+      req.headers['user-agent'],
+    );
   }
 
   @Post('refresh')

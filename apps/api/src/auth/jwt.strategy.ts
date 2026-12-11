@@ -32,6 +32,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         email: true,
         fullName: true,
         phone: true,
+        profileImage: true,
+        authProvider: true,
+        accountStatus: true,
         role: true,
         planTier: true,
         isSuspended: true,
@@ -39,7 +42,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         phoneVerifiedAt: true,
       },
     });
-    if (!user || user.isSuspended) {
+    if (!user || user.isSuspended || user.accountStatus !== 'ACTIVE') {
       throw new UnauthorizedException('Account is inactive or suspended');
     }
     return user;

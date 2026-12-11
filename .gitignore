@@ -20,6 +20,7 @@ deployment/.env.deploy
 # Uploads & generated local storage
 apps/api/uploads/
 .runtime/
+.firebase/
 *.pid
 playwright-report/
 test-results/

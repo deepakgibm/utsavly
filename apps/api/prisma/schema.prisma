@@ -118,7 +118,11 @@ model User {
   email               String        @unique
   phone               String?
   fullName            String
-  passwordHash        String
+  passwordHash        String?
+  firebaseUid         String?       @unique
+  profileImage        String?
+  authProvider        String        @default("LOCAL")
+  accountStatus       String        @default("ACTIVE")
   role                    PlatformRole  @default(USER)
   planTier                PlanTier      @default(FREE)
   subscriptionPlanCode    String        @default("FREE")

@@ -13,6 +13,7 @@ import { generateSecureToken, hashTokenWithPepper } from '../common/utils/crypto
 import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { LoginDto, RegisterDto } from './dto/auth.dto';
+import { FirebaseAdminService } from './firebase-admin.service';
 
 @Injectable()
 export class AuthService {
@@ -22,6 +23,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly firebaseAdmin: FirebaseAdminService,
   ) {}
 
   private get accessSecret(): string {
@@ -68,6 +70,9 @@ export class AuthService {
         email: true,
         fullName: true,
         phone: true,
+        profileImage: true,
+        authProvider: true,
+        accountStatus: true,
         role: true,
         planTier: true,
         emailVerifiedAt: true,
@@ -102,10 +107,10 @@ export class AuthService {
     const user = await this.prisma.user.findFirst({
       where: { email, deletedAt: null },
     });
-    if (!user) {
+    if (!user || !user.passwordHash) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.isSuspended) {
+    if (user.isSuspended || user.accountStatus !== 'ACTIVE') {
       throw new ForbiddenException(
         user.suspensionReason || 'This account has been suspended by an administrator',
       );
@@ -131,17 +136,158 @@ export class AuthService {
 
     const tokens = await this.issueTokens(user.id, user.email, user.role, ipAddress, userAgent);
     return {
-      user: {
-        id: user.id,
-        email: user.email,
-        fullName: user.fullName,
-        phone: user.phone,
-        role: user.role,
-        planTier: user.planTier,
-        emailVerifiedAt: user.emailVerifiedAt,
-        phoneVerifiedAt: user.phoneVerifiedAt,
-      },
+      user: this.serializeUser(user),
       ...tokens,
+    };
+  }
+
+  async loginWithFirebaseGoogle(idToken: string, ipAddress?: string, userAgent?: string) {
+    const decoded = await this.firebaseAdmin.verifyIdToken(idToken);
+    if (!decoded.email || decoded.email_verified !== true) {
+      throw new UnauthorizedException('A verified Google email address is required');
+    }
+
+    const email = decoded.email.trim().toLowerCase();
+    const firebaseUid = decoded.uid;
+    const displayName =
+      typeof decoded.name === 'string' && decoded.name.trim().length >= 2
+        ? decoded.name.trim().slice(0, 100)
+        : email.split('@')[0];
+    const pictureUrl =
+      typeof decoded.picture === 'string' && decoded.picture.startsWith('https://')
+        ? decoded.picture
+        : null;
+
+    const findOrSyncUser = async () =>
+      this.prisma.$transaction(async (tx) => {
+        const byUid = await tx.user.findUnique({ where: { firebaseUid } });
+        if (byUid) {
+          if (byUid.deletedAt || byUid.isSuspended || byUid.accountStatus !== 'ACTIVE') {
+            throw new ForbiddenException(
+              byUid.suspensionReason || 'This account has been suspended by an administrator',
+            );
+          }
+          const updated = await tx.user.update({
+            where: { id: byUid.id },
+            data: {
+              lastLoginAt: new Date(),
+              emailVerifiedAt: byUid.emailVerifiedAt ?? new Date(),
+              ...(pictureUrl ? { profileImage: pictureUrl } : {}),
+              ...(!byUid.fullName?.trim() ? { fullName: displayName } : {}),
+            },
+          });
+          return { user: updated, isNewUser: false };
+        }
+
+        const byEmail = await tx.user.findUnique({ where: { email } });
+        if (byEmail) {
+          if (byEmail.deletedAt || byEmail.isSuspended || byEmail.accountStatus !== 'ACTIVE') {
+            throw new ForbiddenException(
+              byEmail.suspensionReason || 'This account has been suspended by an administrator',
+            );
+          }
+          if (byEmail.firebaseUid && byEmail.firebaseUid !== firebaseUid) {
+            throw new ConflictException(
+              'This email is already linked to a different Google account.',
+            );
+          }
+          const nextAuthProvider = byEmail.passwordHash ? 'LOCAL_AND_GOOGLE' : 'GOOGLE';
+          const updated = await tx.user.update({
+            where: { id: byEmail.id },
+            data: {
+              firebaseUid,
+              authProvider: nextAuthProvider,
+              lastLoginAt: new Date(),
+              emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date(),
+              ...(pictureUrl && !byEmail.profileImage ? { profileImage: pictureUrl } : {}),
+              ...(!byEmail.fullName?.trim() ? { fullName: displayName } : {}),
+            },
+          });
+          return { user: updated, isNewUser: false };
+        }
+
+        const created = await tx.user.create({
+          data: {
+            email,
+            firebaseUid,
+            fullName: displayName,
+            profileImage: pictureUrl,
+            authProvider: 'GOOGLE',
+            accountStatus: 'ACTIVE',
+            passwordHash: null,
+            emailVerifiedAt: new Date(),
+            lastLoginAt: new Date(),
+          },
+        });
+
+        await tx.eventMember.updateMany({
+          where: { invitedEmail: email, userId: null },
+          data: { userId: created.id },
+        });
+
+        return { user: created, isNewUser: true };
+      });
+
+    let result: { user: any; isNewUser: boolean };
+    try {
+      result = await findOrSyncUser();
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        // Concurrent first-time Google sign-in race: retry lookup cleanly without creating duplicates
+        result = await findOrSyncUser();
+      } else {
+        throw err;
+      }
+    }
+
+    await this.audit.log({
+      actorUserId: result.user.id,
+      action: result.isNewUser ? 'AUTH_GOOGLE_REGISTER' : 'AUTH_GOOGLE_LOGIN',
+      entityType: 'User',
+      entityId: result.user.id,
+      ipAddress,
+    });
+
+    const tokens = await this.issueTokens(
+      result.user.id,
+      result.user.email,
+      result.user.role,
+      ipAddress,
+      userAgent,
+    );
+
+    return {
+      user: this.serializeUser(result.user),
+      isNewUser: result.isNewUser,
+      ...tokens,
+    };
+  }
+
+  private serializeUser(user: {
+    id: string;
+    email: string;
+    fullName: string;
+    phone?: string | null;
+    profileImage?: string | null;
+    authProvider?: string;
+    accountStatus?: string;
+    role: string;
+    planTier: string;
+    emailVerifiedAt?: Date | null;
+    phoneVerifiedAt?: Date | null;
+  }) {
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      phone: user.phone ?? null,
+      profileImage: user.profileImage ?? null,
+      authProvider: user.authProvider ?? 'LOCAL',
+      accountStatus: user.accountStatus ?? 'ACTIVE',
+      role: user.role,
+      planTier: user.planTier,
+      emailVerifiedAt: user.emailVerifiedAt ?? null,
+      phoneVerifiedAt: user.phoneVerifiedAt ?? null,
     };
   }
 
@@ -155,7 +301,7 @@ export class AuthService {
     if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
-    if (stored.user.isSuspended || stored.user.deletedAt) {
+    if (stored.user.isSuspended || stored.user.deletedAt || stored.user.accountStatus !== 'ACTIVE') {
       throw new ForbiddenException('Account is inactive');
     }
 
@@ -172,14 +318,7 @@ export class AuthService {
       userAgent,
     );
     return {
-      user: {
-        id: stored.user.id,
-        email: stored.user.email,
-        fullName: stored.user.fullName,
-        phone: stored.user.phone,
-        role: stored.user.role,
-        planTier: stored.user.planTier,
-      },
+      user: this.serializeUser(stored.user),
       ...tokens,
     };
   }

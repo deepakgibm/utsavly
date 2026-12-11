@@ -135,6 +135,7 @@ export class AdminService {
       where: { id: userId },
       data: {
         isSuspended: dto.isSuspended,
+        accountStatus: dto.isSuspended ? 'SUSPENDED' : 'ACTIVE',
         suspensionReason: dto.isSuspended ? dto.suspensionReason || 'Suspended by administrator' : null,
       },
       select: { id: true, email: true, isSuspended: true, suspensionReason: true },

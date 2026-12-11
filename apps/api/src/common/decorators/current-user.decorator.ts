@@ -4,6 +4,10 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
+  phone?: string | null;
+  profileImage?: string | null;
+  authProvider?: string;
+  accountStatus?: string;
   role: string;
   planTier: string;
 }

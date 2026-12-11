@@ -1,16 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
+import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
 import { Button, Input } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { register } = useAuth();
+  const { user, loading: authLoading, register, loginWithGoogle, completeGoogleRedirect } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -18,9 +19,51 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(user.role === 'ADMIN' ? '/admin' : '/dashboard');
+    }
+  }, [authLoading, user, router]);
+
+  useEffect(() => {
+    let active = true;
+    completeGoogleRedirect()
+      .then((signedInUser) => {
+        if (active && signedInUser) {
+          router.replace(signedInUser.role === 'ADMIN' ? '/admin' : '/dashboard');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Unable to complete Google sign-up');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [completeGoogleRedirect, router]);
+
+  const handleGoogleSignUp = async () => {
+    if (submitting || googleSubmitting) return;
+    setError(null);
+    setGoogleSubmitting(true);
+    try {
+      const signedInUser = await loginWithGoogle();
+      if (signedInUser) {
+        router.push(signedInUser.role === 'ADMIN' ? '/admin' : '/dashboard');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to continue with Google');
+    } finally {
+      setGoogleSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || googleSubmitting) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -59,7 +102,21 @@ export default function RegisterPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div className="mt-6">
+            <GoogleSignInButton
+              onClick={handleGoogleSignUp}
+              loading={googleSubmitting}
+              disabled={submitting}
+            />
+          </div>
+
+          <div className="my-5 flex items-center gap-3">
+            <div className="h-px flex-1 bg-ivory-300" />
+            <span className="text-xs font-medium uppercase tracking-wider text-ink-500">or register with email</span>
+            <div className="h-px flex-1 bg-ivory-300" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
             <Input
               label="Full name"
               name="fullName"
@@ -124,7 +181,7 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            <Button type="submit" size="lg" className="w-full" disabled={submitting || googleSubmitting}>
               {submitting ? 'Creating account...' : 'Create Account'}
             </Button>
           </form>

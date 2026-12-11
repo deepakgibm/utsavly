@@ -130,7 +130,7 @@ gcloud run jobs execute "$MIG_JOB" --region="$GCP_REGION" --project="$GCP_PROJEC
 
 gcloud run deploy "$BACKEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --image="$API_IMG" --platform=managed --allow-unauthenticated --port=4000 \
   --cpu="$BACKEND_CPU" --memory="$BACKEND_MEMORY" --min-instances="$MIN_INSTANCES" --max-instances="$MAX_INSTANCES" --service-account="$SA_EMAIL" --add-cloudsql-instances="$CONN_NAME" \
-  --set-env-vars="NODE_ENV=production,DEPLOY_ENV=${DEPLOY_ENV},STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=${GCS_BUCKET_NAME},ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none" \
+  --set-env-vars="NODE_ENV=production,DEPLOY_ENV=${DEPLOY_ENV},STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=${GCS_BUCKET_NAME},ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,FIREBASE_PROJECT_ID=${GCP_PROJECT_ID}" \
   --set-secrets="DATABASE_URL=utsavly-database-url:latest,JWT_ACCESS_SECRET=utsavly-jwt-access:latest,JWT_REFRESH_SECRET=utsavly-jwt-refresh:latest,INVITE_TOKEN_PEPPER=utsavly-invite-pepper:latest,CSRF_COOKIE_SECRET=utsavly-csrf-secret:latest"
 
 API_URL="$(gcloud run services describe "$BACKEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)')"
@@ -153,7 +153,14 @@ else
 fi
 
 gcloud run services update "$BACKEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="^@^APP_URL=${CANONICAL_PUBLIC_URL}@PUBLIC_APP_URL=${CANONICAL_PUBLIC_URL}@CORS_ORIGINS=${CORS_ORIGINS}" >/dev/null
-gcloud run services update "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="^@^APP_URL=${CANONICAL_PUBLIC_URL}@NEXT_PUBLIC_APP_URL=${CANONICAL_PUBLIC_URL}" >/dev/null
+FRONTEND_ENV_ARG="^@^APP_URL=${CANONICAL_PUBLIC_URL}@NEXT_PUBLIC_APP_URL=${CANONICAL_PUBLIC_URL}"
+for fb_key in FIREBASE_WEB_API_KEY FIREBASE_WEB_AUTH_DOMAIN FIREBASE_WEB_PROJECT_ID FIREBASE_WEB_APP_ID FIREBASE_WEB_MESSAGING_SENDER_ID FIREBASE_WEB_STORAGE_BUCKET; do
+  fb_val="${!fb_key:-}"
+  if [[ -n "$fb_val" ]]; then
+    FRONTEND_ENV_ARG="${FRONTEND_ENV_ARG}@${fb_key}=${fb_val}"
+  fi
+done
+gcloud run services update "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="$FRONTEND_ENV_ARG" >/dev/null
 
 if [[ -n "$BARE_DOMAIN" ]] && ! gcloud beta run domain-mappings describe --domain="$BARE_DOMAIN" --region="$GCP_REGION" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
   echo "[WARN] No Cloud Run domain mapping found for '$BARE_DOMAIN' in $GCP_REGION. Map '$BARE_DOMAIN' (and 'www.$BARE_DOMAIN') to '$FRONTEND_SERVICE' and update DNS." >&2
