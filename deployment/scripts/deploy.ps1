@@ -30,33 +30,56 @@ function New-RandomHex([int]$Bytes = 32) {
   return -join ($buf | ForEach-Object { $_.ToString("x2") })
 }
 
+function Invoke-NativeQuiet([scriptblock]$Action) {
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Action 2>&1 | Out-Null
+  } finally {
+    $ErrorActionPreference = $prevPref
+  }
+}
+
+function Invoke-NativeValue([scriptblock]$Action) {
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    & $Action 2>$null
+  } finally {
+    $ErrorActionPreference = $prevPref
+  }
+}
+
 function Ensure-SecretValue([string]$ProjectId, [string]$SecretName, [string]$PlainValue, [string]$SaEmail) {
   $exists = $false
-  gcloud secrets describe $SecretName --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud secrets describe $SecretName --project=$ProjectId }
   if ($LASTEXITCODE -eq 0) { $exists = $true }
 
   if (-not $exists) {
-    gcloud secrets create $SecretName --project=$ProjectId --replication-policy="automatic" | Out-Null
+    Invoke-NativeQuiet { gcloud secrets create $SecretName --project=$ProjectId --replication-policy="automatic" }
     if ($LASTEXITCODE -ne 0) { throw "Failed creating secret $SecretName" }
   }
 
-  $hasVersion = gcloud secrets versions list $SecretName --project=$ProjectId --filter="state=ENABLED" --format="value(name)" 2>$null
+  $hasVersion = Invoke-NativeValue { gcloud secrets versions list $SecretName --project=$ProjectId --filter="state=ENABLED" --format="value(name)" }
   if ([string]::IsNullOrWhiteSpace($hasVersion) -or -not [string]::IsNullOrWhiteSpace($PlainValue)) {
     $secretToStore = if ([string]::IsNullOrWhiteSpace($PlainValue)) { New-RandomHex 32 } else { $PlainValue }
     $tmp = [System.IO.Path]::GetTempFileName()
     try {
       [System.IO.File]::WriteAllText($tmp, $secretToStore, (New-Object System.Text.UTF8Encoding($false)))
-      gcloud secrets versions add $SecretName --project=$ProjectId --data-file="$tmp" | Out-Null
+      Invoke-NativeQuiet { gcloud secrets versions add $SecretName --project=$ProjectId --data-file="$tmp" }
       if ($LASTEXITCODE -ne 0) { throw "Failed adding secret version for $SecretName" }
     } finally {
       Remove-Item -Force -ErrorAction SilentlyContinue $tmp
     }
   }
 
-  gcloud secrets add-iam-policy-binding $SecretName `
-    --project=$ProjectId `
-    --member="serviceAccount:$SaEmail" `
-    --role="roles/secretmanager.secretAccessor" | Out-Null
+  Invoke-NativeQuiet {
+    gcloud secrets add-iam-policy-binding $SecretName `
+      --project=$ProjectId `
+      --member="serviceAccount:$SaEmail" `
+      --role="roles/secretmanager.secretAccessor"
+  }
+  if ($LASTEXITCODE -ne 0) { throw "Failed granting secret accessor IAM for $SecretName" }
 }
 
 try {
@@ -102,7 +125,7 @@ try {
   Write-Host "[OK] Stage 1 Docker stamp found: $(Get-Content $stage1Stamp -Raw).Trim()" -ForegroundColor Green
 
   # 5. Check Docker availability
-  docker info | Out-Null
+  Invoke-NativeQuiet { docker info }
   if ($LASTEXITCODE -ne 0) { throw "Docker Desktop is not running." }
 
   # 6. Check gcloud CLI
@@ -111,26 +134,26 @@ try {
   }
 
   # 7. Active gcloud account
-  $activeAccount = (gcloud auth list --filter="status:ACTIVE" --format="value(account)" 2>$null | Select-Object -First 1)
+  $activeAccount = (Invoke-NativeValue { gcloud auth list --filter="status:ACTIVE" --format="value(account)" } | Select-Object -First 1)
   if ([string]::IsNullOrWhiteSpace($activeAccount)) {
     throw "No active gcloud account found. Run 'gcloud auth login' first."
   }
   Write-Host "[OK] Active gcloud account : $activeAccount"
 
   # 8. Select project
-  gcloud config set project $ProjectId | Out-Null
-  gcloud projects describe $ProjectId | Out-Null
+  Invoke-NativeQuiet { gcloud config set project $ProjectId }
+  Invoke-NativeQuiet { gcloud projects describe $ProjectId }
   if ($LASTEXITCODE -ne 0) { throw "Cannot access project '$ProjectId'. Check project ID and permissions." }
 
   # 9. Check billing enabled
-  $billingEnabled = (gcloud billing projects describe $ProjectId --format="value(billingEnabled)" 2>$null)
+  $billingEnabled = (Invoke-NativeValue { gcloud billing projects describe $ProjectId --format="value(billingEnabled)" })
   if ($billingEnabled -ne "True") {
     throw "Billing is NOT enabled on project '$ProjectId'. Enable billing in Google Cloud Console before deploying."
   }
   Write-Host "[OK] Billing enabled on    : $ProjectId"
 
   # 10. Check IAM permission sanity
-  $iamCheck = gcloud projects get-iam-policy $ProjectId --format="value(bindings.role)" 2>$null
+  $iamCheck = Invoke-NativeValue { gcloud projects get-iam-policy $ProjectId --format="value(bindings.role)" }
   if ($LASTEXITCODE -ne 0) {
     Write-Warning "Unable to inspect project IAM policy directly; ensure '$activeAccount' holds Owner or Editor + Security Admin + Cloud Run Admin."
   }
@@ -175,20 +198,27 @@ try {
 
   # 14. Enable required APIs
   Write-Host "`n[Step 1/9] Enabling Google Cloud APIs..." -ForegroundColor Cyan
-  gcloud services enable `
-    run.googleapis.com `
-    sqladmin.googleapis.com `
-    secretmanager.googleapis.com `
-    artifactregistry.googleapis.com `
-    storage.googleapis.com `
-    iam.googleapis.com `
-    cloudbilling.googleapis.com `
-    billingbudgets.googleapis.com `
-    --project=$ProjectId
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    gcloud services enable `
+      run.googleapis.com `
+      sqladmin.googleapis.com `
+      secretmanager.googleapis.com `
+      artifactregistry.googleapis.com `
+      storage.googleapis.com `
+      iam.googleapis.com `
+      cloudbilling.googleapis.com `
+      billingbudgets.googleapis.com `
+      --project=$ProjectId
+    if ($LASTEXITCODE -ne 0) { throw "Failed enabling Google Cloud APIs" }
+  } finally {
+    $ErrorActionPreference = $prevPref
+  }
 
   # 15. Artifact Registry
   Write-Host "`n[Step 2/9] Ensuring Artifact Registry repository '$RepoName'..." -ForegroundColor Cyan
-  gcloud artifacts repositories describe $RepoName --location=$Region --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud artifacts repositories describe $RepoName --location=$Region --project=$ProjectId }
   if ($LASTEXITCODE -ne 0) {
     gcloud artifacts repositories create $RepoName `
       --repository-format=docker `
@@ -200,7 +230,7 @@ try {
 
   # 16. Private Cloud Storage bucket
   Write-Host "`n[Step 3/9] Ensuring private Cloud Storage bucket 'gs://$BucketName'..." -ForegroundColor Cyan
-  gcloud storage buckets describe "gs://$BucketName" --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud storage buckets describe "gs://$BucketName" --project=$ProjectId }
   if ($LASTEXITCODE -ne 0) {
     gcloud storage buckets create "gs://$BucketName" `
       --project=$ProjectId `
@@ -209,12 +239,12 @@ try {
       --public-access-prevention
     if ($LASTEXITCODE -ne 0) { throw "Failed creating GCS bucket gs://$BucketName" }
   } else {
-    gcloud storage buckets update "gs://$BucketName" --public-access-prevention 2>$null | Out-Null
+    Invoke-NativeQuiet { gcloud storage buckets update "gs://$BucketName" --public-access-prevention }
   }
 
   # 17-18. Runtime Service Account & least-privilege IAM
   Write-Host "`n[Step 4/9] Ensuring runtime service account '$SaEmail' and least-privilege IAM..." -ForegroundColor Cyan
-  gcloud iam service-accounts describe $SaEmail --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud iam service-accounts describe $SaEmail --project=$ProjectId }
   if ($LASTEXITCODE -ne 0) {
     gcloud iam service-accounts create $SaName `
       --project=$ProjectId `
@@ -223,18 +253,22 @@ try {
     Start-Sleep -Seconds 5
   }
 
-  gcloud projects add-iam-policy-binding $ProjectId `
-    --member="serviceAccount:$SaEmail" `
-    --role="roles/cloudsql.client" | Out-Null
+  Invoke-NativeQuiet {
+    gcloud projects add-iam-policy-binding $ProjectId `
+      --member="serviceAccount:$SaEmail" `
+      --role="roles/cloudsql.client"
+  }
 
-  gcloud storage buckets add-iam-policy-binding "gs://$BucketName" `
-    --member="serviceAccount:$SaEmail" `
-    --role="roles/storage.objectAdmin" | Out-Null
+  Invoke-NativeQuiet {
+    gcloud storage buckets add-iam-policy-binding "gs://$BucketName" `
+      --member="serviceAccount:$SaEmail" `
+      --role="roles/storage.objectAdmin"
+  }
 
   # 19-20. Cloud SQL PostgreSQL (reuses existing instance; never auto-upgrades or deletes)
   Write-Host "`n[Step 5/9] Ensuring Cloud SQL PostgreSQL instance '$DbInstance'..." -ForegroundColor Cyan
   $sqlExists = $false
-  gcloud sql instances describe $DbInstance --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud sql instances describe $DbInstance --project=$ProjectId }
   if ($LASTEXITCODE -eq 0) { $sqlExists = $true }
 
   if (-not $sqlExists) {
@@ -257,10 +291,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Failed creating Cloud SQL instance $DbInstance" }
   }
 
-  $ConnectionName = (gcloud sql instances describe $DbInstance --project=$ProjectId --format="value(connectionName)").Trim()
+  $ConnectionName = (Invoke-NativeValue { gcloud sql instances describe $DbInstance --project=$ProjectId --format="value(connectionName)" }).Trim()
   if ([string]::IsNullOrWhiteSpace($ConnectionName)) { throw "Could not resolve Cloud SQL connectionName" }
 
-  gcloud sql databases describe $DbName --instance=$DbInstance --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud sql databases describe $DbName --instance=$DbInstance --project=$ProjectId }
   if ($LASTEXITCODE -ne 0) {
     gcloud sql databases create $DbName --instance=$DbInstance --project=$ProjectId
     if ($LASTEXITCODE -ne 0) { throw "Failed creating database $DbName" }
@@ -268,7 +302,7 @@ try {
 
   # 21. Secret Manager secrets (never printed)
   Write-Host "`n[Step 6/9] Provisioning Secret Manager credentials..." -ForegroundColor Cyan
-  $existingDbPass = gcloud secrets versions access latest --secret="utsavly-db-password" --project=$ProjectId 2>$null
+  $existingDbPass = Invoke-NativeValue { gcloud secrets versions access latest --secret="utsavly-db-password" --project=$ProjectId }
   if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($existingDbPass)) {
     $dbPass = New-RandomHex 24
     Ensure-SecretValue -ProjectId $ProjectId -SecretName "utsavly-db-password" -PlainValue $dbPass -SaEmail $SaEmail
@@ -277,7 +311,7 @@ try {
     Ensure-SecretValue -ProjectId $ProjectId -SecretName "utsavly-db-password" -PlainValue "" -SaEmail $SaEmail
   }
 
-  $userExists = gcloud sql users list --instance=$DbInstance --project=$ProjectId --filter="name=$DbUser" --format="value(name)" 2>$null
+  $userExists = Invoke-NativeValue { gcloud sql users list --instance=$DbInstance --project=$ProjectId --filter="name=$DbUser" --format="value(name)" }
   if ([string]::IsNullOrWhiteSpace($userExists)) {
     gcloud sql users create $DbUser --instance=$DbInstance --project=$ProjectId --password="$existingDbPass"
     if ($LASTEXITCODE -ne 0) { throw "Failed creating Cloud SQL user $DbUser" }
@@ -292,7 +326,7 @@ try {
 
   # 22-23. Build linux/amd64 images and push with immutable Git/timestamp tag
   Write-Host "`n[Step 7/9] Building & pushing linux/amd64 Docker images..." -ForegroundColor Cyan
-  $gitSha = (git rev-parse --short HEAD 2>$null)
+  $gitSha = (Invoke-NativeValue { git rev-parse --short HEAD })
   if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitSha)) { $gitSha = "nogit" }
   $ImageTag = "v$(Get-Date -Format 'yyyyMMdd-HHmmss')-$gitSha"
   $RegistryBase = "$Region-docker.pkg.dev/$ProjectId/$RepoName"
@@ -301,7 +335,14 @@ try {
   $MigratorImage = "${RegistryBase}/utsavly-migrator:${ImageTag}"
   $WebImage = "${RegistryBase}/utsavly-web:${ImageTag}"
 
-  gcloud auth configure-docker "$Region-docker.pkg.dev" --quiet
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    gcloud auth configure-docker "$Region-docker.pkg.dev" --quiet
+    if ($LASTEXITCODE -ne 0) { throw "Failed configuring Docker authentication for Artifact Registry" }
+  } finally {
+    $ErrorActionPreference = $prevPref
+  }
 
   # Stage clean context when inside Windows OneDrive so BuildKit linux/amd64 cross-builds reliably
   $BuildCtx = $RepoRoot
@@ -313,6 +354,8 @@ try {
     $BuildCtx = $TmpCtx
   }
 
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   try {
     docker build --platform linux/amd64 -f "$BuildCtx/apps/api/Dockerfile" --target runner -t $ApiImage $BuildCtx
     if ($LASTEXITCODE -ne 0) { throw "Failed building backend runner image" }
@@ -321,122 +364,146 @@ try {
     docker build --platform linux/amd64 -f "$BuildCtx/apps/web/Dockerfile" -t $WebImage $BuildCtx
     if ($LASTEXITCODE -ne 0) { throw "Failed building frontend web image" }
   } finally {
+    $ErrorActionPreference = $prevPref
     if ($TmpCtx -and (Test-Path $TmpCtx)) { Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $TmpCtx }
   }
 
-  docker push $ApiImage
-  docker push $MigratorImage
-  docker push $WebImage
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    docker push $ApiImage
+    if ($LASTEXITCODE -ne 0) { throw "Failed pushing backend image" }
+    docker push $MigratorImage
+    if ($LASTEXITCODE -ne 0) { throw "Failed pushing migrator image" }
+    docker push $WebImage
+    if ($LASTEXITCODE -ne 0) { throw "Failed pushing frontend image" }
+  } finally {
+    $ErrorActionPreference = $prevPref
+  }
 
   # 24. Controlled one-off database migration Job
   Write-Host "`n[Step 8/9] Executing controlled database migrations via Cloud Run Job '$MigrationJob'..." -ForegroundColor Cyan
   $jobExists = $false
-  gcloud run jobs describe $MigrationJob --region=$Region --project=$ProjectId 2>$null | Out-Null
+  Invoke-NativeQuiet { gcloud run jobs describe $MigrationJob --region=$Region --project=$ProjectId }
   if ($LASTEXITCODE -eq 0) { $jobExists = $true }
 
   $jobCmd = "npx --no-install prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/prisma/seed-reference.js"
-  if (-not $jobExists) {
-    gcloud run jobs create $MigrationJob `
-      --project=$ProjectId `
-      --region=$Region `
-      --image=$MigratorImage `
-      --service-account=$SaEmail `
-      --set-cloudsql-instances=$ConnectionName `
-      --set-secrets="DATABASE_URL=utsavly-database-url:latest" `
-      --command="sh" `
-      --args="-c,$jobCmd" `
-      --max-retries=0
-  } else {
-    gcloud run jobs update $MigrationJob `
-      --project=$ProjectId `
-      --region=$Region `
-      --image=$MigratorImage `
-      --service-account=$SaEmail `
-      --set-cloudsql-instances=$ConnectionName `
-      --set-secrets="DATABASE_URL=utsavly-database-url:latest" `
-      --command="sh" `
-      --args="-c,$jobCmd"
-  }
-  gcloud run jobs execute $MigrationJob --region=$Region --project=$ProjectId --wait
-  if ($LASTEXITCODE -ne 0) { throw "Database migration job failed! Stopping deployment before updating traffic." }
-
-  # 25-26. Deploy backend Cloud Run service
-  Write-Host "`n[Step 9/9] Deploying Cloud Run services ($BackendService -> $FrontendService)..." -ForegroundColor Cyan
-  gcloud run deploy $BackendService `
-    --project=$ProjectId `
-    --region=$Region `
-    --image=$ApiImage `
-    --platform=managed `
-    --allow-unauthenticated `
-    --port=4000 `
-    --cpu=$BackendCpu `
-    --memory=$BackendMem `
-    --min-instances=$MinInstances `
-    --max-instances=$MaxInstances `
-    --concurrency=$BackendConcurrency `
-    --timeout=$TimeoutSec `
-    --service-account=$SaEmail `
-    --add-cloudsql-instances=$ConnectionName `
-    --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880,FIREBASE_PROJECT_ID=$ProjectId" `
-    --set-secrets="DATABASE_URL=utsavly-database-url:latest,JWT_ACCESS_SECRET=utsavly-jwt-access:latest,JWT_REFRESH_SECRET=utsavly-jwt-refresh:latest,INVITE_TOKEN_PEPPER=utsavly-invite-pepper:latest,CSRF_COOKIE_SECRET=utsavly-csrf-secret:latest"
-  if ($LASTEXITCODE -ne 0) { throw "Backend Cloud Run deployment failed." }
-
-  $ApiUrl = (gcloud run services describe $BackendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()
-
-  # 27-29. Deploy frontend Cloud Run service pointing dynamically to $ApiUrl
-  gcloud run deploy $FrontendService `
-    --project=$ProjectId `
-    --region=$Region `
-    --image=$WebImage `
-    --platform=managed `
-    --allow-unauthenticated `
-    --port=3000 `
-    --cpu=$FrontendCpu `
-    --memory=$FrontendMem `
-    --min-instances=$MinInstances `
-    --max-instances=$MaxInstances `
-    --concurrency=$FrontendConcurrency `
-    --timeout=$TimeoutSec `
-    --service-account=$SaEmail `
-    --set-env-vars="NODE_ENV=production,HOSTNAME=0.0.0.0,API_URL=$ApiUrl,INTERNAL_API_URL=$ApiUrl,NEXT_PUBLIC_API_URL=/api/v1"
-  if ($LASTEXITCODE -ne 0) { throw "Frontend Cloud Run deployment failed." }
-
-  $WebUrl = (gcloud run services describe $FrontendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()
-  $bareDomain = ($CustomDomain -replace '^https?://', '' -replace '/.*$', '').Trim().TrimEnd('.').ToLowerInvariant()
-  $CanonicalPublicUrl = if ([string]::IsNullOrWhiteSpace($bareDomain)) { $WebUrl } else { "https://$bareDomain" }
-  $CorsOrigins = if ([string]::IsNullOrWhiteSpace($bareDomain)) {
-    $WebUrl
-  } elseif ($bareDomain.StartsWith("www.")) {
-    $apex = $bareDomain.Substring(4)
-    "https://$bareDomain,https://$apex"
-  } else {
-    "https://$bareDomain,https://www.$bareDomain"
-  }
-
-  # 30. Sync backend CORS & public share URL origin to canonical public HTTPS URL (use ^@^ so commas in CORS_ORIGINS work)
-  gcloud run services update $BackendService `
-    --project=$ProjectId `
-    --region=$Region `
-    --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@PUBLIC_APP_URL=$CanonicalPublicUrl@CORS_ORIGINS=$CorsOrigins" | Out-Null
-
-  $frontendUpdateVars = @(
-    "APP_URL=$CanonicalPublicUrl",
-    "NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl"
-  )
-  foreach ($fbKey in @("FIREBASE_WEB_API_KEY", "FIREBASE_WEB_AUTH_DOMAIN", "FIREBASE_WEB_PROJECT_ID", "FIREBASE_WEB_APP_ID", "FIREBASE_WEB_MESSAGING_SENDER_ID", "FIREBASE_WEB_STORAGE_BUCKET")) {
-    if (-not [string]::IsNullOrWhiteSpace($cfg[$fbKey])) {
-      $frontendUpdateVars += "$fbKey=$($cfg[$fbKey])"
+  $prevPref = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    if (-not $jobExists) {
+      gcloud run jobs create $MigrationJob `
+        --project=$ProjectId `
+        --region=$Region `
+        --image=$MigratorImage `
+        --service-account=$SaEmail `
+        --set-cloudsql-instances=$ConnectionName `
+        --set-secrets="DATABASE_URL=utsavly-database-url:latest" `
+        --command="sh" `
+        --args="-c,$jobCmd" `
+        --max-retries=0
+      if ($LASTEXITCODE -ne 0) { throw "Failed creating migration job" }
+    } else {
+      gcloud run jobs update $MigrationJob `
+        --project=$ProjectId `
+        --region=$Region `
+        --image=$MigratorImage `
+        --service-account=$SaEmail `
+        --set-cloudsql-instances=$ConnectionName `
+        --set-secrets="DATABASE_URL=utsavly-database-url:latest" `
+        --command="sh" `
+        --args="-c,$jobCmd"
+      if ($LASTEXITCODE -ne 0) { throw "Failed updating migration job" }
     }
+    gcloud run jobs execute $MigrationJob --region=$Region --project=$ProjectId --wait
+    if ($LASTEXITCODE -ne 0) { throw "Database migration job failed! Stopping deployment before updating traffic." }
+
+    # 25-26. Deploy backend Cloud Run service
+    Write-Host "`n[Step 9/9] Deploying Cloud Run services ($BackendService -> $FrontendService)..." -ForegroundColor Cyan
+    gcloud run deploy $BackendService `
+      --project=$ProjectId `
+      --region=$Region `
+      --image=$ApiImage `
+      --platform=managed `
+      --allow-unauthenticated `
+      --port=4000 `
+      --cpu=$BackendCpu `
+      --memory=$BackendMem `
+      --min-instances=$MinInstances `
+      --max-instances=$MaxInstances `
+      --concurrency=$BackendConcurrency `
+      --timeout=$TimeoutSec `
+      --service-account=$SaEmail `
+      --add-cloudsql-instances=$ConnectionName `
+      --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880,FIREBASE_PROJECT_ID=$ProjectId" `
+      --set-secrets="DATABASE_URL=utsavly-database-url:latest,JWT_ACCESS_SECRET=utsavly-jwt-access:latest,JWT_REFRESH_SECRET=utsavly-jwt-refresh:latest,INVITE_TOKEN_PEPPER=utsavly-invite-pepper:latest,CSRF_COOKIE_SECRET=utsavly-csrf-secret:latest"
+    if ($LASTEXITCODE -ne 0) { throw "Backend Cloud Run deployment failed." }
+
+    $ApiUrl = (gcloud run services describe $BackendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()
+
+    # 27-29. Deploy frontend Cloud Run service pointing dynamically to $ApiUrl
+    gcloud run deploy $FrontendService `
+      --project=$ProjectId `
+      --region=$Region `
+      --image=$WebImage `
+      --platform=managed `
+      --allow-unauthenticated `
+      --port=3000 `
+      --cpu=$FrontendCpu `
+      --memory=$FrontendMem `
+      --min-instances=$MinInstances `
+      --max-instances=$MaxInstances `
+      --concurrency=$FrontendConcurrency `
+      --timeout=$TimeoutSec `
+      --service-account=$SaEmail `
+      --set-env-vars="NODE_ENV=production,HOSTNAME=0.0.0.0,API_URL=$ApiUrl,INTERNAL_API_URL=$ApiUrl,NEXT_PUBLIC_API_URL=/api/v1"
+    if ($LASTEXITCODE -ne 0) { throw "Frontend Cloud Run deployment failed." }
+
+    $WebUrl = (gcloud run services describe $FrontendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()
+    $bareDomain = ($CustomDomain -replace '^https?://', '' -replace '/.*$', '').Trim().TrimEnd('.').ToLowerInvariant()
+    $CanonicalPublicUrl = if ([string]::IsNullOrWhiteSpace($bareDomain)) { $WebUrl } else { "https://$bareDomain" }
+    $CorsOrigins = if ([string]::IsNullOrWhiteSpace($bareDomain)) {
+      $WebUrl
+    } elseif ($bareDomain.StartsWith("www.")) {
+      $apex = $bareDomain.Substring(4)
+      "https://$bareDomain,https://$apex"
+    } else {
+      "https://$bareDomain,https://www.$bareDomain"
+    }
+
+    # 30. Sync backend CORS & public share URL origin to canonical public HTTPS URL (use ^@^ so commas in CORS_ORIGINS work)
+    Invoke-NativeQuiet {
+      gcloud run services update $BackendService `
+        --project=$ProjectId `
+        --region=$Region `
+        --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@PUBLIC_APP_URL=$CanonicalPublicUrl@CORS_ORIGINS=$CorsOrigins"
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Failed updating backend Cloud Run environment variables" }
+
+    $frontendUpdateVars = @(
+      "APP_URL=$CanonicalPublicUrl",
+      "NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl"
+    )
+    foreach ($fbKey in @("FIREBASE_WEB_API_KEY", "FIREBASE_WEB_AUTH_DOMAIN", "FIREBASE_WEB_PROJECT_ID", "FIREBASE_WEB_APP_ID", "FIREBASE_WEB_MESSAGING_SENDER_ID", "FIREBASE_WEB_STORAGE_BUCKET")) {
+      if (-not [string]::IsNullOrWhiteSpace($cfg[$fbKey])) {
+        $frontendUpdateVars += "$fbKey=$($cfg[$fbKey])"
+      }
+    }
+    $frontendEnvArg = "^@^" + ($frontendUpdateVars -join "@")
+    Invoke-NativeQuiet {
+      gcloud run services update $FrontendService `
+        --project=$ProjectId `
+        --region=$Region `
+        --update-env-vars="$frontendEnvArg"
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Failed updating frontend Cloud Run environment variables" }
+  } finally {
+    $ErrorActionPreference = $prevPref
   }
-  $frontendEnvArg = "^@^" + ($frontendUpdateVars -join "@")
-  gcloud run services update $FrontendService `
-    --project=$ProjectId `
-    --region=$Region `
-    --update-env-vars="$frontendEnvArg" | Out-Null
 
   if (-not [string]::IsNullOrWhiteSpace($bareDomain)) {
     try {
-      $token = (gcloud auth print-access-token 2>$null).Trim()
+      $token = (Invoke-NativeValue { gcloud auth print-access-token }).Trim()
       $dmUri = "https://${Region}-run.googleapis.com/apis/domains.cloudrun.com/v1/namespaces/${ProjectId}/domainmappings/${bareDomain}"
       $null = Invoke-RestMethod -Uri $dmUri -Headers @{ Authorization = "Bearer $token" } -Method Get
     } catch {
@@ -463,7 +530,7 @@ try {
   @"
 # Utsavly Google Cloud Deployment Report
 
-- **Deployment Date (UTC):** $(Get-Date -AsUTC -Format o)
+- **Deployment Date (UTC):** $([DateTime]::UtcNow.ToString("o"))
 - **Environment:** $DeployEnv
 - **Project / Region:** $ProjectId / $Region
 - **Frontend Service:** $FrontendService -> $WebUrl
