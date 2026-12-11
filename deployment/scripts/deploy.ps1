@@ -402,18 +402,37 @@ try {
   if ($LASTEXITCODE -ne 0) { throw "Frontend Cloud Run deployment failed." }
 
   $WebUrl = (gcloud run services describe $FrontendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()
-  $CanonicalPublicUrl = if ([string]::IsNullOrWhiteSpace($CustomDomain)) { $WebUrl } else { "https://$CustomDomain" }
+  $bareDomain = ($CustomDomain -replace '^https?://', '' -replace '/.*$', '').Trim().TrimEnd('.').ToLowerInvariant()
+  $CanonicalPublicUrl = if ([string]::IsNullOrWhiteSpace($bareDomain)) { $WebUrl } else { "https://$bareDomain" }
+  $CorsOrigins = if ([string]::IsNullOrWhiteSpace($bareDomain)) {
+    $WebUrl
+  } elseif ($bareDomain.StartsWith("www.")) {
+    $apex = $bareDomain.Substring(4)
+    "https://$bareDomain,https://$apex"
+  } else {
+    "https://$bareDomain,https://www.$bareDomain"
+  }
 
-  # 30. Sync backend CORS & public share URL origin to actual frontend Cloud Run HTTPS URL
+  # 30. Sync backend CORS & public share URL origin to canonical public HTTPS URL (use ^@^ so commas in CORS_ORIGINS work)
   gcloud run services update $BackendService `
     --project=$ProjectId `
     --region=$Region `
-    --update-env-vars="APP_URL=$CanonicalPublicUrl,PUBLIC_APP_URL=$CanonicalPublicUrl,CORS_ORIGINS=$CanonicalPublicUrl" | Out-Null
+    --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@PUBLIC_APP_URL=$CanonicalPublicUrl@CORS_ORIGINS=$CorsOrigins" | Out-Null
 
   gcloud run services update $FrontendService `
     --project=$ProjectId `
     --region=$Region `
-    --update-env-vars="NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl" | Out-Null
+    --update-env-vars="^@^APP_URL=$CanonicalPublicUrl@NEXT_PUBLIC_APP_URL=$CanonicalPublicUrl" | Out-Null
+
+  if (-not [string]::IsNullOrWhiteSpace($bareDomain)) {
+    try {
+      $token = (gcloud auth print-access-token 2>$null).Trim()
+      $dmUri = "https://${Region}-run.googleapis.com/apis/domains.cloudrun.com/v1/namespaces/${ProjectId}/domainmappings/${bareDomain}"
+      $null = Invoke-RestMethod -Uri $dmUri -Headers @{ Authorization = "Bearer $token" } -Method Get
+    } catch {
+      Write-Warning "No Cloud Run domain mapping found for '$bareDomain' in $Region. Run '.\deployment\scripts\map-domain.ps1' and update DNS records."
+    }
+  }
 
   # 31-32. Health checks & smoke tests against live public URL
   Write-Host "`nRunning live health checks and smoke tests against $WebUrl..." -ForegroundColor Cyan

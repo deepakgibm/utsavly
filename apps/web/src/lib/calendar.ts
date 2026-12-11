@@ -1,3 +1,5 @@
+import { getConfiguredAppHost } from './app-url';
+
 export interface CalendarEventInput {
   title: string;
   startIso: string;
@@ -61,7 +63,8 @@ export function buildGoogleCalendarUrl(input: CalendarEventInput): string {
 export function buildIcsContent(input: CalendarEventInput): string {
   const start = new Date(input.startIso);
   const end = resolveEndDate(input.startIso, input.endIso);
-  const uid = `${start.getTime()}-utsavly@utsavly.app`;
+  const uidDomain = getConfiguredAppHost().split(':')[0] || 'hamarautsav.com';
+  const uid = `${start.getTime()}-utsavly@${uidDomain}`;
 
   const lines = [
     'BEGIN:VCALENDAR',

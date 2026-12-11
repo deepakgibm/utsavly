@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Runtime reverse proxy from Next.js origin (/api/v1/* and /uploads/*) to NestJS API.
- * Evaluated per request from process.env.API_URL so one immutable Docker image works
- * identically in local dev, Docker Compose (http://api:4000), and Cloud Run (https://...).
+ * Runtime reverse proxy from Next.js origin (/api/v1/* and /uploads/*) to NestJS API,
+ * plus canonical www-to-apex HTTPS redirect when APP_URL / NEXT_PUBLIC_APP_URL is configured.
+ * Evaluated per request from runtime env vars so one immutable Docker image works identically
+ * in local dev, Docker Compose (http://api:4000), and Cloud Run (https://...).
  */
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -20,9 +21,38 @@ export function middleware(request: NextRequest) {
     const targetUrl = new URL(`${pathname}${search}`, internalApiUrl);
     return NextResponse.rewrite(targetUrl);
   }
+
+  const configuredOrigin = (
+    process.env.APP_URL ||
+    process.env['NEXT_PUBLIC_APP_URL'] ||
+    ''
+  ).trim();
+  if (
+    configuredOrigin.startsWith('https://') &&
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    !pathname.startsWith('/api/') &&
+    !pathname.startsWith('/_next/')
+  ) {
+    try {
+      const canonical = new URL(configuredOrigin);
+      const incomingHost = (
+        request.headers.get('x-forwarded-host') ||
+        request.headers.get('host') ||
+        ''
+      )
+        .split(':')[0]
+        .toLowerCase();
+      if (incomingHost && incomingHost === `www.${canonical.hostname.toLowerCase()}`) {
+        return NextResponse.redirect(new URL(`${pathname}${search}`, canonical.origin), 308);
+      }
+    } catch {
+      // ignore invalid configuredOrigin
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/api/v1/:path*', '/uploads/:path*'],
+  matcher: ['/api/v1/:path*', '/uploads/:path*', '/((?!_next/static|_next/image|icons/|images/|manifest\\.webmanifest|sw\\.js|offline\\.html).*)'],
 };

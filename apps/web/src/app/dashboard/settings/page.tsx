@@ -16,6 +16,7 @@ import { GuestRsvpFlow, GuestRsvpState, GuestRsvpSubmitInput } from '@/component
 import { InvitationRenderData, InvitationRenderer } from '@/components/themes/InvitationRenderer';
 import { Badge, Button, Card, Input, ModalDialog, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
+import { getConfiguredAppHost } from '@/lib/app-url';
 
 interface EventDetails {
   id: string;
@@ -313,7 +314,7 @@ export default function SettingsAndAnnouncementsPage() {
                 onBlur={() => void handleCheckSlug(slug)}
                 hint={
                   slug
-                    ? `Branded URL: /${slug} (e.g., utsavly.com/${slug})`
+                    ? `Branded URL: /${slug} (e.g., ${getConfiguredAppHost()}/${slug})`
                     : 'Choose a unique name like yashanjali'
                 }
               />

@@ -268,14 +268,16 @@ export class HouseholdsService {
   }
 
   private resolveShareBaseUrl(req?: Request): string {
-    const forwardedHost = req?.headers['x-forwarded-host'];
-    const hostVal = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
-    if (hostVal && /^[a-z0-9.-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(hostVal)) {
-      return `https://${hostVal}`;
-    }
-    const originHeader = req?.headers.origin;
-    if (originHeader && /^https:\/\/[a-z0-9-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(originHeader)) {
-      return originHeader.replace(/\/$/, '');
+    if (this.config.get<string>('NODE_ENV') !== 'production') {
+      const forwardedHost = req?.headers['x-forwarded-host'];
+      const hostVal = Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost;
+      if (hostVal && /^[a-z0-9.-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(hostVal)) {
+        return `https://${hostVal}`;
+      }
+      const originHeader = req?.headers.origin;
+      if (originHeader && /^https:\/\/[a-z0-9-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(originHeader)) {
+        return originHeader.replace(/\/$/, '');
+      }
     }
     return this.appUrl;
   }

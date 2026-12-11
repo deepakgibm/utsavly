@@ -13,6 +13,7 @@ import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Button, Card, Input, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
+import { getConfiguredAppHost } from '@/lib/app-url';
 
 const EVENT_TYPES: Array<{ value: EventTypeSlug; label: string; desc: string }> = [
   { value: EventTypeSlug.WEDDING, label: 'Wedding', desc: 'Multi-function ceremonies, Haldi to Reception' },
@@ -356,8 +357,8 @@ export default function NewEventWizardPage() {
                   }}
                   hint={
                     customSlug
-                      ? `Your invitation URL will look like: utsavly.com/${customSlug}`
-                      : 'Auto-generated from couple or event name (e.g., utsavly.com/yashanjali)'
+                      ? `Your invitation URL will look like: ${getConfiguredAppHost()}/${customSlug}`
+                      : `Auto-generated from couple or event name (e.g., ${getConfiguredAppHost()}/yashanjali)`
                   }
                 />
               </div>

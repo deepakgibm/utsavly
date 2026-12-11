@@ -139,10 +139,27 @@ gcloud run deploy "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP
   --set-env-vars="NODE_ENV=production,HOSTNAME=0.0.0.0,API_URL=${API_URL},INTERNAL_API_URL=${API_URL},NEXT_PUBLIC_API_URL=/api/v1"
 
 WEB_URL="$(gcloud run services describe "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --format='value(status.url)')"
-gcloud run services update "$BACKEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="APP_URL=${WEB_URL},PUBLIC_APP_URL=${WEB_URL},CORS_ORIGINS=${WEB_URL}" >/dev/null
-gcloud run services update "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="NEXT_PUBLIC_APP_URL=${WEB_URL}" >/dev/null
+BARE_DOMAIN="$(printf '%s' "${CUSTOM_DOMAIN:-}" | sed -E 's|^https?://||; s|/.*$||; s|\.$||' | tr '[:upper:]' '[:lower:]')"
+if [[ -z "$BARE_DOMAIN" ]]; then
+  CANONICAL_PUBLIC_URL="$WEB_URL"
+  CORS_ORIGINS="$WEB_URL"
+elif [[ "$BARE_DOMAIN" == www.* ]]; then
+  APEX_DOMAIN="${BARE_DOMAIN#www.}"
+  CANONICAL_PUBLIC_URL="https://${BARE_DOMAIN}"
+  CORS_ORIGINS="https://${BARE_DOMAIN},https://${APEX_DOMAIN}"
+else
+  CANONICAL_PUBLIC_URL="https://${BARE_DOMAIN}"
+  CORS_ORIGINS="https://${BARE_DOMAIN},https://www.${BARE_DOMAIN}"
+fi
+
+gcloud run services update "$BACKEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="^@^APP_URL=${CANONICAL_PUBLIC_URL}@PUBLIC_APP_URL=${CANONICAL_PUBLIC_URL}@CORS_ORIGINS=${CORS_ORIGINS}" >/dev/null
+gcloud run services update "$FRONTEND_SERVICE" --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --update-env-vars="^@^APP_URL=${CANONICAL_PUBLIC_URL}@NEXT_PUBLIC_APP_URL=${CANONICAL_PUBLIC_URL}" >/dev/null
+
+if [[ -n "$BARE_DOMAIN" ]] && ! gcloud beta run domain-mappings describe --domain="$BARE_DOMAIN" --region="$GCP_REGION" --project="$GCP_PROJECT_ID" >/dev/null 2>&1; then
+  echo "[WARN] No Cloud Run domain mapping found for '$BARE_DOMAIN' in $GCP_REGION. Map '$BARE_DOMAIN' (and 'www.$BARE_DOMAIN') to '$FRONTEND_SERVICE' and update DNS." >&2
+fi
 
 curl -fsS "${WEB_URL}/api/health" >/dev/null
 curl -fsS "${WEB_URL}/api/v1/health" >/dev/null
 node deployment/scripts/verify-docker-stack.mjs "$WEB_URL"
-echo "[OK] Public Website URL: $WEB_URL"
+echo "[OK] Public Website URL: $CANONICAL_PUBLIC_URL"

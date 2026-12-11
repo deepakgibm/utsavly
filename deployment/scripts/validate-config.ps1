@@ -93,3 +93,4 @@ Write-Host "  Region      : $($cfg['GCP_REGION'])"
 Write-Host "  Services    : $($cfg['FRONTEND_SERVICE']), $($cfg['BACKEND_SERVICE'])"
 Write-Host "  Cloud SQL   : $($cfg['DB_INSTANCE']) (profile: $($cfg['DB_TIER_PROFILE']))"
 Write-Host "  GCS Bucket  : gs://$($cfg['GCS_BUCKET_NAME'])"
+exit 0

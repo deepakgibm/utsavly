@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from '@/components/providers';
+import { getServerMetadataOrigin } from '@/lib/app-url';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:3000',
-  ),
+  metadataBase: new URL(getServerMetadataOrigin()),
   title: {
     default: 'Utsavly — Every celebration, beautifully connected',
     template: '%s | Utsavly',

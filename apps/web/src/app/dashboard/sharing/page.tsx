@@ -7,6 +7,7 @@ import { Check, Copy, ExternalLink, Link2, Mail, MessageCircle, QrCode, Share2, 
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
+import { getConfiguredAppOrigin } from '@/lib/app-url';
 
 interface SharePayload {
   householdId: string;
@@ -67,7 +68,7 @@ export default function SharingPage() {
   }
 
   const originUrl =
-    typeof window !== 'undefined' ? window.location.origin : 'https://utsavly.com';
+    typeof window !== 'undefined' ? window.location.origin : getConfiguredAppOrigin();
   const eventSlug = shareData?.eventSlug || activeEvent?.slug;
   const publicEventUrl = shareData?.eventUrl || (eventSlug ? `${originUrl}/${eventSlug}` : '');
 
