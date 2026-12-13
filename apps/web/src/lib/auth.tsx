@@ -1,7 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { apiFetch, clearStoredTokens, getStoredTokens, setStoredTokens } from './api';
+import { ApiError, apiFetch, clearStoredTokens, getStoredTokens, setStoredTokens } from './api';
 import {
   consumeGoogleRedirectIdToken,
   signInWithGoogleFirebase,
@@ -70,10 +70,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await apiFetch<{ user: UserProfile }>('/auth/me');
       setUser(res.user);
-    } catch {
-      clearStoredTokens();
-      await signOutFirebase();
-      setUser(null);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearStoredTokens();
+        await signOutFirebase();
+        setUser(null);
+      }
     } finally {
       setLoading(false);
     }

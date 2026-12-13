@@ -7,23 +7,27 @@ import { PetalBurst } from './MughalOrnaments';
 export function OpeningExperience({
   coupleFirst,
   coupleSecond,
+  displayCoupleNames,
   monogram,
   householdName,
   eventDateLabel,
   cityLabel,
   headline,
   showHouseholdWelcome = true,
+  enablePetals = true,
   compact = false,
   onOpen,
 }: {
   coupleFirst: string;
   coupleSecond?: string | null;
+  displayCoupleNames?: string;
   monogram: string;
   householdName?: string;
   eventDateLabel: string;
   cityLabel?: string | null;
   headline: string;
   showHouseholdWelcome?: boolean;
+  enablePetals?: boolean;
   compact?: boolean;
   onOpen: () => void;
 }) {
@@ -53,22 +57,23 @@ export function OpeningExperience({
     }, delay);
   };
 
-  const fullCoupleTitle = coupleSecond ? `${coupleFirst} & ${coupleSecond}` : coupleFirst;
+  const fullCoupleTitle =
+    displayCoupleNames || (coupleSecond ? `${coupleFirst} & ${coupleSecond}` : coupleFirst);
 
   return (
     <section
       aria-label="Royal Invitation Box Opening"
       className={`rme-opening-stage ${compact ? 'rme-opening-stage--compact' : ''}`}
     >
-      <PetalBurst triggerKey={burstCount} />
+      <PetalBurst triggerKey={burstCount} enabled={enablePetals} />
 
       {showHouseholdWelcome && householdName && (
         <div
           className="mb-5 rounded-full border px-4 py-1.5 text-center text-xs font-medium tracking-wider"
           style={{
-            borderColor: 'rgba(243, 217, 153, 0.48)',
-            backgroundColor: 'rgba(6, 59, 47, 0.72)',
-            color: '#f3d999',
+            borderColor: 'rgba(244, 218, 147, 0.5)',
+            backgroundColor: 'rgba(4, 44, 36, 0.78)',
+            color: '#f4da93',
           }}
         >
           Warmly reserved for <span className="font-semibold text-white">{householdName}</span>
@@ -87,7 +92,6 @@ export function OpeningExperience({
         onClick={triggerOpen}
         data-opened={opening ? 'true' : 'false'}
         data-testid="royal-emerald-box-open-btn"
-        aria-label={`Tap to open wedding invitation for ${fullCoupleTitle}`}
         className="rme-box-btn"
       >
         <div className="rme-box-inner-frame">

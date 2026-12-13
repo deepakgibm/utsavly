@@ -273,21 +273,11 @@ export default function AdminDashboardPage() {
               >
                 <div>
                   <span className="font-semibold">{th.name}</span>{' '}
-                  <Badge variant="maroon">{th.category}</Badge>
+                  <Badge variant="gold">Standard Design</Badge>
                 </div>
-                <Button
-                  size="sm"
-                  variant={th.isActive ? 'outline' : 'primary'}
-                  onClick={async () => {
-                    await apiFetch(`/admin/themes/${th.id}`, {
-                      method: 'PATCH',
-                      body: JSON.stringify({ isActive: !th.isActive }),
-                    });
-                    await refetchThemes();
-                  }}
-                >
-                  {th.isActive ? 'Disable' : 'Enable'}
-                </Button>
+                <span className="text-xs font-medium text-emerald-800">
+                  Active across platform
+                </span>
               </div>
             ))}
           </div>

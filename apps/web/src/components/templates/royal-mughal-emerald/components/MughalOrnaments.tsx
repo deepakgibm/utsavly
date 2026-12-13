@@ -1,6 +1,86 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import type { SacredCrestType } from '@utsavly/shared';
+
+export function SacredCrest({
+  crest = 'om',
+  monogram = 'A & A',
+  className = 'h-16 w-16',
+}: {
+  crest?: SacredCrestType;
+  monogram?: string;
+  className?: string;
+}) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 100 100" className={className} fill="none">
+      {crest === 'ganesha' ? (
+        <>
+          <circle cx="50" cy="50" r="44" fill="#f4da93" fillOpacity="0.35" stroke="#b8892f" strokeWidth="2" />
+          <path d="M50 16 C32 32, 32 52, 50 66 C68 52, 68 32, 50 16Z" fill="#b8892f" />
+          <path d="M50 28 C20 38, 16 62, 46 72 C34 56, 36 40, 50 28Z" fill="#b8892f" fillOpacity="0.82" />
+          <path d="M50 28 C80 38, 84 62, 54 72 C66 56, 64 40, 50 28Z" fill="#b8892f" fillOpacity="0.82" />
+          <path d="M26 74 Q50 86 74 74" stroke="#084c3e" strokeWidth="2.4" strokeLinecap="round" />
+        </>
+      ) : crest === 'mandala' ? (
+        <>
+          <circle cx="50" cy="50" r="42" stroke="#b8892f" strokeWidth="2" />
+          <rect x="21" y="21" width="58" height="58" fill="#f4da93" fillOpacity="0.35" stroke="#b8892f" strokeWidth="2" />
+          <rect
+            x="21"
+            y="21"
+            width="58"
+            height="58"
+            transform="rotate(45 50 50)"
+            fill="#f4da93"
+            fillOpacity="0.35"
+            stroke="#b8892f"
+            strokeWidth="2"
+          />
+          <circle cx="50" cy="50" r="14" fill="#084c3e" />
+          <circle cx="50" cy="50" r="6" fill="#fffdf8" />
+        </>
+      ) : crest === 'rings' ? (
+        <>
+          <circle cx="50" cy="50" r="44" fill="#fbf7ee" stroke="#b8892f" strokeWidth="1.8" />
+          <circle cx="40" cy="54" r="17" stroke="#084c3e" strokeWidth="3.2" />
+          <circle cx="60" cy="54" r="17" stroke="#b8892f" strokeWidth="3.2" />
+          <path d="M50 20l4 7-4 7-4-7z" fill="#b8892f" />
+        </>
+      ) : crest === 'mono' ? (
+        <>
+          <circle cx="50" cy="50" r="44" fill="#f4da93" fillOpacity="0.3" stroke="#b8892f" strokeWidth="2" />
+          <circle cx="50" cy="50" r="37" stroke="#b8892f" strokeWidth="1" strokeDasharray="3 3" />
+          <text
+            x="50"
+            y="57"
+            textAnchor="middle"
+            fontSize="24"
+            fontWeight="700"
+            fontFamily="Cormorant Garamond, Georgia, serif"
+            fill="#084c3e"
+          >
+            {monogram}
+          </text>
+        </>
+      ) : (
+        <>
+          <path
+            d="M50 4l12 26 28-12-12 28 26 12-26 12 12 28-28-12-12 26-12-26-28 12 12-28L4 50l26-12-12-28 28 12z"
+            fill="#f4da93"
+            fillOpacity="0.45"
+            stroke="#b8892f"
+            strokeWidth="2"
+          />
+          <circle cx="50" cy="50" r="22" fill="#b8892f" />
+          <text x="50" y="61" textAnchor="middle" fontSize="28" fontFamily="serif" fill="#fff7dc">
+            ॐ
+          </text>
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function ScallopedCrest({ className = '' }: { className?: string }) {
   return (
@@ -124,13 +204,19 @@ interface PetalSpec {
   color: string;
 }
 
-const PETAL_COLORS = ['#d8a7a0', '#f3d999', '#0b5d4b', '#e5b8b0', '#c89b42'];
+const PETAL_COLORS = ['#d8a7a0', '#f4da93', '#084c3e', '#e5b8b0', '#b8892f'];
 
-export function PetalBurst({ triggerKey }: { triggerKey: number }) {
+export function PetalBurst({
+  triggerKey,
+  enabled = true,
+}: {
+  triggerKey: number;
+  enabled?: boolean;
+}) {
   const [activeKey, setActiveKey] = useState(0);
 
   useEffect(() => {
-    if (triggerKey <= 0) return;
+    if (!enabled || triggerKey <= 0) return;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return;
     }

@@ -14,17 +14,18 @@ import {
   formatEnvelopeCoupleNames,
   getDefaultCardBackgroundConfig,
   getDefaultGuestExperienceConfig,
-  getDefaultRamMandirConfig,
+  getStandardThemePalette,
   HostDisplayType,
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
-  normalizeTemplateCustomConfig,
-  TemplateCustomConfig,
+  SacredCrestType,
+  STANDARD_THEME_SLUG,
 } from '@utsavly/shared';
 import {
   AlertTriangle,
   Crop,
+  Download,
   Globe,
   Image as ImageIcon,
   MailOpen,
@@ -40,7 +41,6 @@ import {
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { CardBackgroundEditor } from '@/components/designer/CardBackgroundEditor';
 import { PhotoCropEditorModal } from '@/components/designer/PhotoCropEditorModal';
-import { VisualSectionEditor } from '@/components/designer/VisualSectionEditor';
 import { CoverPhotoFrame } from '@/components/themes/CoverPhotoFrame';
 import {
   InvitationRenderData,
@@ -48,6 +48,7 @@ import {
 } from '@/components/themes/InvitationRenderer';
 import { Badge, Button, Card, Input, Textarea } from '@/components/ui';
 import { apiFetch, getStoredTokens } from '@/lib/api';
+import { generateStandaloneInvitationHtml } from '@/lib/export-invitation-html';
 import { detectLocalFaceFocus, readImageDimensions } from '@/lib/face-focus';
 
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -74,7 +75,6 @@ interface DesignResponse {
   customPalette?: Record<string, string>;
   visibleSections?: Record<string, boolean>;
   draftPayload?: {
-    templateConfig?: Partial<TemplateCustomConfig> | null;
     cardBackground?: Partial<CardBackgroundConfig> | null;
     cardBackgroundByTheme?: Record<string, Partial<CardBackgroundConfig>> | null;
   } | null;
@@ -125,8 +125,6 @@ export default function InvitationDesignerPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [themeId, setThemeId] = useState('');
-  const [themeSlug, setThemeSlug] = useState('royal-indian-wedding');
   const [headline, setHeadline] = useState('');
   const [subheadline, setSubheadline] = useState('');
   const [coupleOrHostNames, setCoupleOrHostNames] = useState('');
@@ -143,14 +141,7 @@ export default function InvitationDesignerPage() {
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadWarning, setUploadWarning] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [palette, setPalette] = useState<Record<string, string>>({
-    background: '#FAF5EE',
-    surface: '#FFFFFF',
-    primary: '#5C1124',
-    secondary: '#8A1C33',
-    accent: '#C69749',
-    text: '#24181B',
-  });
+  const [textContrastColor, setTextContrastColor] = useState<string | undefined>(undefined);
   const [visibleSections, setVisibleSections] = useState<Record<string, boolean>>({
     hero: true,
     story: true,
@@ -162,50 +153,38 @@ export default function InvitationDesignerPage() {
     announcements: true,
     contacts: true,
   });
-  const [templateConfig, setTemplateConfig] = useState<TemplateCustomConfig>(() =>
-    getDefaultRamMandirConfig(),
-  );
   const [cardBackground, setCardBackground] = useState<CardBackgroundConfig>(() =>
     getDefaultCardBackgroundConfig(),
   );
-  const [cardBackgroundByTheme, setCardBackgroundByTheme] = useState<
-    Record<string, CardBackgroundConfig>
-  >({});
   const [galleryImageUrls, setGalleryImageUrls] = useState<string[]>([]);
   const [undoStack, setUndoStack] = useState<
     Array<{
-      templateConfig: TemplateCustomConfig;
       cardBackground: CardBackgroundConfig;
-      palette: Record<string, string>;
+      textContrastColor?: string;
       visibleSections: Record<string, boolean>;
     }>
   >([]);
   const [redoStack, setRedoStack] = useState<
     Array<{
-      templateConfig: TemplateCustomConfig;
       cardBackground: CardBackgroundConfig;
-      palette: Record<string, string>;
+      textContrastColor?: string;
       visibleSections: Record<string, boolean>;
     }>
   >([]);
 
   const pushHistory = (
-    nextCfg: TemplateCustomConfig,
-    nextPalette: Record<string, string>,
     nextVis: Record<string, boolean>,
     nextCardBg: CardBackgroundConfig = cardBackground,
+    nextTextContrast: string | undefined = textContrastColor,
   ) => {
     setUndoStack((prev) => [
       ...prev.slice(-24),
-      { templateConfig, cardBackground, palette, visibleSections },
+      { cardBackground, textContrastColor, visibleSections },
     ]);
     setRedoStack([]);
-    setTemplateConfig(nextCfg);
     setCardBackground(nextCardBg);
-    setCardBackgroundByTheme((prev) => ({ ...prev, [themeSlug]: nextCardBg }));
-    setPalette(nextPalette);
+    setTextContrastColor(nextTextContrast);
     setVisibleSections(nextVis);
-    setGalleryImageUrls(nextCfg.galleryItems.map((g) => g.url).filter(Boolean));
   };
 
   const handleUndo = () => {
@@ -213,18 +192,12 @@ export default function InvitationDesignerPage() {
     const prevSnapshot = undoStack[undoStack.length - 1];
     setRedoStack((r) => [
       ...r,
-      { templateConfig, cardBackground, palette, visibleSections },
+      { cardBackground, textContrastColor, visibleSections },
     ]);
     setUndoStack((u) => u.slice(0, -1));
-    setTemplateConfig(prevSnapshot.templateConfig);
     setCardBackground(prevSnapshot.cardBackground);
-    setCardBackgroundByTheme((prev) => ({
-      ...prev,
-      [themeSlug]: prevSnapshot.cardBackground,
-    }));
-    setPalette(prevSnapshot.palette);
+    setTextContrastColor(prevSnapshot.textContrastColor);
     setVisibleSections(prevSnapshot.visibleSections);
-    setGalleryImageUrls(prevSnapshot.templateConfig.galleryItems.map((g) => g.url).filter(Boolean));
   };
 
   const handleRedo = () => {
@@ -232,33 +205,13 @@ export default function InvitationDesignerPage() {
     const nextSnapshot = redoStack[redoStack.length - 1];
     setUndoStack((u) => [
       ...u,
-      { templateConfig, cardBackground, palette, visibleSections },
+      { cardBackground, textContrastColor, visibleSections },
     ]);
     setRedoStack((r) => r.slice(0, -1));
-    setTemplateConfig(nextSnapshot.templateConfig);
     setCardBackground(nextSnapshot.cardBackground);
-    setCardBackgroundByTheme((prev) => ({
-      ...prev,
-      [themeSlug]: nextSnapshot.cardBackground,
-    }));
-    setPalette(nextSnapshot.palette);
+    setTextContrastColor(nextSnapshot.textContrastColor);
     setVisibleSections(nextSnapshot.visibleSections);
-    setGalleryImageUrls(nextSnapshot.templateConfig.galleryItems.map((g) => g.url).filter(Boolean));
   };
-
-  const { data: themes = [] } = useQuery({
-    queryKey: ['designer-themes'],
-    queryFn: () =>
-      apiFetch<
-        Array<{
-          id: string;
-          slug: string;
-          name: string;
-          category: string;
-          defaultPalette: Record<string, string>;
-        }>
-      >('/templates/themes', { skipAuth: true }),
-  });
 
   const { data: design, refetch } = useQuery({
     queryKey: ['event-invitation-design', activeEventId],
@@ -268,8 +221,6 @@ export default function InvitationDesignerPage() {
 
   useEffect(() => {
     if (!design) return;
-    setThemeId(design.themeId);
-    setThemeSlug(design.theme.slug);
     setHeadline(design.headline);
     setSubheadline(design.subheadline || '');
     setCoupleOrHostNames(design.coupleOrHostNames);
@@ -292,33 +243,15 @@ export default function InvitationDesignerPage() {
     } else {
       setUploadWarning(null);
     }
-    setPalette(design.customPalette || design.theme.defaultPalette);
+    setTextContrastColor(undefined);
     if (design.visibleSections) {
       setVisibleSections(design.visibleSections);
     }
-    const restoredTemplateCfg = normalizeTemplateCustomConfig(
-      design.draftPayload?.templateConfig,
-    );
-    setTemplateConfig(restoredTemplateCfg);
     const restoredCardBg = normalizeCardBackgroundConfig(
       design.draftPayload?.cardBackground,
     );
-    const restoredByTheme: Record<string, CardBackgroundConfig> = {};
-    if (design.draftPayload?.cardBackgroundByTheme) {
-      for (const [k, v] of Object.entries(design.draftPayload.cardBackgroundByTheme)) {
-        restoredByTheme[k] = normalizeCardBackgroundConfig(v);
-      }
-    }
-    if (!restoredByTheme[design.theme.slug] && design.draftPayload?.cardBackground) {
-      restoredByTheme[design.theme.slug] = restoredCardBg;
-    }
-    setCardBackgroundByTheme(restoredByTheme);
-    setCardBackground(restoredByTheme[design.theme.slug] || restoredCardBg);
-    setGalleryImageUrls(
-      design.galleryImageUrls && design.galleryImageUrls.length > 0
-        ? design.galleryImageUrls
-        : restoredTemplateCfg.galleryItems.map((g) => g.url),
-    );
+    setCardBackground(restoredCardBg);
+    setGalleryImageUrls(design.galleryImageUrls || []);
     setUndoStack([]);
     setRedoStack([]);
     setGuestConfig(
@@ -365,7 +298,6 @@ export default function InvitationDesignerPage() {
       await apiFetch(`/events/${activeEventId}/invitation`, {
         method: 'PATCH',
         body: JSON.stringify({
-          themeId,
           headline,
           subheadline,
           coupleOrHostNames,
@@ -373,13 +305,8 @@ export default function InvitationDesignerPage() {
           invitationMessage,
           coverImageUrl: effectiveCoverUrl,
           coverImageSettings: effectiveSettings,
-          customPalette: palette,
           visibleSections,
-          galleryImageUrls:
-            themeSlug === 'ram-mandir-ayodhya'
-              ? templateConfig.galleryItems.map((g) => g.url).filter(Boolean)
-              : galleryImageUrls,
-          templateConfig,
+          galleryImageUrls,
           cardBackground,
           guestExperienceConfig: guestConfig,
         }),
@@ -519,6 +446,7 @@ export default function InvitationDesignerPage() {
 
       setCoverImageUrl(asset.publicUrl);
       setCoverImageSettings(nextSettings);
+      if (previewStage === 'envelope') setPreviewStage('invitation');
       await persistDesign(
         asset.publicUrl,
         nextSettings,
@@ -542,6 +470,7 @@ export default function InvitationDesignerPage() {
       coverImageUrl || null,
     );
     setCoverImageSettings(clean);
+    if (previewStage === 'envelope') setPreviewStage('invitation');
     if (coverImageUrl) {
       await persistDesign(coverImageUrl, clean, 'Photo crop & positioning saved to invitation.');
     } else {
@@ -569,25 +498,26 @@ export default function InvitationDesignerPage() {
     );
   };
 
+  const standardPalette = getStandardThemePalette();
+  const effectivePalette = textContrastColor
+    ? { ...standardPalette, text: textContrastColor }
+    : standardPalette;
+
   const previewData: InvitationRenderData | null = design
     ? {
         event: design.event,
         design: {
-          themeSlug,
+          themeSlug: STANDARD_THEME_SLUG,
           headline,
           subheadline,
           invitationMessage,
           coupleOrHostNames,
           familyBlessings,
-          customPalette: palette,
+          customPalette: effectivePalette,
           coverImageUrl,
           coverImageSettings,
-          galleryImageUrls:
-            themeSlug === 'ram-mandir-ayodhya'
-              ? templateConfig.galleryItems.map((g) => g.url).filter(Boolean)
-              : galleryImageUrls,
+          galleryImageUrls,
           visibleSections,
-          templateConfig,
           cardBackground,
         },
         household: guestConfig.sections.showEnvelopeFamilyName
@@ -607,6 +537,25 @@ export default function InvitationDesignerPage() {
         })),
       }
     : null;
+
+  const handleExportHtml = () => {
+    if (!previewData) return;
+    const html = generateStandaloneInvitationHtml(previewData, guestConfig);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = (coupleOrHostNames || 'emerald-ivory-invitation')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    a.href = url;
+    a.download = `${slug || 'invitation'}-emerald-ivory.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatusMsg('Standalone Emerald & Ivory HTML exported.');
+  };
 
   return (
     <div className="space-y-6">
@@ -649,6 +598,9 @@ export default function InvitationDesignerPage() {
           <Button variant="outline" size="sm" onClick={handleSave} disabled={busy}>
             <Save className="h-4 w-4" /> Save Draft
           </Button>
+          <Button variant="outline" size="sm" onClick={handleExportHtml} disabled={!previewData}>
+            <Download className="h-4 w-4" /> Export HTML
+          </Button>
           {design?.isPublished ? (
             <Button
               variant="secondary"
@@ -680,34 +632,6 @@ export default function InvitationDesignerPage() {
       <div className="grid gap-6 xl:grid-cols-12">
         {/* EDITOR PANEL */}
         <Card className="space-y-5 p-5 xl:col-span-5">
-          <div>
-            <label htmlFor="designer-theme" className="text-sm font-medium text-ink-900">
-              Invitation Theme
-            </label>
-            <select
-              id="designer-theme"
-              value={themeId}
-              onChange={(e) => {
-                const chosen = themes.find((t) => t.id === e.target.value);
-                if (chosen) {
-                  setThemeId(chosen.id);
-                  setThemeSlug(chosen.slug);
-                  setPalette(chosen.defaultPalette);
-                  setCardBackground(
-                    cardBackgroundByTheme[chosen.slug] || getDefaultCardBackgroundConfig(),
-                  );
-                }
-              }}
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-sm"
-            >
-              {themes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.category})
-                </option>
-              ))}
-            </select>
-          </div>
-
           <Input
             label="Couple / Honoree / Host Display Name"
             value={coupleOrHostNames}
@@ -1033,8 +957,8 @@ export default function InvitationDesignerPage() {
                     src={coverImageUrl}
                     alt="Current cover thumbnail"
                     settings={{ ...coverImageSettings, layout: 'framed', aspectPreset: 'square' }}
-                    accentColor={palette.accent || '#C69749'}
-                    surfaceColor={palette.surface || '#FFFFFF'}
+                    accentColor={standardPalette.accent}
+                    surfaceColor={standardPalette.surface}
                     testId="designer-cover-thumbnail"
                   />
                 </div>
@@ -1168,67 +1092,90 @@ export default function InvitationDesignerPage() {
             />
           </div>
 
-          <CardBackgroundEditor
-            activeEventId={activeEventId}
-            config={cardBackground}
-            currentTextColor={
-              themeSlug === 'ram-mandir-ayodhya'
-                ? templateConfig.colors.bodyTextColor
-                : palette.text || '#24181B'
-            }
-            fallbackBgColor={palette.background || '#FAF5EE'}
-            onChange={(nextBg) => {
-              pushHistory(templateConfig, palette, visibleSections, nextBg);
-              if (nextBg.mode !== 'default' && previewStage === 'envelope') {
-                setPreviewStage('invitation');
-              }
-            }}
-            onApplySuggestedTextColor={(suggestedHex) => {
-              const nextPalette = {
-                ...palette,
-                text: suggestedHex,
-                ...(suggestedHex === '#FFFDF8' ? { primary: '#FFFDF8' } : {}),
-              };
-              const nextCfg =
-                themeSlug === 'ram-mandir-ayodhya'
-                  ? {
-                      ...templateConfig,
-                      colors: {
-                        ...templateConfig.colors,
-                        bodyTextColor: suggestedHex,
-                        headingColor:
-                          suggestedHex === '#FFFDF8'
-                            ? '#F9F3E7'
-                            : templateConfig.colors.headingColor,
-                        coupleNameColor:
-                          suggestedHex === '#FFFDF8'
-                            ? '#FFFDF8'
-                            : templateConfig.colors.coupleNameColor,
-                      },
+          <div className="space-y-3 rounded-2xl border border-ivory-300 bg-ivory-50/70 p-4">
+            <p className="text-sm font-semibold text-maroon-900">
+              Sacred Crest &amp; Emerald Ornaments
+            </p>
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-ink-800">Sacred Crest / Seal</p>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { id: 'om', label: 'Om' },
+                    { id: 'ganesha', label: 'Lotus' },
+                    { id: 'mandala', label: 'Mandala' },
+                    { id: 'rings', label: 'Rings' },
+                    { id: 'mono', label: 'Monogram' },
+                  ] as Array<{ id: SacredCrestType; label: string }>
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={guestConfig.sections.sacredCrest === c.id}
+                    onClick={() =>
+                      setGuestConfig((prev) => ({
+                        ...prev,
+                        sections: { ...prev.sections, sacredCrest: c.id },
+                      }))
                     }
-                  : templateConfig;
-              pushHistory(nextCfg, nextPalette, visibleSections, cardBackground);
-            }}
-          />
+                    className={`min-h-[38px] rounded-xl border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                      guestConfig.sections.sacredCrest === c.id
+                        ? 'border-[#084c3e] bg-[#084c3e] text-[#fffdf8]'
+                        : 'border-ivory-300 bg-white text-ink-800 hover:bg-ivory-100'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div>
-            <p className="text-sm font-medium text-ink-900">Color Palette</p>
-            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {(['background', 'primary', 'accent', 'text'] as const).map((key) => (
-                <label key={key} className="flex flex-col gap-1 text-xs capitalize text-ink-700">
-                  {key}
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ['showEnvelopeAnimation', '3D Emerald Box Intro'],
+                  ['showMarbleVeining', 'Marble Veining'],
+                  ['showCornerFlorals', 'Jasmine & Rose Florals'],
+                  ['showHangingLanterns', 'Hanging Gold Lanterns'],
+                  ['showCelebrationPetals', 'Celebration Petals'],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="flex min-h-[38px] cursor-pointer items-center justify-between gap-2 rounded-xl border border-ivory-300 bg-white px-3 py-1.5 text-xs font-medium text-ink-900"
+                >
+                  <span>{label}</span>
                   <input
-                    type="color"
-                    value={palette[key] || '#5C1124'}
+                    type="checkbox"
+                    checked={Boolean(guestConfig.sections[key])}
                     onChange={(e) =>
-                      setPalette((prev) => ({ ...prev, [key]: e.target.value }))
+                      setGuestConfig((prev) => ({
+                        ...prev,
+                        sections: { ...prev.sections, [key]: e.target.checked },
+                      }))
                     }
-                    className="h-10 w-full cursor-pointer rounded-lg border border-ivory-300"
+                    className="h-4 w-4 accent-[#084c3e]"
                   />
                 </label>
               ))}
             </div>
           </div>
+
+          <CardBackgroundEditor
+            activeEventId={activeEventId}
+            config={cardBackground}
+            currentTextColor={effectivePalette.text}
+            fallbackBgColor={standardPalette.background}
+            onChange={(nextBg) => {
+              pushHistory(visibleSections, nextBg, textContrastColor);
+              if (nextBg.mode !== 'default' && previewStage === 'envelope') {
+                setPreviewStage('invitation');
+              }
+            }}
+            onApplySuggestedTextColor={(suggestedHex) => {
+              pushHistory(visibleSections, cardBackground, suggestedHex);
+            }}
+          />
 
           <div>
             <p className="text-sm font-medium text-ink-900">Visible Sections</p>
@@ -1251,20 +1198,6 @@ export default function InvitationDesignerPage() {
               ))}
             </div>
           </div>
-
-          {themeSlug === 'ram-mandir-ayodhya' && (
-            <VisualSectionEditor
-              activeEventId={activeEventId}
-              config={templateConfig}
-              onChange={(nextCfg) => pushHistory(nextCfg, palette, visibleSections)}
-              onSyncPalette={(nextPal) => pushHistory(templateConfig, nextPal, visibleSections)}
-              visibleSections={visibleSections}
-              onChangeVisibleSections={(nextVis) =>
-                pushHistory(templateConfig, palette, nextVis)
-              }
-              functions={design?.event?.functions || []}
-            />
-          )}
         </Card>
 
         {/* LIVE PREVIEW PANEL */}

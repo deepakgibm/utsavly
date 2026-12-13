@@ -6,7 +6,14 @@ try {
   // dotenv is optional when running inside production Docker containers
 }
 import { EventTypeSlug, PlanTier, PrismaClient } from '@prisma/client';
-import { DEFAULT_PLANNING_CATEGORIES, DEFAULT_WEDDING_FUNCTIONS } from '@utsavly/shared';
+import {
+  DEFAULT_PLANNING_CATEGORIES,
+  DEFAULT_WEDDING_FUNCTIONS,
+  STANDARD_THEME_SLUG,
+  STANDARD_THEME_NAME,
+  getStandardThemePalette,
+  getStandardThemeFonts,
+} from '@utsavly/shared';
 
 const prisma = new PrismaClient();
 
@@ -160,180 +167,32 @@ async function main() {
     });
   }
 
-  const themes = [
-    {
-      slug: 'royal-indian-wedding',
-      name: 'Royal Indian Wedding',
-      category: EventTypeSlug.WEDDING,
-      description: 'Regal burgundy silk, antique gold filigree arches, and palace-inspired serif typography.',
-      previewImageUrl: '/images/themes/royal-indian.jpg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FAF5EE',
-        surface: '#FFFFFF',
-        primary: '#5C1124',
-        secondary: '#8A1C33',
-        accent: '#C69749',
-        text: '#2A181B',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'royal-arch', motif: 'palace-filigree' },
-    },
-    {
-      slug: 'minimal-luxury',
-      name: 'Minimal Luxury',
-      category: EventTypeSlug.WEDDING,
-      description: 'Warm ivory canvas, champagne hairlines, editorial whitespace, and refined monochrome elegance.',
-      previewImageUrl: '/images/themes/minimal-luxury.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FCFBF8',
-        surface: '#FFFFFF',
-        primary: '#2F2622',
-        secondary: '#6B5B51',
-        accent: '#B9986B',
-        text: '#1E1916',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Inter' },
-      layoutConfig: { variant: 'editorial-frame', motif: 'champagne-hairline' },
-    },
-    {
-      slug: 'floral-garden',
-      name: 'Floral Garden',
-      category: EventTypeSlug.WEDDING,
-      description: 'Soft rosewater ivory, sage botanicals, delicate floral borders, and sunlit daytime warmth.',
-      previewImageUrl: '/images/themes/floral-garden.jpg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FBF7F5',
-        surface: '#FFFFFF',
-        primary: '#4A5D4E',
-        secondary: '#7E3F49',
-        accent: '#D4A373',
-        text: '#2B2B28',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'botanical-crest', motif: 'watercolor-floral' },
-    },
-    {
-      slug: 'modern-indian',
-      name: 'Modern Indian',
-      category: EventTypeSlug.WEDDING,
-      description: 'Vibrant marigold, deep terracotta, peacock teal, and contemporary geometric jali patterns.',
-      previewImageUrl: '/images/themes/modern-indian.jpg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#FFF9F2',
-        surface: '#FFFFFF',
-        primary: '#0F4C5C',
-        secondary: '#9A031E',
-        accent: '#E36414',
-        text: '#1F1B18',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'modern-split', motif: 'geometric-jali' },
-    },
-    {
-      slug: 'traditional-sanskriti',
-      name: 'Traditional Sanskriti',
-      category: EventTypeSlug.WEDDING,
-      description: 'Classic sindoor vermilion, warm turmeric parchment, kalash motifs, and sacred wedding blessings.',
-      previewImageUrl: '/images/themes/traditional-sanskriti.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FBF3E4',
-        surface: '#FFFDF8',
-        primary: '#8B1E1E',
-        secondary: '#B45309',
-        accent: '#D97706',
-        text: '#2D1A12',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'sanskriti-scroll', motif: 'kalash-mandala' },
-    },
-    {
-      slug: 'festive-birthday-bloom',
-      name: 'Festive Birthday Bloom',
-      category: EventTypeSlug.BIRTHDAY,
-      description: 'Joyful coral, saffron gold, and celebratory warmth designed for birthdays and family milestones.',
-      previewImageUrl: '/images/themes/birthday-bloom.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FFF8F4',
-        surface: '#FFFFFF',
-        primary: '#9D2933',
-        secondary: '#D97706',
-        accent: '#F59E0B',
-        text: '#261C1E',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'celebration-banner', motif: 'festive-confetti' },
-    },
-    {
-      slug: 'golden-milestone-anniversary',
-      name: 'Golden Milestone Anniversary',
-      category: EventTypeSlug.ANNIVERSARY,
-      description: 'Antique champagne gold, deep burgundy accents, and timeless typography for milestone anniversaries.',
-      previewImageUrl: '/images/themes/anniversary-gold.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FAF6EE',
-        surface: '#FFFFFF',
-        primary: '#4A1525',
-        secondary: '#8C6239',
-        accent: '#C59B43',
-        text: '#231A1D',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Inter' },
-      layoutConfig: { variant: 'milestone-crest', motif: 'laurel-gold' },
-    },
-    {
-      slug: 'royal-mughal-emerald',
-      name: 'Royal Mughal Emerald',
-      category: EventTypeSlug.WEDDING,
-      description: 'Deep Mughal emerald velvet, antique gold filigree, 3D jewelry-box reveal, pull-scroll date, and interactive coverflow festivities.',
-      previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#FBF7EE',
-        surface: '#FFFDF8',
-        primary: '#0B5D4B',
-        secondary: '#063B2F',
-        accent: '#B8892F',
-        text: '#2B2A26',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'mughal-emerald-arch', motif: 'jewelry-box-emerald' },
-    },
-    {
-      slug: 'ram-mandir-ayodhya',
-      name: 'Ram Mandir – Ayodhya',
-      category: EventTypeSlug.WEDDING,
-      description: 'Traditional Nagara sandstone temple architecture, saffron & ivory surfaces, antique gold borders, marigold & lotus motifs, and rich visual customization.',
-      previewImageUrl: '/images/themes/ram-mandir-ayodhya.svg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#F9F3E7',
-        surface: '#F1E5D0',
-        primary: '#D97732',
-        secondary: '#A94F20',
-        accent: '#B58A42',
-        text: '#29221C',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'nagara-shikhara-arch', motif: 'ram-mandir-ayodhya' },
-    },
-  ];
+  const standardTheme = {
+    slug: STANDARD_THEME_SLUG,
+    name: STANDARD_THEME_NAME,
+    category: EventTypeSlug.WEDDING,
+    description:
+      'Signature Marble & Gold: deep emerald velvet, antique gold filigree arches, Carrara marble paper, jasmine & rose florals, and 3D keepsake box reveal.',
+    previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+    isPremium: false,
+    isActive: true,
+    defaultPalette: getStandardThemePalette(),
+    defaultFonts: getStandardThemeFonts(),
+    layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+  };
 
-  for (const theme of themes) {
-    await prisma.invitationTheme.upsert({
-      where: { slug: theme.slug },
-      update: theme,
-      create: theme,
-    });
-  }
+  await prisma.invitationTheme.upsert({
+    where: { slug: standardTheme.slug },
+    update: standardTheme,
+    create: standardTheme,
+  });
 
-  console.log('Utsavly production reference seed completed (PlanConfig, EventTemplate, InvitationTheme).');
+  await prisma.invitationTheme.updateMany({
+    where: { slug: { not: STANDARD_THEME_SLUG } },
+    data: { isActive: false },
+  });
+
+  console.log('Utsavly production reference seed completed (PlanConfig, EventTemplate, Emerald & Ivory Theme).');
 }
 
 main()

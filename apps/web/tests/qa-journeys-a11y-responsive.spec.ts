@@ -90,9 +90,18 @@ test.describe('Responsive Matrix, Accessibility (WCAG 2.2 AA), Mobile Journey & 
     const page = await ctx.newPage();
 
     await page.goto('/invite/demo-sharma-family-token', { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Personal Invitation for Sharma Family/i)).toBeVisible();
+    const skipBtn = page.getByRole('button', { name: /Skip intro/i });
+    if (await skipBtn.isVisible().catch(() => false)) {
+      await skipBtn.click();
+    }
+    await expect(page.getByText(/Sharma Family/i).first()).toBeVisible();
     await expect(page.getByRole('heading', { name: /Haldi Ceremony/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Directions/i }).first()).toBeVisible();
+
+    const updateBtn = page.locator('#rsvp-section').getByRole('button', { name: /Update RSVP/i });
+    if (await updateBtn.isVisible().catch(() => false)) {
+      await updateBtn.click();
+    }
 
     await page.getByLabel(/Adults attending/i).fill('2');
     await page.getByLabel(/Children attending/i).fill('1');

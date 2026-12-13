@@ -3,17 +3,17 @@
  */
 
 .royal-mughal-emerald {
-  --rme-em: #0b5d4b;
-  --rme-em-deep: #063b2f;
-  --rme-em-bright: #147a63;
+  --rme-em: #084c3e;
+  --rme-em-deep: #042c24;
+  --rme-em-bright: #137962;
   --rme-gold: #b8892f;
   --rme-gold-ink: #7b5916;
-  --rme-gold-bright: #f3d999;
+  --rme-gold-bright: #f4da93;
   --rme-rose: #d8a7a0;
   --rme-ivory: #fbf7ee;
   --rme-paper: #fffdf8;
-  --rme-ink: #2b2a26;
-  --rme-muted: #585348;
+  --rme-ink: #262521;
+  --rme-muted: #5f5b51;
 
   position: relative;
   width: 100%;
@@ -27,6 +27,16 @@
 
 .royal-mughal-emerald .rme-serif {
   font-family: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
+}
+
+.royal-mughal-emerald .rme-cinzel {
+  font-family: 'Cinzel', var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
+}
+
+/* Carrara marble veining backdrop */
+.royal-mughal-emerald .rme-marble-veining {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cpath d='M-20 120 Q 140 80, 260 190 T 620 140 M 40 480 Q 190 360, 340 430 T 610 310 M 180 -10 Q 250 180, 140 320 T 260 610 M 460 -20 Q 390 170, 500 320 T 410 610' fill='none' stroke='%23c4baa6' stroke-width='1.1' opacity='.55'/%3E%3Cpath d='M-10 260 Q 180 220, 310 290 T 620 260 M 90 -10 Q 160 120, 70 250 T 140 590' fill='none' stroke='%23d7cfc0' stroke-width='.7' opacity='.65'/%3E%3C/svg%3E");
+  background-size: 520px 520px;
 }
 
 .royal-mughal-emerald :where(a:any-link, button):focus-visible {
@@ -107,10 +117,10 @@
   justify-content: center;
   padding: clamp(24px, 5vw, 48px) 16px;
   background:
-    radial-gradient(circle at 50% 42%, rgba(20, 122, 99, 0.42), transparent 65%),
+    radial-gradient(circle at 50% 42%, rgba(19, 121, 98, 0.42), transparent 65%),
     radial-gradient(circle at 20% 20%, rgba(184, 137, 47, 0.16), transparent 45%),
-    linear-gradient(160deg, #073f33 0%, #0b5d4b 50%, #052c23 100%);
-  color: #fdfbf7;
+    linear-gradient(160deg, #042c24 0%, #084c3e 55%, #042c24 100%);
+  color: #fbf7ee;
   perspective: 1400px;
 }
 
@@ -124,8 +134,8 @@
   width: min(88vw, 352px);
   aspect-ratio: 1 / 1.06;
   border-radius: 22px;
-  border: 2px solid rgba(243, 217, 153, 0.65);
-  background: linear-gradient(155deg, #0d6a55 0%, #074437 56%, #042b22 100%);
+  border: 2px solid rgba(244, 218, 147, 0.72);
+  background: linear-gradient(155deg, #137962 0%, #084c3e 56%, #042c24 100%);
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.45),
     inset 0 0 0 10px rgba(184, 137, 47, 0.14),
@@ -166,8 +176,8 @@
   width: 78px;
   height: 78px;
   border-radius: 9999px;
-  background: radial-gradient(circle at 35% 30%, #f3d999, #b8892f 58%, #7b5916 100%);
-  color: #063b2f;
+  background: radial-gradient(circle at 35% 30%, #f4da93, #b8892f 58%, #7b5916 100%);
+  color: #042c24;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
   border: 2px solid #fff5d6;
 }
@@ -335,14 +345,14 @@
   position: relative;
   overflow: hidden;
   border-radius: 26px;
-  border: 2px solid rgba(243, 217, 153, 0.65);
+  border: 2px solid rgba(244, 218, 147, 0.65);
   background:
-    radial-gradient(circle at 20% 20%, rgba(20, 122, 99, 0.45), transparent 55%),
-    linear-gradient(150deg, #0d6853 0%, #094f3f 62%, #053227 100%);
-  color: #fdfbf7;
+    radial-gradient(circle at 20% 20%, rgba(19, 121, 98, 0.45), transparent 55%),
+    linear-gradient(150deg, #137962 0%, #084c3e 58%, #042c24 100%);
+  color: #fbf7ee;
   box-shadow:
-    0 24px 56px rgba(6, 59, 47, 0.28),
-    inset 0 0 0 10px rgba(243, 217, 153, 0.09);
+    0 24px 56px rgba(4, 44, 36, 0.28),
+    inset 0 0 0 10px rgba(244, 218, 147, 0.1);
 }
 
 /* Map SVG Route Animation */

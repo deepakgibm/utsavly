@@ -190,179 +190,38 @@ async function main() {
     });
   }
 
-  // 3. Seed 7 Distinct Invitation Themes (5 Wedding + 1 Birthday + 1 Anniversary)
-  const themes = [
-    {
-      slug: 'royal-indian-wedding',
-      name: 'Royal Indian Wedding',
-      category: EventTypeSlug.WEDDING,
-      description: 'Regal burgundy silk, antique gold filigree arches, and palace-inspired serif typography.',
-      previewImageUrl: '/images/themes/royal-indian.jpg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FAF5EE',
-        surface: '#FFFFFF',
-        primary: '#5C1124',
-        secondary: '#8A1C33',
-        accent: '#C69749',
-        text: '#2A181B',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'royal-arch', motif: 'palace-filigree' },
+  // 3. Seed Single Standard Signature Theme: Emerald & Ivory
+  const standardTheme = {
+    slug: 'emerald-ivory',
+    name: 'Emerald & Ivory',
+    category: EventTypeSlug.WEDDING,
+    description:
+      'Signature Marble & Gold: deep emerald velvet, antique gold filigree, Carrara marble paper, jasmine & rose florals, and 3D keepsake reveal.',
+    previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+    isPremium: false,
+    isActive: true,
+    defaultPalette: {
+      background: '#fbf7ee',
+      surface: '#fffdf8',
+      primary: '#084c3e',
+      secondary: '#042c24',
+      accent: '#b8892f',
+      text: '#262521',
     },
-    {
-      slug: 'minimal-luxury',
-      name: 'Minimal Luxury',
-      category: EventTypeSlug.WEDDING,
-      description: 'Warm ivory canvas, champagne hairlines, editorial whitespace, and refined monochrome elegance.',
-      previewImageUrl: '/images/themes/minimal-luxury.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FCFBF8',
-        surface: '#FFFFFF',
-        primary: '#2F2622',
-        secondary: '#6B5B51',
-        accent: '#B9986B',
-        text: '#1E1916',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Inter' },
-      layoutConfig: { variant: 'editorial-frame', motif: 'champagne-hairline' },
-    },
-    {
-      slug: 'floral-garden',
-      name: 'Floral Garden',
-      category: EventTypeSlug.WEDDING,
-      description: 'Soft rosewater ivory, sage botanicals, delicate floral borders, and sunlit daytime warmth.',
-      previewImageUrl: '/images/themes/floral-garden.jpg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FBF7F5',
-        surface: '#FFFFFF',
-        primary: '#4A5D4E',
-        secondary: '#7E3F49',
-        accent: '#D4A373',
-        text: '#2B2B28',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'botanical-crest', motif: 'watercolor-floral' },
-    },
-    {
-      slug: 'modern-indian',
-      name: 'Modern Indian',
-      category: EventTypeSlug.WEDDING,
-      description: 'Vibrant marigold, deep terracotta, peacock teal, and contemporary geometric jali patterns.',
-      previewImageUrl: '/images/themes/modern-indian.jpg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#FFF9F2',
-        surface: '#FFFFFF',
-        primary: '#0E4D56',
-        secondary: '#B9382C',
-        accent: '#E09F3E',
-        text: '#1F2426',
-      },
-      defaultFonts: { heading: 'DM Serif Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'geometric-jali', motif: 'contemporary-mandala' },
-    },
-    {
-      slug: 'traditional-sanskriti',
-      name: 'Traditional Sanskriti',
-      category: EventTypeSlug.WEDDING,
-      description: 'Auspicious kumkum red, turmeric gold, lotus kalash borders, and sacred heritage artistry.',
-      previewImageUrl: '/images/themes/traditional-sanskriti.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FDF4E3',
-        surface: '#FFFDF8',
-        primary: '#7A1C1C',
-        secondary: '#8C3D08',
-        accent: '#D99B26',
-        text: '#321911',
-      },
-      defaultFonts: { heading: 'Rozha One', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'sacred-toran', motif: 'lotus-kalash' },
-    },
-    {
-      slug: 'festive-birthday-bloom',
-      name: 'Festive Birthday Bloom',
-      category: EventTypeSlug.BIRTHDAY,
-      description: 'Playful celebratory confetti accents, warm coral and gold highlights, and joyful card layout.',
-      previewImageUrl: '/images/themes/birthday-bloom.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#FFFDF7',
-        surface: '#FFFFFF',
-        primary: '#8B2643',
-        secondary: '#9E371B',
-        accent: '#E2A83B',
-        text: '#241B1E',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'celebration-ribbon', motif: 'sparkle-confetti' },
-    },
-    {
-      slug: 'golden-milestone-anniversary',
-      name: 'Golden Milestone Anniversary',
-      category: EventTypeSlug.ANNIVERSARY,
-      description: 'Champagne velvet tones, timeless monogram emblem, and graceful evening celebration styling.',
-      previewImageUrl: '/images/themes/anniversary-gold.svg',
-      isPremium: false,
-      defaultPalette: {
-        background: '#F9F5EE',
-        surface: '#FFFFFF',
-        primary: '#4A2C35',
-        secondary: '#7B5237',
-        accent: '#C49A45',
-        text: '#251D1A',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'monogram-crest', motif: 'golden-laurel' },
-    },
-    {
-      slug: 'royal-mughal-emerald',
-      name: 'Royal Mughal Emerald',
-      category: EventTypeSlug.WEDDING,
-      description: 'Deep Mughal emerald velvet, antique gold filigree, 3D jewelry-box reveal, pull-scroll date, and interactive coverflow festivities.',
-      previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#FBF7EE',
-        surface: '#FFFDF8',
-        primary: '#0B5D4B',
-        secondary: '#063B2F',
-        accent: '#B8892F',
-        text: '#2B2A26',
-      },
-      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'mughal-emerald-arch', motif: 'jewelry-box-emerald' },
-    },
-    {
-      slug: 'ram-mandir-ayodhya',
-      name: 'Ram Mandir – Ayodhya',
-      category: EventTypeSlug.WEDDING,
-      description: 'Traditional Nagara sandstone temple architecture, saffron & ivory surfaces, antique gold borders, marigold & lotus motifs, and rich visual customization.',
-      previewImageUrl: '/images/themes/ram-mandir-ayodhya.svg',
-      isPremium: true,
-      defaultPalette: {
-        background: '#F9F3E7',
-        surface: '#F1E5D0',
-        primary: '#D97732',
-        secondary: '#A94F20',
-        accent: '#B58A42',
-        text: '#29221C',
-      },
-      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
-      layoutConfig: { variant: 'nagara-shikhara-arch', motif: 'ram-mandir-ayodhya' },
-    },
-  ];
+    defaultFonts: { heading: 'Cormorant Garamond', display: 'Cinzel', body: 'Plus Jakarta Sans' },
+    layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+  };
 
-  for (const theme of themes) {
-    await prisma.invitationTheme.upsert({
-      where: { slug: theme.slug },
-      update: theme,
-      create: theme,
-    });
-  }
+  await prisma.invitationTheme.upsert({
+    where: { slug: standardTheme.slug },
+    update: standardTheme,
+    create: standardTheme,
+  });
+
+  await prisma.invitationTheme.updateMany({
+    where: { slug: { not: 'emerald-ivory' } },
+    data: { isActive: false },
+  });
 
   // 4. Seed Admin & Demo Host User (non-production)
   if (process.env.NODE_ENV !== 'production') {
@@ -416,9 +275,9 @@ async function main() {
     });
 
     const weddingTemplate = await prisma.eventTemplate.findUnique({ where: { slug: 'indian-wedding' } });
-    const royalTheme = await prisma.invitationTheme.findUnique({ where: { slug: 'royal-indian-wedding' } });
+    const royalTheme = await prisma.invitationTheme.findUnique({ where: { slug: 'emerald-ivory' } });
     const birthdayTemplate = await prisma.eventTemplate.findUnique({ where: { slug: 'birthday-celebration' } });
-    const birthdayTheme = await prisma.invitationTheme.findUnique({ where: { slug: 'festive-birthday-bloom' } });
+    const birthdayTheme = royalTheme;
 
     const existingDemoWedding = await prisma.event.findUnique({
       where: { slug: 'rahul-and-priya-wedding-demo' },

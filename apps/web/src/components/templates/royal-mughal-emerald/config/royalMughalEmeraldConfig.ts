@@ -7,20 +7,20 @@ import type {
   InvitationRenderData,
 } from '@/components/themes/InvitationRenderer';
 
-export const ROYAL_MUGHAL_EMERALD_SLUG = 'royal-mughal-emerald';
+export const ROYAL_MUGHAL_EMERALD_SLUG = 'emerald-ivory';
 
 export const ROYAL_MUGHAL_EMERALD_PALETTE = {
-  emerald: '#0b5d4b',
-  emeraldDark: '#063b2f',
-  emeraldLight: '#147a63',
+  emerald: '#084c3e',
+  emeraldDark: '#042c24',
+  emeraldLight: '#137962',
   gold: '#b8892f',
   goldInk: '#7b5916',
-  goldBright: '#f3d999',
+  goldBright: '#f4da93',
   rose: '#d8a7a0',
   ivory: '#fbf7ee',
   paper: '#fffdf8',
-  ink: '#2b2a26',
-  mutedInk: '#585348',
+  ink: '#262521',
+  mutedInk: '#5f5b51',
 };
 
 export interface CountdownState {

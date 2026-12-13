@@ -16,9 +16,9 @@ import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
 const FEATURE_PILLARS = [
   {
     icon: Sparkles,
-    title: 'Curated Indian & Modern Themes',
+    title: 'Emerald & Ivory Signature Design',
     description:
-      'Choose from Royal Indian, Minimal Luxury, Floral Garden, Modern Indian, Sanskriti, Birthday, and Anniversary designs.',
+      'One cohesive luxury invitation craft: Carrara marble ivory, deep emerald velvet, antique gold filigree arches, and customizable card backgrounds.',
   },
   {
     icon: Users,
@@ -54,40 +54,10 @@ const FEATURE_PILLARS = [
 
 const THEME_PREVIEWS = [
   {
-    name: 'Royal Indian Wedding',
-    category: 'Wedding',
-    image: '/images/themes/royal-indian.jpg',
-    palette: 'Burgundy, Ivory & Antique Gold',
-  },
-  {
-    name: 'Floral Garden',
-    category: 'Wedding',
-    image: '/images/themes/floral-garden.jpg',
-    palette: 'Blush Rose, Sage & Sunlit Paper',
-  },
-  {
-    name: 'Modern Indian',
-    category: 'Wedding',
-    image: '/images/themes/modern-indian.jpg',
-    palette: 'Peacock Teal, Marigold & Terracotta',
-  },
-  {
-    name: 'Traditional Sanskriti',
-    category: 'Wedding',
-    image: '/images/themes/traditional-sanskriti.svg',
-    palette: 'Kumkum Crimson & Turmeric Gold',
-  },
-  {
-    name: 'Minimal Luxury',
-    category: 'Wedding',
-    image: '/images/themes/minimal-luxury.svg',
-    palette: 'Warm Ivory & Champagne Hairlines',
-  },
-  {
-    name: 'Golden Milestone',
-    category: 'Anniversary',
-    image: '/images/themes/anniversary-gold.svg',
-    palette: 'Plum Velvet & Burnished Laurel',
+    name: 'Emerald & Ivory – Signature Marble & Gold',
+    category: 'Signature Edition',
+    image: '/images/themes/royal-mughal-emerald.svg',
+    palette: 'Primary Emerald (#084c3e), Antique Gold (#b8892f) & Carrara Ivory (#fbf7ee)',
   },
 ];
 
@@ -222,21 +192,21 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-700">
-                Studio-Crafted Themes
+                Signature Design Language
               </p>
               <h2 className="mt-2 font-serif text-3xl font-semibold text-maroon-900 sm:text-4xl">
-                Distinct visual identities for every celebration
+                Emerald &amp; Ivory — Crafted for timeless Indian weddings
               </h2>
             </div>
             <Link
               href="/templates"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-maroon-800 hover:underline"
             >
-              View all 7 themes <ArrowRight className="h-4 w-4" />
+              Preview design system <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-6">
             {THEME_PREVIEWS.map((t) => (
               <div
                 key={t.name}

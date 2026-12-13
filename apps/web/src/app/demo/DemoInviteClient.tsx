@@ -3,7 +3,11 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
-import { normalizeGuestExperienceConfig } from '@utsavly/shared';
+import {
+  getStandardThemePalette,
+  normalizeGuestExperienceConfig,
+  STANDARD_THEME_SLUG,
+} from '@utsavly/shared';
 import {
   GuestRsvpFlow,
   GuestRsvpState,
@@ -42,7 +46,7 @@ const DEMO_BASE_DATA: InvitationRenderData = {
     guestContactEmail: 'hospitality@utsavly.demo',
   },
   design: {
-    themeSlug: 'royal-indian-wedding',
+    themeSlug: STANDARD_THEME_SLUG,
     headline: 'Shubh Vivah',
     subheadline: 'With the blessings of our families',
     coupleOrHostNames: 'Yash & Anjali',
@@ -66,14 +70,7 @@ const DEMO_BASE_DATA: InvitationRenderData = {
       '/images/themes/floral-garden.jpg',
       '/images/themes/modern-indian.jpg',
     ],
-    customPalette: {
-      background: '#FAF5EE',
-      surface: '#FFFFFF',
-      primary: '#5C1124',
-      secondary: '#8A1C33',
-      accent: '#C69749',
-      text: '#24181B',
-    },
+    customPalette: getStandardThemePalette(),
     visibleSections: {
       hero: true,
       story: true,

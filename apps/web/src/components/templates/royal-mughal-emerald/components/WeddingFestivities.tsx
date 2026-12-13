@@ -193,30 +193,46 @@ export function WeddingFestivities({
                     </p>
                   )}
 
-                  {showDressCode && dressLabel && (
+                  {showDressCode && (dressLabel || (fn.dressCodeImages && fn.dressCodeImages.length > 0)) && (
                     <div
-                      className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+                      className="mt-3 space-y-2 rounded-xl border px-3 py-2 text-xs"
                       style={{
                         borderColor: 'rgba(184, 137, 47, 0.35)',
                         backgroundColor: 'rgba(251, 247, 238, 0.9)',
                       }}
                     >
-                      <span
-                        className="inline-flex items-center gap-1.5 font-medium"
-                        style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.ink }}
-                      >
-                        <Shirt className="h-3.5 w-3.5" style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.emerald }} aria-hidden="true" />
-                        <span>{dressLabel}</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1" aria-hidden="true">
-                        {swatches.map((hex) => (
+                      {dressLabel && (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span
-                            key={hex}
-                            className="h-3.5 w-3.5 rounded-full border border-black/15"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </span>
+                            className="inline-flex items-center gap-1.5 font-medium"
+                            style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.ink }}
+                          >
+                            <Shirt className="h-3.5 w-3.5" style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.emerald }} aria-hidden="true" />
+                            <span>{dressLabel}</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1" aria-hidden="true">
+                            {swatches.map((hex) => (
+                              <span
+                                key={hex}
+                                className="h-3.5 w-3.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: hex }}
+                              />
+                            ))}
+                          </span>
+                        </div>
+                      )}
+                      {fn.dressCodeImages && fn.dressCodeImages.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {fn.dressCodeImages.slice(0, 3).map((imgUrl, imgIdx) => (
+                            <img
+                              key={`${imgUrl}-${imgIdx}`}
+                              src={imgUrl}
+                              alt={`${fn.title} attire reference ${imgIdx + 1}`}
+                              className="h-12 w-12 rounded-lg border border-[#b8892f]/40 object-cover"
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 

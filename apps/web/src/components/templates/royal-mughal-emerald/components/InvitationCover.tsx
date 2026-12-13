@@ -2,10 +2,10 @@
 
 import React from 'react';
 import { ChevronDown, MapPin } from 'lucide-react';
-import type { CardBackgroundConfig, CoverImageSettings } from '@utsavly/shared';
+import type { CardBackgroundConfig, CoverImageSettings, SacredCrestType } from '@utsavly/shared';
 import { CardBackgroundLayer } from '@/components/themes/CardBackgroundLayer';
 import { CoverPhotoFrame } from '@/components/themes/CoverPhotoFrame';
-import { CornerFlorals, GoldDivider, HangingLanterns, ScallopedCrest } from './MughalOrnaments';
+import { CornerFlorals, GoldDivider, HangingLanterns, SacredCrest } from './MughalOrnaments';
 import { ROYAL_MUGHAL_EMERALD_PALETTE } from '../config/royalMughalEmeraldConfig';
 
 function AnimatedLetters({ text, baseDelay = 0 }: { text: string; baseDelay?: number }) {
@@ -42,6 +42,12 @@ export function InvitationCover({
   nextSectionId = 'rme-save-the-date',
   cardBackground,
   customTextColor,
+  sacredCrest = 'om',
+  monogram = 'A & A',
+  showCornerFlorals = true,
+  showHangingLanterns = true,
+  hostInvitationName,
+  hostInvitePhrase,
 }: {
   first: string;
   second: string | null;
@@ -60,6 +66,12 @@ export function InvitationCover({
   nextSectionId?: string;
   cardBackground?: Partial<CardBackgroundConfig> | null;
   customTextColor?: string;
+  sacredCrest?: SacredCrestType;
+  monogram?: string;
+  showCornerFlorals?: boolean;
+  showHangingLanterns?: boolean;
+  hostInvitationName?: string;
+  hostInvitePhrase?: string;
 }) {
   const fullAccessibleTitle = second ? `${first} & ${second}` : first || eventTitle;
 
@@ -69,14 +81,14 @@ export function InvitationCover({
       className="rme-hero-section rme-backdrop-wash"
       aria-label="Wedding Invitation Cover"
     >
-      <CornerFlorals />
-      <HangingLanterns compact={compact} />
+      {showCornerFlorals && <CornerFlorals />}
+      {showHangingLanterns && <HangingLanterns compact={compact} />}
 
       <div className="rme-arch-card" style={customTextColor ? { color: customTextColor } : undefined}>
         <CardBackgroundLayer config={cardBackground} />
         <div className="relative z-10">
         <div className="mx-auto mb-3 flex justify-center">
-          <ScallopedCrest className="h-14 w-28 sm:h-16 sm:w-32" />
+          <SacredCrest crest={sacredCrest} monogram={monogram} className="h-16 w-16 sm:h-20 sm:w-20" />
         </div>
 
         <p
@@ -85,6 +97,19 @@ export function InvitationCover({
         >
           {subheadline?.trim() || 'Shubh Aamantran • Together with their families'}
         </p>
+
+        {hostInvitationName && (
+          <div className="mt-3 space-y-0.5 text-center">
+            <p className="rme-serif text-lg font-semibold" style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.emerald }}>
+              {hostInvitationName}
+            </p>
+            {hostInvitePhrase && (
+              <p className="text-xs font-medium uppercase tracking-[0.16em]" style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.mutedInk }}>
+                {hostInvitePhrase}
+              </p>
+            )}
+          </div>
+        )}
 
         {householdName && (
           <p

@@ -290,7 +290,7 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
     await expect(dialog.getByRole('heading', { name: 'Aarav and Meera', exact: true })).toBeVisible();
     await expect(dialog.getByText(/Dear Sharma Family/i)).toHaveCount(0);
     await expect(dialog.getByText(/Sarswat Family/i)).toHaveCount(0);
-    await dialog.getByRole('button', { name: /Open Invitation/i }).click();
+    await dialog.getByRole('button', { name: /Skip intro/i }).click();
 
     // Disabled nav & sections are absent
     await expect(dialog.getByRole('link', { name: 'Travel', exact: true })).toHaveCount(0);
@@ -474,7 +474,7 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
     // Enable Show Family / Household Name with custom text
     await page.getByLabel(/Show Family \/ Household Name on Envelope/i).check();
     await page.getByLabel(/Custom Family Display Text/i).fill('Verma Family');
-    await expect(preview.getByText('Dear Verma Family')).toBeVisible();
+    await expect(preview.getByText(/Verma Family/i).first()).toBeVisible();
   });
 
   test('V3 Acceptance Tests: Main Event Date, Directions URL, Host Name, Dress Code Visuals, Hide Decline, and Arrival Date + Note Mode', async ({
@@ -512,7 +512,7 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
     const dialog = page.getByRole('dialog', { name: /Preview Invitation as Guest/i });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText(/18 January 2027/).first()).toBeVisible();
-    await dialog.getByRole('button', { name: /Tap to Open Your Invitation/i }).click();
+    await dialog.getByRole('button', { name: /Skip intro/i }).click();
 
     await expect(dialog.getByText('The Sarswat Family').first()).toBeVisible();
     await expect(dialog.getByText(/Cordially invites you to/i)).toBeVisible();

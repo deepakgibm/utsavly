@@ -2,7 +2,8 @@
 
 import React from 'react';
 import { Calendar, CalendarCheck2, Mail, Navigation, Phone } from 'lucide-react';
-import { GoldDivider } from './MughalOrnaments';
+import type { SacredCrestType } from '@utsavly/shared';
+import { GoldDivider, SacredCrest } from './MughalOrnaments';
 import { ROYAL_MUGHAL_EMERALD_PALETTE } from '../config/royalMughalEmeraldConfig';
 
 export function ClosingSection({
@@ -13,6 +14,9 @@ export function ClosingSection({
   hasRsvp = false,
   hasFunctions = false,
   primaryMapsUrl = null,
+  sacredCrest = 'om',
+  monogram = 'A & A',
+  showHangingLanterns = true,
 }: {
   signOffNames: string;
   guestContactPhone?: string | null;
@@ -21,6 +25,9 @@ export function ClosingSection({
   hasRsvp?: boolean;
   hasFunctions?: boolean;
   primaryMapsUrl?: string | null;
+  sacredCrest?: SacredCrestType;
+  monogram?: string;
+  showHangingLanterns?: boolean;
 }) {
   return (
     <footer
@@ -28,6 +35,9 @@ export function ClosingSection({
       className="mx-auto max-w-3xl px-4 pb-14 pt-6 text-center"
     >
       <div className="rme-section-card px-6 py-8 sm:px-10">
+        <div className="mx-auto mb-3 flex justify-center">
+          <SacredCrest crest={sacredCrest} monogram={monogram} className="h-14 w-14" />
+        </div>
         <GoldDivider />
 
         <p
@@ -103,11 +113,19 @@ export function ClosingSection({
           </div>
         )}
 
+        {showHangingLanterns && (
+          <div aria-hidden="true" className="mt-6 flex justify-center gap-6">
+            <span className="inline-block h-7 w-5 rounded-[42%] border border-[#f4da93] bg-gradient-to-b from-[#f4da93] to-[#b8892f] shadow-[0_0_18px_4px_rgba(244,218,147,0.48)]" />
+            <span className="inline-block h-7 w-5 rounded-[42%] border border-[#f4da93] bg-gradient-to-b from-[#f4da93] to-[#b8892f] shadow-[0_0_18px_4px_rgba(244,218,147,0.48)]" />
+            <span className="inline-block h-7 w-5 rounded-[42%] border border-[#f4da93] bg-gradient-to-b from-[#f4da93] to-[#b8892f] shadow-[0_0_18px_4px_rgba(244,218,147,0.48)]" />
+          </div>
+        )}
+
         <p
-          className="mt-6 text-xs"
+          className="mt-5 text-xs"
           style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.mutedInk }}
         >
-          Crafted with Utsavly — Every celebration, beautifully connected.
+          Crafted with Utsavly — Emerald &amp; Ivory Signature Edition.
         </p>
       </div>
     </footer>

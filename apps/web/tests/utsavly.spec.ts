@@ -11,9 +11,8 @@ test.describe('Utsavly Web Application E2E', () => {
 
     await page.goto('/templates');
     await expect(
-      page.getByRole('heading', { name: /Invitation templates with distinct soul/i }),
+      page.getByRole('heading', { name: /Emerald & Ivory/i }).first(),
     ).toBeVisible();
-    await expect(page.getByText('Royal Indian Wedding')).toBeVisible();
 
     await page.goto('/pricing');
     await expect(
@@ -106,6 +105,10 @@ test.describe('Utsavly Web Application E2E', () => {
     const inviteUrl = await inviteInput.inputValue();
 
     await page.goto(new URL(inviteUrl).pathname);
+    const skipBtn = page.getByRole('button', { name: /Skip intro/i });
+    if (await skipBtn.isVisible().catch(() => false)) {
+      await skipBtn.click();
+    }
     await expect(page.getByRole('heading', { name: /RSVP for Mehta Household/i })).toBeVisible({
       timeout: 10000,
     });

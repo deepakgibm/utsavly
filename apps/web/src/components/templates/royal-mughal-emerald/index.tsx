@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Gift, Heart, Megaphone } from 'lucide-react';
 import {
   EventGuestExperienceConfig,
+  formatEnvelopeCoupleNames,
   formatEventDate,
   getDefaultGuestExperienceConfig,
   getEffectiveGuestConfig,
@@ -89,6 +90,13 @@ export function RoyalMughalEmeraldTemplate({
     event.honoreePrimaryName,
     event.honoreeSecondaryName,
   );
+  const formattedEnvelope = formatEnvelopeCoupleNames({
+    primaryName: event.honoreePrimaryName,
+    secondaryName: event.honoreeSecondaryName,
+    coupleOrHostNames: design.coupleOrHostNames,
+    format: cfgSec.coupleNameFormat,
+    customText: cfgSec.customCoupleSeparator,
+  });
   const fullCoupleTitle = second ? `${first} & ${second}` : first;
 
   const showOpeningStage =
@@ -99,7 +107,7 @@ export function RoyalMughalEmeraldTemplate({
 
   const [boxOpened, setBoxOpened] = useState<boolean>(() => {
     if (forceEnvelopePreview) return false;
-    if (!shouldGateContentBehindBox) return true;
+    if (!showOpeningStage || skipEnvelopeGate) return true;
     return false;
   });
 
@@ -108,7 +116,7 @@ export function RoyalMughalEmeraldTemplate({
       setBoxOpened(false);
       return;
     }
-    if (!shouldGateContentBehindBox) {
+    if (!showOpeningStage || skipEnvelopeGate) {
       setBoxOpened(true);
       return;
     }
@@ -122,7 +130,7 @@ export function RoyalMughalEmeraldTemplate({
     } catch {
       // Ignore storage restrictions
     }
-  }, [introKey, forceEnvelopePreview, shouldGateContentBehindBox]);
+  }, [introKey, forceEnvelopePreview, skipEnvelopeGate, showOpeningStage]);
 
   const handleOpenBox = () => {
     try {
@@ -176,9 +184,9 @@ export function RoyalMughalEmeraldTemplate({
 
   return (
     <div
-      className="royal-mughal-emerald"
-      data-theme-slug="royal-mughal-emerald"
-      data-testid="royal-mughal-emerald-template"
+      className={`royal-mughal-emerald ${cfgSec.showMarbleVeining !== false ? 'rme-marble-veining' : ''}`}
+      data-theme-slug="emerald-ivory"
+      data-testid="emerald-ivory-template"
     >
       {demoBadge && (
         <div
@@ -193,12 +201,14 @@ export function RoyalMughalEmeraldTemplate({
         <OpeningExperience
           coupleFirst={first}
           coupleSecond={second}
+          displayCoupleNames={formattedEnvelope.displayText}
           monogram={monogram}
           householdName={resolvedFamilyName || undefined}
           eventDateLabel={formattedMainEventDate}
           cityLabel={event.city}
           headline={design.headline}
           showHouseholdWelcome={cfgSec.showEnvelopeFamilyName}
+          enablePetals={cfgSec.showCelebrationPetals !== false}
           compact={compact}
           onOpen={handleOpenBox}
         />
@@ -236,6 +246,16 @@ export function RoyalMughalEmeraldTemplate({
               compact={compact}
               cardBackground={design.cardBackground}
               customTextColor={design.customPalette?.text}
+              sacredCrest={cfgSec.sacredCrest}
+              monogram={monogram}
+              showCornerFlorals={cfgSec.showCornerFlorals !== false}
+              showHangingLanterns={cfgSec.showHangingLanterns !== false}
+              hostInvitationName={
+                cfgSec.showHostInvitationName
+                  ? cfgSec.hostDisplayName?.trim() || event.hostNames
+                  : undefined
+              }
+              hostInvitePhrase={cfgSec.showHostInvitationName ? cfgSec.hostInvitePhrase : undefined}
             />
           )}
 
@@ -244,6 +264,7 @@ export function RoyalMughalEmeraldTemplate({
               data={data}
               effectiveMainEventDate={effectiveMainEventDate}
               compact={compact}
+              enablePetals={cfgSec.showCelebrationPetals !== false}
             />
 
             {showFunctionsBlock && (
@@ -464,6 +485,9 @@ export function RoyalMughalEmeraldTemplate({
               hasRsvp={Boolean(rsvpSlot)}
               hasFunctions={showFunctionsBlock}
               primaryMapsUrl={primaryMapsUrl}
+              sacredCrest={cfgSec.sacredCrest}
+              monogram={monogram}
+              showHangingLanterns={cfgSec.showHangingLanterns !== false}
             />
           </div>
         </>
@@ -475,3 +499,5 @@ export function RoyalMughalEmeraldTemplate({
     </div>
   );
 }
+
+export const EmeraldIvoryTemplate = RoyalMughalEmeraldTemplate;

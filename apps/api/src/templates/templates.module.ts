@@ -1,6 +1,7 @@
 import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EventTypeSlug } from '@prisma/client';
+import { STANDARD_THEME_SLUG } from '@utsavly/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 
@@ -18,13 +19,13 @@ export class TemplatesService {
     });
   }
 
-  getInvitationThemes(category?: EventTypeSlug) {
+  getInvitationThemes(_category?: EventTypeSlug) {
     return this.prisma.invitationTheme.findMany({
       where: {
+        slug: STANDARD_THEME_SLUG,
         isActive: true,
-        ...(category ? { category } : {}),
       },
-      orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      orderBy: [{ name: 'asc' }],
     });
   }
 

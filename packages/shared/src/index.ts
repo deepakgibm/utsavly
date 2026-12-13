@@ -443,6 +443,8 @@ export interface TravelGroupItem {
   notes?: string;
 }
 
+import type { SacredCrestType } from './standard-theme';
+
 export type CoupleNameFormat = 'and' | 'ampersand' | 'weds' | 'custom';
 export type HostDisplayType = 'family' | 'individual' | 'custom';
 export type CelebrationsBgStyle = 'default' | 'mandala' | 'floral' | 'royal-jali' | 'custom';
@@ -487,6 +489,11 @@ export interface EventGuestSectionsConfig {
   celebrationsBgStyle: CelebrationsBgStyle;
   celebrationsBgImageUrl: string;
   celebrationsBgOpacity: number;
+  sacredCrest: SacredCrestType;
+  showMarbleVeining: boolean;
+  showCornerFlorals: boolean;
+  showHangingLanterns: boolean;
+  showCelebrationPetals: boolean;
 }
 
 export interface EventRsvpConfig {
@@ -564,6 +571,11 @@ export function getDefaultGuestExperienceConfig(
       celebrationsBgStyle: isWedding ? 'mandala' : 'default',
       celebrationsBgImageUrl: '',
       celebrationsBgOpacity: 18,
+      sacredCrest: 'om',
+      showMarbleVeining: true,
+      showCornerFlorals: true,
+      showHangingLanterns: true,
+      showCelebrationPetals: true,
     },
     rsvp: {
       collectAttendance: true,
@@ -705,6 +717,21 @@ export function normalizeGuestExperienceConfig(
         ? s.celebrationsBgImageUrl.slice(0, 500)
         : defaults.sections.celebrationsBgImageUrl,
     celebrationsBgOpacity: rawOpacity,
+    sacredCrest:
+      s.sacredCrest === 'om' ||
+      s.sacredCrest === 'ganesha' ||
+      s.sacredCrest === 'mandala' ||
+      s.sacredCrest === 'rings' ||
+      s.sacredCrest === 'mono'
+        ? s.sacredCrest
+        : defaults.sections.sacredCrest,
+    showMarbleVeining: bool(s.showMarbleVeining, defaults.sections.showMarbleVeining),
+    showCornerFlorals: bool(s.showCornerFlorals, defaults.sections.showCornerFlorals),
+    showHangingLanterns: bool(s.showHangingLanterns, defaults.sections.showHangingLanterns),
+    showCelebrationPetals: bool(
+      s.showCelebrationPetals,
+      defaults.sections.showCelebrationPetals,
+    ),
   };
 
   const explicitTravelMode =
@@ -1062,6 +1089,7 @@ export function formatEventDate(iso?: string | null, timeZone = 'Asia/Kolkata'):
   }
 }
 
+export * from './standard-theme';
 export * from './template-config';
 export * from './card-background';
 

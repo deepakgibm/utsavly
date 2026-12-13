@@ -38,8 +38,7 @@ import { InvitationCountdown } from '@/components/guest/InvitationCountdown';
 import { InvitationOpeningStage } from '@/components/guest/InvitationOpeningStage';
 import { MemoriesGallerySection } from '@/components/guest/MemoriesGallerySection';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
-import { RamMandirAyodhyaTemplate } from '@/components/templates/ram-mandir-ayodhya';
-import { RoyalMughalEmeraldTemplate } from '@/components/templates/royal-mughal-emerald';
+import { EmeraldIvoryTemplate } from '@/components/templates/royal-mughal-emerald';
 import { CardBackgroundLayer } from './CardBackgroundLayer';
 import { CoverPhotoFrame } from './CoverPhotoFrame';
 
@@ -200,13 +199,7 @@ export interface InvitationRendererProps {
 }
 
 export function InvitationRenderer(props: InvitationRendererProps) {
-  if (props.data.design.themeSlug === 'ram-mandir-ayodhya') {
-    return <RamMandirAyodhyaTemplate {...props} />;
-  }
-  if (props.data.design.themeSlug === 'royal-mughal-emerald') {
-    return <RoyalMughalEmeraldTemplate {...props} />;
-  }
-  return <CoreInvitationRenderer {...props} />;
+  return <EmeraldIvoryTemplate {...props} />;
 }
 
 function CoreInvitationRenderer({

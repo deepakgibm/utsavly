@@ -513,7 +513,7 @@ export default function SettingsAndAnnouncementsPage() {
                     guestContactEmail,
                   },
                   design: eventData.invitationDesign || {
-                    themeSlug: 'royal-indian-wedding',
+                    themeSlug: 'emerald-ivory',
                     headline: 'Shubh Vivah',
                     invitationMessage: 'With warmth and joy, we invite you to celebrate with us.',
                     coupleOrHostNames: eventData.hostNames || title || eventData.title,

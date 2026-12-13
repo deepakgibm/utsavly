@@ -185,6 +185,7 @@ test.describe('Invitation Designer Photo Editor & Multi-Viewport Consistency', (
 
     // 5. Reload Designer page and verify crop & original image persisted cleanly in DB
     await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Invitation', exact: true }).click();
     const restoredImg = previewRegion.getByTestId('invitation-cover-image');
     await expect(restoredImg).toHaveAttribute('src', uploadedSrc!);
     await expect(restoredImg).toHaveAttribute('data-focal-x', '54');
@@ -192,12 +193,8 @@ test.describe('Invitation Designer Photo Editor & Multi-Viewport Consistency', (
     await expect(restoredImg).toHaveAttribute('data-zoom', '1.35');
     await expect(restoredImg).toHaveAttribute('data-layout', 'portrait-hero');
 
-    // 6. Switch theme and verify photo + crop settings are NOT destroyed
-    const themeSelect = page.locator('#designer-theme');
-    const secondThemeVal = await themeSelect.locator('option').nth(1).getAttribute('value');
-    if (secondThemeVal) {
-      await themeSelect.selectOption(secondThemeVal);
-    }
+    // Verify sacred crest changes & card background changes preserve photo + crop settings
+    await page.getByRole('button', { name: 'Mandala', exact: true }).click();
     await expect(restoredImg).toHaveAttribute('src', uploadedSrc!);
     await expect(restoredImg).toHaveAttribute('data-focal-y', '22');
     await expect(restoredImg).toHaveAttribute('data-zoom', '1.35');
@@ -231,6 +228,10 @@ test.describe('Invitation Designer Photo Editor & Multi-Viewport Consistency', (
 
     // 8. Visit actual published guest invitation across all required screen widths
     await page.goto(new URL(inviteUrl).pathname, { waitUntil: 'networkidle' });
+    const guestSkip = page.getByRole('button', { name: /Skip intro/i });
+    if (await guestSkip.isVisible().catch(() => false)) {
+      await guestSkip.click();
+    }
     const guestImg = page.getByTestId('invitation-cover-image');
     await expect(guestImg).toBeVisible({ timeout: 10000 });
     await expect(guestImg).toHaveAttribute('src', uploadedSrc!);

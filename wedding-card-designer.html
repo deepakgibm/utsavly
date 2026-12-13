@@ -889,38 +889,6 @@
         <!-- STYLE TAB -->
         <section class="tabpanel" role="tabpanel" id="panel-style" aria-labelledby="tab-style">
           <div class="section-group">
-            <h2 class="group-title">Palette Presets</h2>
-            <div class="preset-grid" id="presetGrid"></div>
-          </div>
-
-          <div class="section-group">
-            <h2 class="group-title">Custom Colors</h2>
-            <div class="color-grid">
-              <div class="color-card">
-                <span class="lbl">Primary</span>
-                <div class="color-picker-wrap">
-                  <input type="color" class="color-input" id="colPrimary" aria-label="Primary velvet color">
-                  <span class="hex-code" id="hexPrimary"></span>
-                </div>
-              </div>
-              <div class="color-card">
-                <span class="lbl">Antique Gold</span>
-                <div class="color-picker-wrap">
-                  <input type="color" class="color-input" id="colGold" aria-label="Antique gold color">
-                  <span class="hex-code" id="hexGold"></span>
-                </div>
-              </div>
-              <div class="color-card">
-                <span class="lbl">Paper Ivory</span>
-                <div class="color-picker-wrap">
-                  <input type="color" class="color-input" id="colPaper" aria-label="Paper ivory color">
-                  <span class="hex-code" id="hexPaper"></span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="section-group">
             <h2 class="group-title">Hero Sacred Crest</h2>
             <div class="crest-grid" id="crestGrid"></div>
           </div>
@@ -1080,12 +1048,19 @@
 
   const STORAGE_KEY = 'shagun_atelier_state_v1';
 
-  const PRESETS = [
-    { id: 'emerald-ivory', name: 'Emerald & Ivory', primary: '#084c3e', gold: '#b8892f', paper: '#fbf7ee', rose: '#d8a7a0' },
-    { id: 'royal-crimson', name: 'Royal Crimson', primary: '#6e1423', gold: '#c69338', paper: '#fcf6ec', rose: '#df9e99' },
-    { id: 'midnight-sapphire', name: 'Midnight Sapphire', primary: '#112546', gold: '#cfa24a', paper: '#f8f5ed', rose: '#d4aeb4' },
-    { id: 'sage-rosegold', name: 'Sage & Rose Gold', primary: '#3a5a49', gold: '#b88272', paper: '#faf6ef', rose: '#deb0a8' }
-  ];
+  const STANDARD_THEME = Object.freeze({
+    id: 'emerald-ivory',
+    name: 'Emerald & Ivory – Signature Marble & Gold',
+    primary: '#084c3e',
+    primaryDark: '#042c24',
+    primaryLight: '#137962',
+    gold: '#b8892f',
+    goldHighlight: '#f4da93',
+    paper: '#fbf7ee',
+    rose: '#d8a7a0',
+    ink: '#262521',
+    mutedText: '#5f5b51'
+  });
 
   const CRESTS = [
     { id: 'om', label: 'Om ॐ' },
@@ -1122,13 +1097,6 @@
 
   function createDefaultState() {
     return {
-      theme: {
-        preset: 'emerald-ivory',
-        primary: '#084c3e',
-        gold: '#b8892f',
-        paper: '#fbf7ee',
-        rose: '#d8a7a0'
-      },
       crest: 'monogram',
       toggles: {
         introBox: true,
@@ -1463,12 +1431,15 @@
   function buildInvitationHTML(rawState, options = { mode: 'export' }) {
     const state = rawState || createDefaultState();
     const isPreview = options && options.mode === 'preview';
-    const primary = safeHex(state.theme?.primary, '#084c3e');
-    const primaryDeep = adjustHex(primary, -22);
-    const gold = safeHex(state.theme?.gold, '#b8892f');
-    const goldSoft = adjustHex(gold, 42);
-    const ivory = safeHex(state.theme?.paper, '#fbf7ee');
-    const rose = safeHex(state.theme?.rose, '#d8a7a0');
+    const primary = STANDARD_THEME.primary;
+    const primaryDeep = STANDARD_THEME.primaryDark;
+    const primaryLight = STANDARD_THEME.primaryLight;
+    const gold = STANDARD_THEME.gold;
+    const goldSoft = STANDARD_THEME.goldHighlight;
+    const ivory = STANDARD_THEME.paper;
+    const rose = STANDARD_THEME.rose;
+    const mainText = STANDARD_THEME.ink;
+    const mutedText = STANDARD_THEME.mutedText;
 
     const groom = escHtml(state.couple?.groom || 'Aarav');
     const bride = escHtml(state.couple?.bride || 'Ananya');
@@ -1565,13 +1536,14 @@
   :root {
     --em: ${primary};
     --em-deep: ${primaryDeep};
+    --em-l: ${primaryLight};
     --em-soft: ${hexToRgba(primary, 0.12)};
     --gold: ${gold};
     --gold-soft: ${goldSoft};
     --ivory: ${ivory};
     --rose: ${rose};
-    --ink: #2b2a26;
-    --ink-soft: #595347;
+    --ink: ${mainText};
+    --ink-soft: ${mutedText};
   }
 
   * { box-sizing: border-box; }
@@ -3243,7 +3215,6 @@
       if (!raw) return def;
       const parsed = JSON.parse(raw);
       return {
-        theme: { ...def.theme, ...(parsed.theme || {}) },
         crest: parsed.crest || def.crest,
         toggles: { ...def.toggles, ...(parsed.toggles || {}) },
         couple: { ...def.couple, ...(parsed.couple || {}) },
@@ -3278,7 +3249,7 @@
   }
 
   function buildEventSlidesMarkup(state) {
-    const gold = safeHex(state.theme.gold, '#b8892f');
+    const gold = STANDARD_THEME.gold;
     const html = (state.events || []).map((ev, idx) => `
       <article class="card" data-idx="${idx}" aria-label="${escHtml(ev.name)} ceremony">
         <div class="card-arch">
@@ -3297,8 +3268,8 @@
   }
 
   function buildStorySlidesMarkup(state) {
-    const gold = safeHex(state.theme.gold, '#b8892f');
-    const primary = safeHex(state.theme.primary, '#084c3e');
+    const gold = STANDARD_THEME.gold;
+    const primary = STANDARD_THEME.primary;
     const html = (state.story || []).map((st, idx) => {
       const imgSrc = safeUrl(st.imageUrl, true);
       const visual = imgSrc
@@ -3325,10 +3296,13 @@
     saveState();
     const win = previewFrame.contentWindow;
     if (!win) return;
-    const primary = safeHex(studioState.theme.primary, '#084c3e');
-    const gold = safeHex(studioState.theme.gold, '#b8892f');
-    const ivory = safeHex(studioState.theme.paper, '#fbf7ee');
-    const rose = safeHex(studioState.theme.rose, '#d8a7a0');
+    const primary = STANDARD_THEME.primary;
+    const primaryDeep = STANDARD_THEME.primaryDark;
+    const primaryLight = STANDARD_THEME.primaryLight;
+    const gold = STANDARD_THEME.gold;
+    const goldSoft = STANDARD_THEME.goldHighlight;
+    const ivory = STANDARD_THEME.paper;
+    const rose = STANDARD_THEME.rose;
     const sched = parseScheduleParts(studioState.schedule.ceremonyDateTime);
     const mono = getMonogram(studioState.couple.groom, studioState.couple.bride);
     const evMarkup = buildEventSlidesMarkup(studioState);
@@ -3341,12 +3315,15 @@
       payload: {
         cssVars: {
           '--em': primary,
-          '--em-deep': adjustHex(primary, -22),
+          '--em-deep': primaryDeep,
+          '--em-l': primaryLight,
           '--em-soft': hexToRgba(primary, 0.12),
           '--gold': gold,
-          '--gold-soft': adjustHex(gold, 42),
+          '--gold-soft': goldSoft,
           '--ivory': ivory,
-          '--rose': rose
+          '--rose': rose,
+          '--ink': STANDARD_THEME.ink,
+          '--ink-soft': STANDARD_THEME.mutedText
         },
         toggles: studioState.toggles,
         crestHTML: renderCrestSVG(studioState.crest, studioState.couple.groom, studioState.couple.bride),
@@ -3423,45 +3400,6 @@
 
   // Render Style Tab Controls
   function renderStyleControls() {
-    const presetGrid = document.getElementById('presetGrid');
-    presetGrid.innerHTML = PRESETS.map((p) => `
-      <button type="button" class="preset-btn" data-preset="${p.id}" aria-pressed="${studioState.theme.preset === p.id}">
-        <span class="swatches">
-          <span class="swatch-dot" style="background:${p.primary}"></span>
-          <span class="swatch-dot" style="background:${p.gold}"></span>
-          <span class="swatch-dot" style="background:${p.paper}"></span>
-          <span class="swatch-dot" style="background:${p.rose}"></span>
-        </span>
-        <span class="preset-name">${escHtml(p.name)}</span>
-      </button>
-    `).join('');
-
-    presetGrid.querySelectorAll('[data-preset]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const chosen = PRESETS.find((x) => x.id === btn.dataset.preset);
-        if (!chosen) return;
-        studioState.theme = {
-          preset: chosen.id,
-          primary: chosen.primary,
-          gold: chosen.gold,
-          paper: chosen.paper,
-          rose: chosen.rose
-        };
-        renderStyleControls();
-        syncPreviewLive();
-      });
-    });
-
-    const colPrimary = document.getElementById('colPrimary');
-    const colGold = document.getElementById('colGold');
-    const colPaper = document.getElementById('colPaper');
-    colPrimary.value = safeHex(studioState.theme.primary, '#084c3e');
-    colGold.value = safeHex(studioState.theme.gold, '#b8892f');
-    colPaper.value = safeHex(studioState.theme.paper, '#fbf7ee');
-    document.getElementById('hexPrimary').textContent = colPrimary.value;
-    document.getElementById('hexGold').textContent = colGold.value;
-    document.getElementById('hexPaper').textContent = colPaper.value;
-
     const crestGrid = document.getElementById('crestGrid');
     crestGrid.innerHTML = CRESTS.map((c) => `
       <button type="button" class="crest-btn" data-crest="${c.id}" aria-pressed="${studioState.crest === c.id}">
@@ -3499,18 +3437,6 @@
       });
     });
   }
-
-  ['Primary', 'Gold', 'Paper'].forEach((k) => {
-    const key = k === 'Primary' ? 'primary' : k === 'Gold' ? 'gold' : 'paper';
-    const inp = document.getElementById('col' + k);
-    inp.addEventListener('input', () => {
-      studioState.theme.preset = 'custom';
-      studioState.theme[key] = inp.value;
-      document.getElementById('hex' + k).textContent = inp.value;
-      document.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
-      syncPreviewLive();
-    });
-  });
 
   // Bind Couple & Date/Map Inputs
   function bindTextInputs() {

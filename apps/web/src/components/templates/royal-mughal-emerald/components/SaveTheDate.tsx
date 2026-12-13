@@ -16,10 +16,12 @@ export function SaveTheDate({
   data,
   effectiveMainEventDate,
   compact = false,
+  enablePetals = true,
 }: {
   data: InvitationRenderData;
   effectiveMainEventDate: string;
   compact?: boolean;
+  enablePetals?: boolean;
 }) {
   const [revealed, setRevealed] = useState<boolean>(() => {
     if (compact) return true;
@@ -85,7 +87,7 @@ export function SaveTheDate({
       aria-labelledby="rme-save-date-heading"
       className="relative px-4 py-10 sm:py-14"
     >
-      <PetalBurst triggerKey={burstKey} />
+      <PetalBurst triggerKey={burstKey} enabled={enablePetals} />
 
       <div className="mx-auto max-w-2xl text-center">
         <p

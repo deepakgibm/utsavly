@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_WEDDING_FUNCTIONS,
   EventTypeSlug,
   normalizeCustomSlug,
+  STANDARD_THEME_NAME,
+  STANDARD_THEME_SUBTITLE,
   suggestEventSlug,
 } from '@utsavly/shared';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
@@ -83,28 +84,12 @@ export default function NewEventWizardPage() {
     }),
   );
 
-  const [themeId, setThemeId] = useState<string>('');
   const [rsvpEnabled, setRsvpEnabled] = useState(true);
   const [rsvpDeadline, setRsvpDeadline] = useState('');
   const [defaultMaxGuests, setDefaultMaxGuests] = useState(4);
   const [allowAdultsChildren, setAllowAdultsChildren] = useState(true);
   const [attendeeNamesOptional, setAttendeeNamesOptional] = useState(true);
   const [maybeResponseEnabled, setMaybeResponseEnabled] = useState(true);
-
-  const { data: themes = [] } = useQuery({
-    queryKey: ['wizard-themes'],
-    queryFn: () =>
-      apiFetch<
-        Array<{
-          id: string;
-          slug: string;
-          name: string;
-          category: string;
-          description: string;
-          previewImageUrl?: string;
-        }>
-      >('/templates/themes', { skipAuth: true }),
-  });
 
   const handleSelectEventType = (val: EventTypeSlug) => {
     setEventType(val);
@@ -166,7 +151,6 @@ export default function NewEventWizardPage() {
           city: city || undefined,
           primaryVenueName: primaryVenueName || undefined,
           coverImageUrl: coverImageUrl || undefined,
-          themeId: themeId || undefined,
           rsvpEnabled,
           rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
           defaultMaxGuests,
@@ -547,31 +531,28 @@ export default function NewEventWizardPage() {
         {step === 4 && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
-              Select Invitation Theme
+              Signature Design System
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {themes.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setThemeId(t.id)}
-                  className={`overflow-hidden rounded-2xl border text-left transition-all ${
-                    themeId === t.id
-                      ? 'border-maroon-800 ring-2 ring-maroon-800'
-                      : 'border-ivory-300 bg-white'
-                  }`}
-                >
-                  <img
-                    src={t.previewImageUrl || '/images/themes/royal-indian.jpg'}
-                    alt={t.name}
-                    className="h-32 w-full object-cover"
-                  />
-                  <div className="p-3.5">
-                    <p className="text-[11px] font-semibold uppercase text-gold-700">{t.category}</p>
-                    <p className="font-serif text-lg font-semibold text-maroon-900">{t.name}</p>
-                  </div>
-                </button>
-              ))}
+            <p className="text-sm text-ink-600">
+              Every celebration includes our unified {STANDARD_THEME_NAME} ({STANDARD_THEME_SUBTITLE}) invitation experience. You can customize crests, florals, keepsake ornaments, and card backgrounds next in the Designer.
+            </p>
+            <div className="overflow-hidden rounded-2xl border-2 border-[#084c3e] bg-white shadow-sm sm:flex">
+              <img
+                src="/images/themes/royal-mughal-emerald.svg"
+                alt="Emerald & Ivory signature invitation preview"
+                className="h-40 w-full object-cover sm:w-56"
+              />
+              <div className="p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
+                  Included Standard Design
+                </p>
+                <p className="mt-1 font-serif text-xl font-semibold text-[#084c3e]">
+                  {STANDARD_THEME_NAME} – {STANDARD_THEME_SUBTITLE}
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+                  Carrara ivory marble, deep emerald velvet (#084c3e), antique gold (#b8892f), 3D keepsake box reveal, pull-scroll date, and interactive festivities deck.
+                </p>
+              </div>
             </div>
           </div>
         )}

@@ -23,10 +23,14 @@ import {
   CoverFitMode,
   CoverImageLayout,
   getEffectiveGuestConfig,
+  getStandardThemeFonts,
+  getStandardThemePalette,
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
   normalizeTemplateCustomConfig,
+  STANDARD_THEME_NAME,
+  STANDARD_THEME_SLUG,
 } from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
@@ -259,7 +263,20 @@ export class InvitationsService {
       },
     });
     if (!design) throw new NotFoundException('Invitation design not found');
-    return design;
+    const standardPalette = getStandardThemePalette();
+    const standardFonts = getStandardThemeFonts();
+    return {
+      ...design,
+      customPalette: standardPalette,
+      customFonts: standardFonts,
+      theme: {
+        ...design.theme,
+        slug: STANDARD_THEME_SLUG,
+        name: STANDARD_THEME_NAME,
+        defaultPalette: standardPalette,
+        defaultFonts: standardFonts,
+      },
+    };
   }
 
   async updateDesign(eventId: string, user: AuthUser, dto: UpdateInvitationDesignDto) {
@@ -269,17 +286,14 @@ export class InvitationsService {
     });
     if (!existing) throw new NotFoundException('Invitation design not found');
 
-    let resolvedThemeSlug = existing.theme.slug;
-    if (dto.themeId && dto.themeId !== existing.themeId) {
-      const theme = await this.prisma.invitationTheme.findUnique({ where: { id: dto.themeId } });
-      if (!theme || !theme.isActive) {
-        throw new BadRequestException('Selected theme is unavailable');
-      }
-      if (theme.isPremium) {
-        await this.subscriptions.assertCanUsePremiumTheme(eventId, user.id);
-      }
-      resolvedThemeSlug = theme.slug;
-    }
+    // Enforce the single standardized Emerald & Ivory theme across all invitations
+    const standardTheme = await this.prisma.invitationTheme.findUnique({
+      where: { slug: STANDARD_THEME_SLUG },
+    });
+    const resolvedThemeId = standardTheme?.id || existing.themeId;
+    const resolvedThemeSlug = STANDARD_THEME_SLUG;
+    const standardPalette = getStandardThemePalette();
+    const standardFonts = getStandardThemeFonts();
 
     assertPersistentImageUrl(dto.coverImageUrl, 'coverImageUrl');
     assertPersistentImageUrl(
@@ -355,7 +369,7 @@ export class InvitationsService {
       return tx.invitationDesign.update({
         where: { eventId },
         data: {
-          ...(dto.themeId !== undefined ? { themeId: dto.themeId } : {}),
+          themeId: resolvedThemeId,
           ...(dto.headline !== undefined ? { headline: dto.headline.trim() } : {}),
           ...(dto.subheadline !== undefined ? { subheadline: dto.subheadline?.trim() || null } : {}),
           ...(dto.invitationMessage !== undefined
@@ -367,12 +381,8 @@ export class InvitationsService {
           ...(dto.familyBlessings !== undefined
             ? { familyBlessings: dto.familyBlessings?.trim() || null }
             : {}),
-          ...(dto.customPalette !== undefined
-            ? { customPalette: dto.customPalette as Prisma.InputJsonValue }
-            : {}),
-          ...(dto.customFonts !== undefined
-            ? { customFonts: dto.customFonts as Prisma.InputJsonValue }
-            : {}),
+          customPalette: standardPalette as Prisma.InputJsonValue,
+          customFonts: standardFonts as Prisma.InputJsonValue,
           ...(dto.coverImageUrl !== undefined ? { coverImageUrl: nextCoverImageUrl } : {}),
           ...(normalizedCoverSettings !== undefined
             ? {
@@ -419,16 +429,19 @@ export class InvitationsService {
         ? (design.draftPayload as Record<string, unknown>)
         : null;
 
+    const standardPalette = getStandardThemePalette();
+    const standardFonts = getStandardThemeFonts();
+
     const snapshot = {
-      themeSlug: design.theme.slug,
-      themeName: design.theme.name,
+      themeSlug: STANDARD_THEME_SLUG,
+      themeName: STANDARD_THEME_NAME,
       headline: design.headline,
       subheadline: design.subheadline,
       invitationMessage: design.invitationMessage,
       coupleOrHostNames: design.coupleOrHostNames,
       familyBlessings: design.familyBlessings,
-      customPalette: design.customPalette ?? design.theme.defaultPalette,
-      customFonts: design.customFonts ?? design.theme.defaultFonts,
+      customPalette: standardPalette,
+      customFonts: standardFonts,
       coverImageUrl: design.coverImageUrl,
       coverImageSettings: design.coverImageSettings,
       galleryImageUrls: design.galleryImageUrls,
@@ -781,8 +794,8 @@ export class InvitationsService {
           guestConfig.rsvp.collectDepartureDate || guestConfig.rsvp.collectDepartureTime,
       },
       design: {
-        themeSlug: (snap?.themeSlug as string) || design.theme.slug,
-        themeName: (snap?.themeName as string) || design.theme.name,
+        themeSlug: STANDARD_THEME_SLUG,
+        themeName: STANDARD_THEME_NAME,
         headline: (snap?.headline as string) || design.headline,
         subheadline:
           snap && 'subheadline' in snap
@@ -791,14 +804,8 @@ export class InvitationsService {
         invitationMessage: (snap?.invitationMessage as string) || design.invitationMessage,
         coupleOrHostNames: (snap?.coupleOrHostNames as string) || design.coupleOrHostNames,
         familyBlessings: familyBlessingsVal,
-        customPalette:
-          (snap?.customPalette as Record<string, string>) ??
-          design.customPalette ??
-          design.theme.defaultPalette,
-        customFonts:
-          (snap?.customFonts as Record<string, string>) ??
-          design.customFonts ??
-          design.theme.defaultFonts,
+        customPalette: getStandardThemePalette(),
+        customFonts: getStandardThemeFonts(),
         coverImageUrl: guestConfig.sections.showMainCover
           ? snap && 'coverImageUrl' in snap
             ? (snap.coverImageUrl as string | null)

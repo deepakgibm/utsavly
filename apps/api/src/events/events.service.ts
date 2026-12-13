@@ -17,11 +17,15 @@ import {
   ALL_COLLABORATOR_PERMISSIONS,
   DEFAULT_PLANNING_CATEGORIES,
   getEffectiveGuestConfig,
+  getStandardThemeFonts,
+  getStandardThemePalette,
   isValidEventSlug,
   isValidHttpUrl,
   normalizeCustomSlug,
   normalizeGuestExperienceConfig,
   RESERVED_EVENT_SLUGS,
+  STANDARD_THEME_NAME,
+  STANDARD_THEME_SLUG,
   suggestEventSlug,
 } from '@utsavly/shared';
 import { AuditService } from '../audit/audit.service';
@@ -153,17 +157,28 @@ export class EventsService {
       ? await this.prisma.eventTemplate.findUnique({ where: { id: dto.templateId } })
       : await this.prisma.eventTemplate.findFirst({ where: { eventType: dto.eventType, isActive: true } });
 
-    let theme = dto.themeId
-      ? await this.prisma.invitationTheme.findUnique({ where: { id: dto.themeId } })
-      : await this.prisma.invitationTheme.findFirst({
-          where: { category: dto.eventType, isActive: true },
-        });
+    let theme = await this.prisma.invitationTheme.findUnique({
+      where: { slug: STANDARD_THEME_SLUG },
+    });
     if (!theme) {
-      theme = await this.prisma.invitationTheme.findFirst({ where: { isActive: true } });
+      theme = await this.prisma.invitationTheme.create({
+        data: {
+          slug: STANDARD_THEME_SLUG,
+          name: STANDARD_THEME_NAME,
+          category: EventTypeSlug.WEDDING,
+          description:
+            'Signature Marble & Gold: deep emerald velvet, antique gold filigree, Carrara marble paper, jasmine & rose florals, and 3D keepsake reveal.',
+          previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+          isPremium: false,
+          isActive: true,
+          defaultPalette: getStandardThemePalette(),
+          defaultFonts: getStandardThemeFonts(),
+          layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+        },
+      });
     }
-    if (!theme) {
-      throw new NotFoundException('No active invitation theme available');
-    }
+    const standardPalette = getStandardThemePalette();
+    const standardFonts = getStandardThemeFonts();
 
     const slug = await this.resolveUniqueEventSlug(dto.slug, {
       primaryName: dto.honoreePrimaryName,
@@ -261,8 +276,8 @@ export class EventsService {
             dto.description?.trim() ||
             'Join us as we celebrate this cherished milestone together with family and friends.',
           coverImageUrl: dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
-          customPalette: theme.defaultPalette as Prisma.InputJsonValue,
-          customFonts: theme.defaultFonts as Prisma.InputJsonValue,
+          customPalette: standardPalette as Prisma.InputJsonValue,
+          customFonts: standardFonts as Prisma.InputJsonValue,
         },
       });
 

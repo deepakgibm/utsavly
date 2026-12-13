@@ -230,13 +230,22 @@ export class AdminService {
   }
 
   listThemes() {
-    return this.prisma.invitationTheme.findMany({ orderBy: { name: 'asc' } });
+    return this.prisma.invitationTheme.findMany({
+      where: { slug: 'emerald-ivory' },
+      orderBy: { name: 'asc' },
+    });
   }
 
   async toggleTheme(themeId: string, adminId: string, dto: ToggleActiveDto) {
     if (!isValidUuid(themeId)) throw new BadRequestException('Invalid themeId');
     const existing = await this.prisma.invitationTheme.findUnique({ where: { id: themeId } });
     if (!existing) throw new NotFoundException('Theme not found');
+    if (existing.slug === 'emerald-ivory' && !dto.isActive) {
+      throw new BadRequestException('The signature Emerald & Ivory theme cannot be deactivated.');
+    }
+    if (existing.slug !== 'emerald-ivory' && dto.isActive) {
+      throw new BadRequestException('Legacy alternative themes cannot be re-enabled.');
+    }
     const updated = await this.prisma.invitationTheme.update({
       where: { id: themeId },
       data: { isActive: dto.isActive },
