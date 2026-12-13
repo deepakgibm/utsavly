@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" fill="none">
+  <defs>
+    <linearGradient id="skyWash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F9F3E7" />
+      <stop offset="58%" stop-color="#F1E5D0" />
+      <stop offset="100%" stop-color="#E9D5B0" />
+    </linearGradient>
+    <radialGradient id="suryaGlow" cx="50%" cy="32%" r="42%">
+      <stop offset="0%" stop-color="#D97732" stop-opacity="0.28" />
+      <stop offset="55%" stop-color="#B58A42" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#F9F3E7" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sandstoneBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F1E5D0" />
+      <stop offset="100%" stop-color="#DFC498" />
+    </linearGradient>
+    <linearGradient id="saffronBanner" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#A94F20" />
+      <stop offset="50%" stop-color="#D97732" />
+      <stop offset="100%" stop-color="#A94F20" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="560" fill="url(#skyWash)" />
+  <rect width="800" height="560" fill="url(#suryaGlow)" />
+
+  <!-- Outer antique gold carved border -->
+  <rect x="20" y="20" width="760" height="520" rx="18" stroke="#B58A42" stroke-width="2" />
+  <rect x="30" y="30" width="740" height="500" rx="14" stroke="#D97732" stroke-width="1" stroke-opacity="0.45" stroke-dasharray="6 4" />
+
+  <!-- Nagara Shikhara Silhouette (Central & Flanking Mandapas) -->
+  <!-- Saffron Temple Flag (Dhwaja) -->
+  <line x1="400" y1="54" x2="400" y2="96" stroke="#B58A42" stroke-width="2.4" />
+  <path d="M400 56 L432 66 L400 76 Z" fill="#D97732" />
+
+  <!-- Kalash & Amalaka Finial -->
+  <circle cx="400" cy="100" r="6" fill="#B58A42" />
+  <ellipse cx="400" cy="111" rx="16" ry="5.5" fill="#D97732" fill-opacity="0.85" stroke="#7C2923" stroke-width="1" />
+
+  <!-- Main Nagara Rekha-prasada Shikhara -->
+  <path d="M354 220 C358 175 376 135 386 116 L414 116 C424 135 442 175 446 220 Z" fill="url(#sandstoneBody)" stroke="#B58A42" stroke-width="1.6" />
+  <!-- Horizontal bhumi-amalaka tiers -->
+  <line x1="376" y1="142" x2="424" y2="142" stroke="#B58A42" stroke-width="1.2" />
+  <line x1="368" y1="166" x2="432" y2="166" stroke="#B58A42" stroke-width="1.2" />
+  <line x1="361" y1="192" x2="439" y2="192" stroke="#B58A42" stroke-width="1.2" />
+  <path d="M390 220 L390 132 L410 132 L410 220" stroke="#A94F20" stroke-width="1.1" stroke-opacity="0.55" />
+
+  <!-- Flanking Nritya & Gudh Mandapa Shikhara tiers -->
+  <path d="M268 250 L282 200 L310 176 L338 200 L352 250 Z" fill="url(#sandstoneBody)" stroke="#B58A42" stroke-width="1.5" />
+  <path d="M448 250 L462 200 L490 176 L518 200 L532 250 Z" fill="url(#sandstoneBody)" stroke="#B58A42" stroke-width="1.5" />
+  <line x1="278" y1="214" x2="342" y2="214" stroke="#B58A42" stroke-width="1" />
+  <line x1="458" y1="214" x2="522" y2="214" stroke="#B58A42" stroke-width="1" />
+
+  <!-- Mandapa Cornice / Chhajja -->
+  <rect x="200" y="246" width="400" height="16" rx="3" fill="#E9D5B0" stroke="#B58A42" stroke-width="1.5" />
+  <rect x="184" y="262" width="432" height="12" rx="2" fill="#D97732" fill-opacity="0.22" stroke="#B58A42" stroke-width="1.2" />
+
+  <!-- Carved Sandstone Pillars (Stambha) -->
+  <g stroke="#B58A42" stroke-width="1.4" fill="#F1E5D0">
+    <!-- Left outer pillar -->
+    <rect x="208" y="274" width="24" height="184" />
+    <rect x="202" y="274" width="36" height="14" rx="2" fill="#E9D5B0" />
+    <rect x="202" y="444" width="36" height="14" rx="2" fill="#E9D5B0" />
+    <!-- Left inner pillar -->
+    <rect x="268" y="274" width="26" height="184" />
+    <rect x="262" y="274" width="38" height="14" rx="2" fill="#E9D5B0" />
+    <rect x="262" y="444" width="38" height="14" rx="2" fill="#E9D5B0" />
+    <!-- Right inner pillar -->
+    <rect x="506" y="274" width="26" height="184" />
+    <rect x="500" y="274" width="38" height="14" rx="2" fill="#E9D5B0" />
+    <rect x="500" y="444" width="38" height="14" rx="2" fill="#E9D5B0" />
+    <!-- Right outer pillar -->
+    <rect x="568" y="274" width="24" height="184" />
+    <rect x="562" y="274" width="36" height="14" rx="2" fill="#E9D5B0" />
+    <rect x="562" y="444" width="36" height="14" rx="2" fill="#E9D5B0" />
+  </g>
+
+  <!-- Central Sanctum Corbelled Temple Arch (Torana) -->
+  <path d="M306 458 L306 322 C306 294 344 282 400 282 C456 282 494 294 494 322 L494 458 Z" fill="#F9F3E7" stroke="#B58A42" stroke-width="2" />
+  <path d="M318 458 L318 326 C318 304 352 294 400 294 C448 294 482 304 482 326 L482 458" stroke="#D97732" stroke-width="1.3" stroke-opacity="0.7" />
+
+  <!-- Marigold Toran Garland inside arch -->
+  <path d="M318 310 Q359 334 400 310 Q441 334 482 310" stroke="#D97732" stroke-width="4" stroke-linecap="round" fill="none" />
+  <circle cx="338" cy="319" r="4" fill="#D97732" />
+  <circle cx="359" cy="322" r="4.5" fill="#A94F20" />
+  <circle cx="380" cy="318" r="4" fill="#D97732" />
+  <circle cx="400" cy="313" r="5" fill="#7C2923" />
+  <circle cx="420" cy="318" r="4" fill="#D97732" />
+  <circle cx="441" cy="322" r="4.5" fill="#A94F20" />
+  <circle cx="462" cy="319" r="4" fill="#D97732" />
+
+  <!-- Hanging Temple Bells -->
+  <g stroke="#B58A42" stroke-width="1.4" fill="#E9D5B0">
+    <line x1="250" y1="274" x2="250" y2="306" />
+    <path d="M242 320 C242 308 258 308 258 320 Z" fill="#B58A42" />
+    <line x1="550" y1="274" x2="550" y2="306" />
+    <path d="M542 320 C542 308 558 308 558 320 Z" fill="#B58A42" />
+  </g>
+
+  <!-- Central Sacred Lotus & Title Typography -->
+  <path d="M400 342 C406 350 406 360 400 366 C394 360 394 350 400 342 Z" fill="#D97732" />
+  <path d="M388 352 C394 354 398 360 398 366 C391 364 387 358 388 352 Z" fill="#B58A42" />
+  <path d="M412 352 C406 354 402 360 402 366 C409 364 413 358 412 352 Z" fill="#B58A42" />
+
+  <text x="400" y="395" text-anchor="middle" font-family="Georgia, serif" font-size="22" font-weight="600" fill="#7C2923">Ram Mandir</text>
+  <text x="400" y="418" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="3.5" fill="#A94F20">AYODHYA</text>
+  <text x="400" y="440" text-anchor="middle" font-family="sans-serif" font-size="10" letter-spacing="2" fill="#4B3025">SHUBH VIVAH</text>
+
+  <!-- Jagati Plinth & Steps -->
+  <rect x="164" y="458" width="472" height="16" rx="3" fill="#E9D5B0" stroke="#B58A42" stroke-width="1.5" />
+  <rect x="140" y="474" width="520" height="14" rx="3" fill="#DFC498" stroke="#B58A42" stroke-width="1.5" />
+  <rect x="330" y="488" width="140" height="10" rx="2" fill="url(#saffronBanner)" opacity="0.88" />
+
+  <!-- Corner Diyas -->
+  <g transform="translate(178,444)">
+    <path d="M-12 6 Q0 16 12 6 Z" fill="#A94F20" />
+    <path d="M0 -8 C4 -2 4 4 0 6 C-4 4 -4 -2 0 -8 Z" fill="#D97732" />
+  </g>
+  <g transform="translate(622,444)">
+    <path d="M-12 6 Q0 16 12 6 Z" fill="#A94F20" />
+    <path d="M0 -8 C4 -2 4 4 0 6 C-4 4 -4 -2 0 -8 Z" fill="#D97732" />
+  </g>
+</svg>

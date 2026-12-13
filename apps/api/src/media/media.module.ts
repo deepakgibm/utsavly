@@ -33,14 +33,28 @@ import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/webm']);
+const ALLOWED_AUDIO_MIME_TYPES = new Set([
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+]);
 const MIME_TO_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
   'image/webp': '.webp',
   'video/mp4': '.mp4',
   'video/webm': '.webm',
+  'audio/mpeg': '.mp3',
+  'audio/mp3': '.mp3',
+  'audio/mp4': '.m4a',
+  'audio/ogg': '.ogg',
+  'audio/wav': '.wav',
+  'audio/x-wav': '.wav',
 };
-const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm)$/i;
+const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm|mp3|m4a|ogg|wav)$/i;
 
 function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 12) return false;
@@ -61,7 +75,7 @@ function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
     );
   }
-  if (mimeType === 'video/mp4') {
+  if (mimeType === 'video/mp4' || mimeType === 'audio/mp4') {
     return buffer.subarray(4, 8).toString('ascii') === 'ftyp';
   }
   if (mimeType === 'video/webm') {
@@ -70,6 +84,20 @@ function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
       buffer[1] === 0x45 &&
       buffer[2] === 0xdf &&
       buffer[3] === 0xa3
+    );
+  }
+  if (mimeType === 'audio/mpeg' || mimeType === 'audio/mp3') {
+    const isId3 = buffer.subarray(0, 3).toString('ascii') === 'ID3';
+    const isFrameSync = buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0;
+    return isId3 || isFrameSync;
+  }
+  if (mimeType === 'audio/ogg') {
+    return buffer.subarray(0, 4).toString('ascii') === 'OggS';
+  }
+  if (mimeType === 'audio/wav' || mimeType === 'audio/x-wav') {
+    return (
+      buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+      buffer.subarray(8, 12).toString('ascii') === 'WAVE'
     );
   }
   return false;
@@ -125,14 +153,17 @@ export class MediaService {
     }
     const isImage = ALLOWED_IMAGE_MIME_TYPES.has(file.mimetype);
     const isVideo = ALLOWED_VIDEO_MIME_TYPES.has(file.mimetype);
-    if (!isImage && !isVideo) {
+    const isAudio = ALLOWED_AUDIO_MIME_TYPES.has(file.mimetype);
+    if (!isImage && !isVideo && !isAudio) {
       throw new BadRequestException(
-        'Only JPEG, PNG, WebP images and MP4/WebM clips are permitted',
+        'Only JPEG, PNG, WebP images, MP4/WebM clips, and MP3/M4A/OGG/WAV audio are permitted',
       );
     }
     const maxBytes = isVideo
       ? Number(this.config.get<string>('UPLOAD_VIDEO_MAX_BYTES') || 15 * 1024 * 1024)
-      : Number(this.config.get<string>('UPLOAD_MAX_BYTES') || 5 * 1024 * 1024);
+      : isAudio
+        ? Number(this.config.get<string>('UPLOAD_AUDIO_MAX_BYTES') || 10 * 1024 * 1024)
+        : Number(this.config.get<string>('UPLOAD_MAX_BYTES') || 5 * 1024 * 1024);
     if (file.size > maxBytes) {
       throw new BadRequestException(
         `File exceeds maximum size of ${Math.round(maxBytes / 1024 / 1024)} MB`,

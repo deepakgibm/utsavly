@@ -1,0 +1,124 @@
+.ram-mandir-ayodhya {
+  --rma-saffron: #d97732;
+  --rma-deep-saffron: #a94f20;
+  --rma-sandstone: #e9d5b0;
+  --rma-light-sandstone: #f1e5d0;
+  --rma-ivory: #f9f3e7;
+  --rma-gold: #b58a42;
+  --rma-temple-red: #7c2923;
+  --rma-sacred-green: #386044;
+  --rma-dark-brown: #4b3025;
+  --rma-text: #29221c;
+  color: var(--rma-text);
+  background-color: var(--rma-ivory);
+  overflow-x: clip;
+  overflow-wrap: break-word;
+}
+
+.rma-sandstone-grain {
+  background-image:
+    radial-gradient(rgba(181, 138, 66, 0.08) 1px, transparent 1px),
+    radial-gradient(rgba(169, 79, 32, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px, 16px 16px;
+  background-position: 0 0, 8px 8px;
+}
+
+.rma-temple-card {
+  border: 1.5px solid var(--rma-gold);
+  border-radius: 1.25rem;
+  box-shadow:
+    0 12px 30px -16px rgba(75, 48, 37, 0.22),
+    inset 0 0 0 4px rgba(233, 213, 176, 0.35);
+}
+
+.rma-arch-frame {
+  border-top-left-radius: 999px;
+  border-top-right-radius: 999px;
+  border-bottom-left-radius: 1rem;
+  border-bottom-right-radius: 1rem;
+}
+
+@keyframes rma-diya-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes rma-petal-drift {
+  0% {
+    transform: translate3d(0, -12%, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.65;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(22px, 105vh, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes rma-opening-fade {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rma-anim-enabled .rma-diya-glow {
+  animation: rma-diya-pulse 4.2s ease-in-out infinite;
+}
+
+.rma-anim-enabled .rma-petal {
+  animation: rma-petal-drift 12s linear infinite;
+}
+
+.rma-anim-enabled .rma-opening-reveal {
+  animation: rma-opening-fade 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rma-reveal {
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rma-reveal-hidden {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.rma-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rma-anim-enabled .rma-diya-glow,
+  .rma-anim-enabled .rma-petal,
+  .rma-anim-enabled .rma-opening-reveal {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .rma-reveal,
+  .rma-reveal-hidden,
+  .rma-reveal-visible {
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}

@@ -318,6 +318,42 @@ async function main() {
       defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
       layoutConfig: { variant: 'monogram-crest', motif: 'golden-laurel' },
     },
+    {
+      slug: 'royal-mughal-emerald',
+      name: 'Royal Mughal Emerald',
+      category: EventTypeSlug.WEDDING,
+      description: 'Deep Mughal emerald velvet, antique gold filigree, 3D jewelry-box reveal, pull-scroll date, and interactive coverflow festivities.',
+      previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+      isPremium: true,
+      defaultPalette: {
+        background: '#FBF7EE',
+        surface: '#FFFDF8',
+        primary: '#0B5D4B',
+        secondary: '#063B2F',
+        accent: '#B8892F',
+        text: '#2B2A26',
+      },
+      defaultFonts: { heading: 'Cormorant Garamond', body: 'Plus Jakarta Sans' },
+      layoutConfig: { variant: 'mughal-emerald-arch', motif: 'jewelry-box-emerald' },
+    },
+    {
+      slug: 'ram-mandir-ayodhya',
+      name: 'Ram Mandir – Ayodhya',
+      category: EventTypeSlug.WEDDING,
+      description: 'Traditional Nagara sandstone temple architecture, saffron & ivory surfaces, antique gold borders, marigold & lotus motifs, and rich visual customization.',
+      previewImageUrl: '/images/themes/ram-mandir-ayodhya.svg',
+      isPremium: true,
+      defaultPalette: {
+        background: '#F9F3E7',
+        surface: '#F1E5D0',
+        primary: '#D97732',
+        secondary: '#A94F20',
+        accent: '#B58A42',
+        text: '#29221C',
+      },
+      defaultFonts: { heading: 'Playfair Display', body: 'Plus Jakarta Sans' },
+      layoutConfig: { variant: 'nagara-shikhara-arch', motif: 'ram-mandir-ayodhya' },
+    },
   ];
 
   for (const theme of themes) {

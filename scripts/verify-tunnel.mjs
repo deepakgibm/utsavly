@@ -169,7 +169,8 @@ async function verifyBaseUrl(baseUrl, label, isPublicTunnel) {
 }
 
 async function main() {
-  const localRes = await verifyBaseUrl('http://localhost:3005', 'local', false);
+  const webPort = Number(process.env.WEB_PORT || 3005);
+  const localRes = await verifyBaseUrl(`http://localhost:${webPort}`, 'local', false);
   const results = [localRes];
 
   if (fs.existsSync(PUBLIC_URL_FILE)) {

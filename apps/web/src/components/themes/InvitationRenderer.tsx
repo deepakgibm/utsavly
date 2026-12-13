@@ -2,14 +2,17 @@
 
 import React from 'react';
 import {
+  CardBackgroundConfig,
   CoverImageSettings,
   EventGuestExperienceConfig,
   formatEventDate,
   getDefaultGuestExperienceConfig,
   getEffectiveGuestConfig,
   isValidHttpUrl,
+  normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  TemplateCustomConfig,
 } from '@utsavly/shared';
 import {
   Calendar,
@@ -35,6 +38,9 @@ import { InvitationCountdown } from '@/components/guest/InvitationCountdown';
 import { InvitationOpeningStage } from '@/components/guest/InvitationOpeningStage';
 import { MemoriesGallerySection } from '@/components/guest/MemoriesGallerySection';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
+import { RamMandirAyodhyaTemplate } from '@/components/templates/ram-mandir-ayodhya';
+import { RoyalMughalEmeraldTemplate } from '@/components/templates/royal-mughal-emerald';
+import { CardBackgroundLayer } from './CardBackgroundLayer';
 import { CoverPhotoFrame } from './CoverPhotoFrame';
 
 export interface InvitationFunctionView {
@@ -126,6 +132,8 @@ export interface InvitationRenderData {
     coverImageSettings?: Partial<CoverImageSettings> | null;
     galleryImageUrls?: string[];
     visibleSections?: Record<string, boolean>;
+    templateConfig?: Partial<TemplateCustomConfig> | null;
+    cardBackground?: Partial<CardBackgroundConfig> | null;
   };
   household?: {
     householdName: string;
@@ -178,18 +186,7 @@ function parseHeroCoupleNames(
   return { first: coupleOrHostNames.trim(), second: null };
 }
 
-export function InvitationRenderer({
-  data,
-  rsvpSlot,
-  onGiftAction,
-  giftBusyId,
-  compact = false,
-  demoBadge,
-  introKey = 'default',
-  guestConfigOverride,
-  forceEnvelopePreview = false,
-  skipEnvelopeGate = false,
-}: {
+export interface InvitationRendererProps {
   data: InvitationRenderData;
   rsvpSlot?: React.ReactNode;
   onGiftAction?: (giftId: string, intentType: 'INTERESTED' | 'RESERVED' | 'PLEDGED') => void;
@@ -200,7 +197,30 @@ export function InvitationRenderer({
   guestConfigOverride?: EventGuestExperienceConfig;
   forceEnvelopePreview?: boolean;
   skipEnvelopeGate?: boolean;
-}) {
+}
+
+export function InvitationRenderer(props: InvitationRendererProps) {
+  if (props.data.design.themeSlug === 'ram-mandir-ayodhya') {
+    return <RamMandirAyodhyaTemplate {...props} />;
+  }
+  if (props.data.design.themeSlug === 'royal-mughal-emerald') {
+    return <RoyalMughalEmeraldTemplate {...props} />;
+  }
+  return <CoreInvitationRenderer {...props} />;
+}
+
+function CoreInvitationRenderer({
+  data,
+  rsvpSlot,
+  onGiftAction,
+  giftBusyId,
+  compact = false,
+  demoBadge,
+  introKey = 'default',
+  guestConfigOverride,
+  forceEnvelopePreview = false,
+  skipEnvelopeGate = false,
+}: InvitationRendererProps) {
   const { event, design, household, functions, venues, announcements, gifts } = data;
   const audio = useAmbientCelebrationAudio();
 
@@ -264,11 +284,15 @@ export function InvitationRenderer({
     design.coverImageSettings,
     design.coverImageUrl || null,
   );
+  const cardBg = normalizeCardBackgroundConfig(design.cardBackground);
+  const hasCustomCardBg = cardBg.mode !== 'default';
 
   // Full guest experience defaults to full-bleed background hero unless host explicitly picked framed/portrait-hero
   const isBackgroundLayout = Boolean(coverImg) && coverSettings.layout === 'background';
-  const showFullBleedBackdrop = !compact && Boolean(coverImg);
-  const useLightHeaderText = isRoyal || isModern || isBackgroundLayout || showFullBleedBackdrop;
+  const showFullBleedBackdrop = !hasCustomCardBg && !compact && Boolean(coverImg);
+  const useLightHeaderText = hasCustomCardBg
+    ? false
+    : isRoyal || isModern || isBackgroundLayout || showFullBleedBackdrop;
 
   const { first: heroFirst, second: heroSecond } = parseHeroCoupleNames(
     design.coupleOrHostNames,
@@ -464,13 +488,20 @@ export function InvitationRenderer({
               : 'scroll-mt-16 relative flex min-h-[92dvh] w-full flex-col items-center justify-center overflow-hidden px-5 py-14 text-center sm:px-8'
           }
           style={{
-            backgroundColor: useLightHeaderText ? palette.primary : palette.background,
-            color: useLightHeaderText ? '#FFFDF8' : palette.text,
+            backgroundColor: hasCustomCardBg
+              ? 'transparent'
+              : useLightHeaderText
+                ? palette.primary
+                : palette.background,
+            color: hasCustomCardBg ? palette.text : useLightHeaderText ? '#FFFDF8' : palette.text,
             borderBottom: `4px solid ${palette.accent}`,
           }}
         >
-          {/* Full-bleed background photograph */}
-          {(isBackgroundLayout || showFullBleedBackdrop) && coverImg && (
+          {/* Layer 1: Custom Card Background Layer */}
+          {hasCustomCardBg && <CardBackgroundLayer config={cardBg} />}
+
+          {/* Full-bleed background photograph (when default card background is active) */}
+          {!hasCustomCardBg && (isBackgroundLayout || showFullBleedBackdrop) && coverImg && (
             <>
               <div className="absolute inset-0">
                 {isBackgroundLayout ? (
@@ -661,7 +692,7 @@ export function InvitationRenderer({
               </div>
             </div>
 
-            {coverImg && !isBackgroundLayout && (
+            {coverImg && (!isBackgroundLayout || hasCustomCardBg) && (
               <div className={!compact ? 'md:col-span-5' : 'mt-7'}>
                 <CoverPhotoFrame
                   src={coverImg}
@@ -693,20 +724,27 @@ export function InvitationRenderer({
         {sections.story !== false && design.invitationMessage && (
           <section
             id="invitation-story"
-            className={`scroll-mt-16 p-6 text-center sm:p-10 ${
+            className={`relative overflow-hidden scroll-mt-16 p-6 text-center sm:p-10 ${
               isMinimal ? 'border-y bg-transparent' : 'rounded-3xl border shadow-card'
             }`}
             style={{
-              backgroundColor: isMinimal ? 'transparent' : palette.surface,
+              backgroundColor: hasCustomCardBg
+                ? 'transparent'
+                : isMinimal
+                  ? 'transparent'
+                  : palette.surface,
               borderColor: isMinimal ? palette.accent : `${palette.accent}55`,
             }}
           >
-            <h2 className="font-serif text-3xl font-semibold sm:text-4xl" style={{ color: palette.primary }}>
-              {design.headline || 'With Warmth & Joy'}
-            </h2>
-            <p className="mx-auto mt-3 max-w-2xl whitespace-pre-line text-base leading-relaxed opacity-90">
-              {design.invitationMessage}
-            </p>
+            {hasCustomCardBg && <CardBackgroundLayer config={cardBg} />}
+            <div className="relative z-10">
+              <h2 className="font-serif text-3xl font-semibold sm:text-4xl" style={{ color: palette.primary }}>
+                {design.headline || 'With Warmth & Joy'}
+              </h2>
+              <p className="mx-auto mt-3 max-w-2xl whitespace-pre-line text-base leading-relaxed opacity-90">
+                {design.invitationMessage}
+              </p>
+            </div>
           </section>
         )}
 

@@ -153,12 +153,26 @@ async function startLocal() {
   if (existingApi) {
     console.log(`Backend API already running on port ${API_PORT}.`);
   } else {
+    const baseCors = (process.env.CORS_ORIGINS || fileEnv.CORS_ORIGINS || '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const mergedCors = Array.from(
+      new Set([
+        ...baseCors,
+        `http://localhost:${WEB_PORT}`,
+        `http://127.0.0.1:${WEB_PORT}`,
+      ]),
+    ).join(',');
     const pid = spawnDetached(
       'api',
       process.execPath,
       ['dist/src/main.js'],
       path.join(ROOT, 'apps/api'),
-      { PORT: String(API_PORT) },
+      {
+        PORT: String(API_PORT),
+        CORS_ORIGINS: mergedCors,
+      },
     );
     console.log(`Starting NestJS API (PID ${pid}) on http://localhost:${API_PORT}/api/v1...`);
   }

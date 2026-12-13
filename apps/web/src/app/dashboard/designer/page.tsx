@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  CardBackgroundConfig,
   CelebrationsBgStyle,
   CoupleHandsMediaType,
   CoupleNameFormat,
@@ -11,10 +12,15 @@ import {
   DEFAULT_COVER_IMAGE_SETTINGS,
   EventGuestExperienceConfig,
   formatEnvelopeCoupleNames,
+  getDefaultCardBackgroundConfig,
   getDefaultGuestExperienceConfig,
+  getDefaultRamMandirConfig,
   HostDisplayType,
+  normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  normalizeTemplateCustomConfig,
+  TemplateCustomConfig,
 } from '@utsavly/shared';
 import {
   AlertTriangle,
@@ -23,14 +29,18 @@ import {
   Image as ImageIcon,
   MailOpen,
   Monitor,
+  Redo2,
   Save,
   Smartphone,
   Sparkles,
   Trash2,
+  Undo2,
   Upload,
 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
+import { CardBackgroundEditor } from '@/components/designer/CardBackgroundEditor';
 import { PhotoCropEditorModal } from '@/components/designer/PhotoCropEditorModal';
+import { VisualSectionEditor } from '@/components/designer/VisualSectionEditor';
 import { CoverPhotoFrame } from '@/components/themes/CoverPhotoFrame';
 import {
   InvitationRenderData,
@@ -60,8 +70,14 @@ interface DesignResponse {
   familyBlessings?: string | null;
   coverImageUrl?: string | null;
   coverImageSettings?: Partial<CoverImageSettings> | null;
+  galleryImageUrls?: string[];
   customPalette?: Record<string, string>;
   visibleSections?: Record<string, boolean>;
+  draftPayload?: {
+    templateConfig?: Partial<TemplateCustomConfig> | null;
+    cardBackground?: Partial<CardBackgroundConfig> | null;
+    cardBackgroundByTheme?: Record<string, Partial<CardBackgroundConfig>> | null;
+  } | null;
   theme: { id: string; slug: string; name: string; defaultPalette: Record<string, string> };
   event: {
     eventType: string;
@@ -146,6 +162,89 @@ export default function InvitationDesignerPage() {
     announcements: true,
     contacts: true,
   });
+  const [templateConfig, setTemplateConfig] = useState<TemplateCustomConfig>(() =>
+    getDefaultRamMandirConfig(),
+  );
+  const [cardBackground, setCardBackground] = useState<CardBackgroundConfig>(() =>
+    getDefaultCardBackgroundConfig(),
+  );
+  const [cardBackgroundByTheme, setCardBackgroundByTheme] = useState<
+    Record<string, CardBackgroundConfig>
+  >({});
+  const [galleryImageUrls, setGalleryImageUrls] = useState<string[]>([]);
+  const [undoStack, setUndoStack] = useState<
+    Array<{
+      templateConfig: TemplateCustomConfig;
+      cardBackground: CardBackgroundConfig;
+      palette: Record<string, string>;
+      visibleSections: Record<string, boolean>;
+    }>
+  >([]);
+  const [redoStack, setRedoStack] = useState<
+    Array<{
+      templateConfig: TemplateCustomConfig;
+      cardBackground: CardBackgroundConfig;
+      palette: Record<string, string>;
+      visibleSections: Record<string, boolean>;
+    }>
+  >([]);
+
+  const pushHistory = (
+    nextCfg: TemplateCustomConfig,
+    nextPalette: Record<string, string>,
+    nextVis: Record<string, boolean>,
+    nextCardBg: CardBackgroundConfig = cardBackground,
+  ) => {
+    setUndoStack((prev) => [
+      ...prev.slice(-24),
+      { templateConfig, cardBackground, palette, visibleSections },
+    ]);
+    setRedoStack([]);
+    setTemplateConfig(nextCfg);
+    setCardBackground(nextCardBg);
+    setCardBackgroundByTheme((prev) => ({ ...prev, [themeSlug]: nextCardBg }));
+    setPalette(nextPalette);
+    setVisibleSections(nextVis);
+    setGalleryImageUrls(nextCfg.galleryItems.map((g) => g.url).filter(Boolean));
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prevSnapshot = undoStack[undoStack.length - 1];
+    setRedoStack((r) => [
+      ...r,
+      { templateConfig, cardBackground, palette, visibleSections },
+    ]);
+    setUndoStack((u) => u.slice(0, -1));
+    setTemplateConfig(prevSnapshot.templateConfig);
+    setCardBackground(prevSnapshot.cardBackground);
+    setCardBackgroundByTheme((prev) => ({
+      ...prev,
+      [themeSlug]: prevSnapshot.cardBackground,
+    }));
+    setPalette(prevSnapshot.palette);
+    setVisibleSections(prevSnapshot.visibleSections);
+    setGalleryImageUrls(prevSnapshot.templateConfig.galleryItems.map((g) => g.url).filter(Boolean));
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const nextSnapshot = redoStack[redoStack.length - 1];
+    setUndoStack((u) => [
+      ...u,
+      { templateConfig, cardBackground, palette, visibleSections },
+    ]);
+    setRedoStack((r) => r.slice(0, -1));
+    setTemplateConfig(nextSnapshot.templateConfig);
+    setCardBackground(nextSnapshot.cardBackground);
+    setCardBackgroundByTheme((prev) => ({
+      ...prev,
+      [themeSlug]: nextSnapshot.cardBackground,
+    }));
+    setPalette(nextSnapshot.palette);
+    setVisibleSections(nextSnapshot.visibleSections);
+    setGalleryImageUrls(nextSnapshot.templateConfig.galleryItems.map((g) => g.url).filter(Boolean));
+  };
 
   const { data: themes = [] } = useQuery({
     queryKey: ['designer-themes'],
@@ -197,6 +296,31 @@ export default function InvitationDesignerPage() {
     if (design.visibleSections) {
       setVisibleSections(design.visibleSections);
     }
+    const restoredTemplateCfg = normalizeTemplateCustomConfig(
+      design.draftPayload?.templateConfig,
+    );
+    setTemplateConfig(restoredTemplateCfg);
+    const restoredCardBg = normalizeCardBackgroundConfig(
+      design.draftPayload?.cardBackground,
+    );
+    const restoredByTheme: Record<string, CardBackgroundConfig> = {};
+    if (design.draftPayload?.cardBackgroundByTheme) {
+      for (const [k, v] of Object.entries(design.draftPayload.cardBackgroundByTheme)) {
+        restoredByTheme[k] = normalizeCardBackgroundConfig(v);
+      }
+    }
+    if (!restoredByTheme[design.theme.slug] && design.draftPayload?.cardBackground) {
+      restoredByTheme[design.theme.slug] = restoredCardBg;
+    }
+    setCardBackgroundByTheme(restoredByTheme);
+    setCardBackground(restoredByTheme[design.theme.slug] || restoredCardBg);
+    setGalleryImageUrls(
+      design.galleryImageUrls && design.galleryImageUrls.length > 0
+        ? design.galleryImageUrls
+        : restoredTemplateCfg.galleryItems.map((g) => g.url),
+    );
+    setUndoStack([]);
+    setRedoStack([]);
     setGuestConfig(
       normalizeGuestExperienceConfig(
         design.event?.guestExperienceConfig as Partial<EventGuestExperienceConfig> | undefined,
@@ -251,6 +375,12 @@ export default function InvitationDesignerPage() {
           coverImageSettings: effectiveSettings,
           customPalette: palette,
           visibleSections,
+          galleryImageUrls:
+            themeSlug === 'ram-mandir-ayodhya'
+              ? templateConfig.galleryItems.map((g) => g.url).filter(Boolean)
+              : galleryImageUrls,
+          templateConfig,
+          cardBackground,
           guestExperienceConfig: guestConfig,
         }),
       });
@@ -452,7 +582,13 @@ export default function InvitationDesignerPage() {
           customPalette: palette,
           coverImageUrl,
           coverImageSettings,
+          galleryImageUrls:
+            themeSlug === 'ram-mandir-ayodhya'
+              ? templateConfig.galleryItems.map((g) => g.url).filter(Boolean)
+              : galleryImageUrls,
           visibleSections,
+          templateConfig,
+          cardBackground,
         },
         household: guestConfig.sections.showEnvelopeFamilyName
           ? {
@@ -492,6 +628,24 @@ export default function InvitationDesignerPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleUndo}
+            disabled={busy || undoStack.length === 0}
+            aria-label="Undo visual edit"
+          >
+            <Undo2 className="h-4 w-4" /> Undo
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRedo}
+            disabled={busy || redoStack.length === 0}
+            aria-label="Redo visual edit"
+          >
+            <Redo2 className="h-4 w-4" /> Redo
+          </Button>
           <Button variant="outline" size="sm" onClick={handleSave} disabled={busy}>
             <Save className="h-4 w-4" /> Save Draft
           </Button>
@@ -539,6 +693,9 @@ export default function InvitationDesignerPage() {
                   setThemeId(chosen.id);
                   setThemeSlug(chosen.slug);
                   setPalette(chosen.defaultPalette);
+                  setCardBackground(
+                    cardBackgroundByTheme[chosen.slug] || getDefaultCardBackgroundConfig(),
+                  );
                 }
               }}
               className="mt-1.5 min-h-[44px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-sm"
@@ -1011,10 +1168,53 @@ export default function InvitationDesignerPage() {
             />
           </div>
 
+          <CardBackgroundEditor
+            activeEventId={activeEventId}
+            config={cardBackground}
+            currentTextColor={
+              themeSlug === 'ram-mandir-ayodhya'
+                ? templateConfig.colors.bodyTextColor
+                : palette.text || '#24181B'
+            }
+            fallbackBgColor={palette.background || '#FAF5EE'}
+            onChange={(nextBg) => {
+              pushHistory(templateConfig, palette, visibleSections, nextBg);
+              if (nextBg.mode !== 'default' && previewStage === 'envelope') {
+                setPreviewStage('invitation');
+              }
+            }}
+            onApplySuggestedTextColor={(suggestedHex) => {
+              const nextPalette = {
+                ...palette,
+                text: suggestedHex,
+                ...(suggestedHex === '#FFFDF8' ? { primary: '#FFFDF8' } : {}),
+              };
+              const nextCfg =
+                themeSlug === 'ram-mandir-ayodhya'
+                  ? {
+                      ...templateConfig,
+                      colors: {
+                        ...templateConfig.colors,
+                        bodyTextColor: suggestedHex,
+                        headingColor:
+                          suggestedHex === '#FFFDF8'
+                            ? '#F9F3E7'
+                            : templateConfig.colors.headingColor,
+                        coupleNameColor:
+                          suggestedHex === '#FFFDF8'
+                            ? '#FFFDF8'
+                            : templateConfig.colors.coupleNameColor,
+                      },
+                    }
+                  : templateConfig;
+              pushHistory(nextCfg, nextPalette, visibleSections, cardBackground);
+            }}
+          />
+
           <div>
             <p className="text-sm font-medium text-ink-900">Color Palette</p>
-            <div className="mt-2 grid grid-cols-3 gap-3">
-              {(['background', 'primary', 'accent'] as const).map((key) => (
+            <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {(['background', 'primary', 'accent', 'text'] as const).map((key) => (
                 <label key={key} className="flex flex-col gap-1 text-xs capitalize text-ink-700">
                   {key}
                   <input
@@ -1051,6 +1251,20 @@ export default function InvitationDesignerPage() {
               ))}
             </div>
           </div>
+
+          {themeSlug === 'ram-mandir-ayodhya' && (
+            <VisualSectionEditor
+              activeEventId={activeEventId}
+              config={templateConfig}
+              onChange={(nextCfg) => pushHistory(nextCfg, palette, visibleSections)}
+              onSyncPalette={(nextPal) => pushHistory(templateConfig, nextPal, visibleSections)}
+              visibleSections={visibleSections}
+              onChangeVisibleSections={(nextVis) =>
+                pushHistory(templateConfig, palette, nextVis)
+              }
+              functions={design?.event?.functions || []}
+            />
+          )}
         </Card>
 
         {/* LIVE PREVIEW PANEL */}

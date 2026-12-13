@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <radialGradient id="rmeVelvet" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#116F5A"/>
+      <stop offset="65%" stop-color="#0B5D4B"/>
+      <stop offset="100%" stop-color="#06392D"/>
+    </radialGradient>
+    <linearGradient id="rmeGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F6DF9F"/>
+      <stop offset="50%" stop-color="#C89B42"/>
+      <stop offset="100%" stop-color="#8C6420"/>
+    </linearGradient>
+    <linearGradient id="rmeArchFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF8"/>
+      <stop offset="100%" stop-color="#F4ECDA"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Velvet Emerald Backdrop -->
+  <rect width="800" height="600" fill="url(#rmeVelvet)"/>
+
+  <!-- Corner Filigree Accents -->
+  <g stroke="url(#rmeGold)" stroke-width="1.6" stroke-opacity="0.72">
+    <path d="M28 96 V28 H96"/>
+    <path d="M772 96 V28 H704"/>
+    <path d="M28 504 V572 H96"/>
+    <path d="M772 504 V572 H704"/>
+    <circle cx="46" cy="46" r="4" fill="#E8C77B" stroke="none" fill-opacity="0.8"/>
+    <circle cx="754" cy="46" r="4" fill="#E8C77B" stroke="none" fill-opacity="0.8"/>
+    <circle cx="46" cy="554" r="4" fill="#E8C77B" stroke="none" fill-opacity="0.8"/>
+    <circle cx="754" cy="554" r="4" fill="#E8C77B" stroke="none" fill-opacity="0.8"/>
+  </g>
+
+  <!-- Hanging Lantern Motifs -->
+  <g stroke="url(#rmeGold)" stroke-width="1.4" opacity="0.88">
+    <line x1="150" y1="0" x2="150" y2="78"/>
+    <path d="M138 78 L162 78 L168 102 L150 120 L132 102 Z" fill="#0E6B56"/>
+    <circle cx="150" cy="96" r="4.5" fill="#F6DF9F" stroke="none"/>
+    <line x1="650" y1="0" x2="650" y2="78"/>
+    <path d="M638 78 L662 78 L668 102 L650 120 L632 102 Z" fill="#0E6B56"/>
+    <circle cx="650" cy="96" r="4.5" fill="#F6DF9F" stroke="none"/>
+  </g>
+
+  <!-- Mughal Arch Invitation Parchment -->
+  <path d="M220 538 V236 C220 124 302 68 400 68 C498 68 580 124 580 236 V538 Z" fill="url(#rmeArchFill)" stroke="url(#rmeGold)" stroke-width="2.5"/>
+  <path d="M234 524 V240 C234 138 308 86 400 86 C492 86 566 138 566 240 V524 Z" stroke="#B8892F" stroke-width="1" stroke-opacity="0.45"/>
+
+  <!-- Botanical Soft Accents -->
+  <g fill="#D8A7A0" fill-opacity="0.28">
+    <ellipse cx="268" cy="240" rx="22" ry="11" transform="rotate(-32 268 240)"/>
+    <ellipse cx="532" cy="240" rx="22" ry="11" transform="rotate(32 532 240)"/>
+    <ellipse cx="268" cy="468" rx="26" ry="12" transform="rotate(24 268 468)"/>
+    <ellipse cx="532" cy="468" rx="26" ry="12" transform="rotate(-24 532 468)"/>
+  </g>
+
+  <!-- Scalloped Mughal Crest -->
+  <g transform="translate(400 148)">
+    <path d="M0 -30 L8 -11 L28 -11 L13 3 L18 22 L0 12 L-18 22 L-13 3 L-28 -11 L-8 -11 Z" fill="#0B5D4B" fill-opacity="0.1" stroke="#B8892F" stroke-width="1.3"/>
+    <circle cx="0" cy="-2" r="7" fill="#0B5D4B" stroke="#B8892F" stroke-width="1.2"/>
+    <circle cx="0" cy="-2" r="2.6" fill="#F6DF9F"/>
+  </g>
+
+  <!-- Minimal Stationery Lines -->
+  <text x="400" y="212" text-anchor="middle" fill="#7B5916" font-family="Georgia, serif" font-size="13" letter-spacing="4">ROYAL MUGHAL EMERALD</text>
+  <line x1="305" y1="234" x2="495" y2="234" stroke="#B8892F" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="400" y="286" text-anchor="middle" fill="#0B5D4B" font-family="Georgia, serif" font-size="40" font-style="italic">Shubh Vivah</text>
+  <text x="400" y="330" text-anchor="middle" fill="#7B5916" font-family="Georgia, serif" font-size="22" font-style="italic">&amp;</text>
+  <line x1="295" y1="362" x2="505" y2="362" stroke="#B8892F" stroke-width="1" stroke-opacity="0.5"/>
+  <text x="400" y="400" text-anchor="middle" fill="#585348" font-family="Georgia, serif" font-size="14" letter-spacing="2.5">VELVET &amp; ANTIQUE GOLD</text>
+
+  <!-- Wax Emblem Medallion -->
+  <circle cx="400" cy="466" r="24" fill="#0B5D4B" stroke="url(#rmeGold)" stroke-width="2"/>
+  <circle cx="400" cy="466" r="17" stroke="#F6DF9F" stroke-width="0.9" stroke-dasharray="2 2"/>
+  <path d="M393 466 L400 457 L407 466 L400 475 Z" fill="#F6DF9F"/>
+</svg>

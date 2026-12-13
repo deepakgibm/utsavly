@@ -23,8 +23,10 @@ import {
   CoverFitMode,
   CoverImageLayout,
   getEffectiveGuestConfig,
+  normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  normalizeTemplateCustomConfig,
 } from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
@@ -127,6 +129,22 @@ function assertPersistentImageUrl(url?: string | null, fieldName = 'coverImageUr
   }
 }
 
+function assertPersistentUrlsDeep(value: unknown, pathLabel = 'templateConfig') {
+  if (typeof value === 'string') {
+    assertPersistentImageUrl(value, pathLabel);
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, idx) => assertPersistentUrlsDeep(item, `${pathLabel}[${idx}]`));
+    return;
+  }
+  if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      assertPersistentUrlsDeep(v, `${pathLabel}.${k}`);
+    }
+  }
+}
+
 class UpdateInvitationDesignDto {
   @IsUUID()
   @IsOptional()
@@ -190,6 +208,14 @@ class UpdateInvitationDesignDto {
   @IsObject()
   @IsOptional()
   guestExperienceConfig?: Record<string, unknown>;
+
+  @IsObject()
+  @IsOptional()
+  templateConfig?: Record<string, unknown>;
+
+  @IsObject()
+  @IsOptional()
+  cardBackground?: Record<string, unknown> | null;
 }
 
 @Injectable()
@@ -243,6 +269,7 @@ export class InvitationsService {
     });
     if (!existing) throw new NotFoundException('Invitation design not found');
 
+    let resolvedThemeSlug = existing.theme.slug;
     if (dto.themeId && dto.themeId !== existing.themeId) {
       const theme = await this.prisma.invitationTheme.findUnique({ where: { id: dto.themeId } });
       if (!theme || !theme.isActive) {
@@ -251,6 +278,7 @@ export class InvitationsService {
       if (theme.isPremium) {
         await this.subscriptions.assertCanUsePremiumTheme(eventId, user.id);
       }
+      resolvedThemeSlug = theme.slug;
     }
 
     assertPersistentImageUrl(dto.coverImageUrl, 'coverImageUrl');
@@ -271,6 +299,47 @@ export class InvitationsService {
 
     const nextGuestConfig = dto.guestExperienceConfig
       ? normalizeGuestExperienceConfig(dto.guestExperienceConfig, existing.event.eventType)
+      : undefined;
+
+    if (dto.templateConfig !== undefined) {
+      assertPersistentUrlsDeep(dto.templateConfig, 'templateConfig');
+    }
+    if (dto.cardBackground !== undefined && dto.cardBackground !== null) {
+      assertPersistentUrlsDeep(dto.cardBackground, 'cardBackground');
+    }
+    const nextTemplateConfig =
+      dto.templateConfig !== undefined
+        ? normalizeTemplateCustomConfig(dto.templateConfig)
+        : undefined;
+    const nextCardBackground =
+      dto.cardBackground !== undefined
+        ? dto.cardBackground === null
+          ? null
+          : normalizeCardBackgroundConfig(dto.cardBackground)
+        : undefined;
+    const existingDraft =
+      existing.draftPayload && typeof existing.draftPayload === 'object'
+        ? (existing.draftPayload as Record<string, unknown>)
+        : {};
+    const existingBgByTheme =
+      existingDraft.cardBackgroundByTheme && typeof existingDraft.cardBackgroundByTheme === 'object'
+        ? (existingDraft.cardBackgroundByTheme as Record<string, unknown>)
+        : {};
+    const hasDraftUpdates = nextTemplateConfig !== undefined || nextCardBackground !== undefined;
+    const nextDraftPayload = hasDraftUpdates
+      ? {
+          ...existingDraft,
+          ...(nextTemplateConfig !== undefined ? { templateConfig: nextTemplateConfig } : {}),
+          ...(nextCardBackground !== undefined
+            ? {
+                cardBackground: nextCardBackground,
+                cardBackgroundByTheme: {
+                  ...existingBgByTheme,
+                  [resolvedThemeSlug]: nextCardBackground,
+                },
+              }
+            : {}),
+        }
       : undefined;
 
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -317,6 +386,11 @@ export class InvitationsService {
           ...(dto.visibleSections !== undefined
             ? { visibleSections: dto.visibleSections as Prisma.InputJsonValue }
             : {}),
+          ...(nextDraftPayload !== undefined
+            ? {
+                draftPayload: nextDraftPayload as unknown as Prisma.InputJsonValue,
+              }
+            : {}),
         },
         include: { theme: true },
       });
@@ -340,6 +414,11 @@ export class InvitationsService {
     });
     if (!design) throw new NotFoundException('Invitation design not found');
 
+    const existingDraft =
+      design.draftPayload && typeof design.draftPayload === 'object'
+        ? (design.draftPayload as Record<string, unknown>)
+        : null;
+
     const snapshot = {
       themeSlug: design.theme.slug,
       themeName: design.theme.name,
@@ -354,6 +433,8 @@ export class InvitationsService {
       coverImageSettings: design.coverImageSettings,
       galleryImageUrls: design.galleryImageUrls,
       visibleSections: design.visibleSections,
+      templateConfig: existingDraft?.templateConfig ?? null,
+      cardBackground: existingDraft?.cardBackground ?? null,
     };
 
     const [updatedDesign] = await this.prisma.$transaction([
@@ -732,6 +813,12 @@ export class InvitationsService {
           : [],
         visibleSections:
           (snap?.visibleSections as Record<string, boolean>) ?? design.visibleSections,
+        templateConfig:
+          (snap && 'templateConfig' in snap ? snap.templateConfig : undefined) ??
+          ((design.draftPayload as Record<string, unknown> | null)?.templateConfig ?? null),
+        cardBackground:
+          (snap && 'cardBackground' in snap ? snap.cardBackground : undefined) ??
+          ((design.draftPayload as Record<string, unknown> | null)?.cardBackground ?? null),
       },
       household: household
         ? {

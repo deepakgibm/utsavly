@@ -1,0 +1,3870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shagun Atelier — Luxury Indian Wedding Card Designer Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1514;
+    --panel: #161f1d;
+    --panel-2: #1c2725;
+    --border: rgba(212, 175, 99, 0.22);
+    --border-strong: rgba(212, 175, 99, 0.48);
+    --gold: #d4af63;
+    --gold-deep: #b8892f;
+    --ivory: #f9f4e8;
+    --muted: #a6b3ae;
+    --emerald: #084c3e;
+    --danger: #d96b6b;
+    --radius: 14px;
+    --focus-ring: 0 0 0 2px #0f1514, 0 0 0 4px #d4af63;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: radial-gradient(circle at 20% 10%, #172723 0%, #0d1312 65%);
+    color: var(--ivory);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .studio-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Top Bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px;
+    background: rgba(16, 23, 21, 0.94);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(12px);
+    z-index: 30;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0b5d4b, #06382d);
+    border: 1px solid var(--border-strong);
+    display: grid;
+    place-items: center;
+    color: var(--gold);
+    flex-shrink: 0;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .brand-title {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: var(--ivory);
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .brand-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 13px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--ivory);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    border-color: var(--border-strong);
+    background: #23312e;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #c99d49, #9f7322);
+    border-color: #e4c683;
+    color: #14110b;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(184, 137, 47, 0.28);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, #d7ae5b, #b1812b);
+  }
+
+  .btn-ghost-danger {
+    color: #edb1b1;
+    border-color: rgba(217, 107, 107, 0.28);
+  }
+
+  .btn-ghost-danger:hover {
+    border-color: rgba(217, 107, 107, 0.65);
+    background: rgba(217, 107, 107, 0.12);
+  }
+
+  .btn-sm {
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 11.5px;
+    border-radius: 8px;
+  }
+
+  /* Main Split Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Left Sidebar */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tablist {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    padding: 6px 10px 0;
+    background: #121a18;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+  }
+
+  .tablist::-webkit-scrollbar { display: none; }
+
+  .tab-btn {
+    position: relative;
+    flex: 1 0 auto;
+    min-height: 40px;
+    padding: 8px 10px 10px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.18s ease;
+  }
+
+  .tab-btn:hover { color: var(--ivory); }
+
+  .tab-btn[aria-selected="true"] {
+    color: var(--gold);
+  }
+
+  .tab-btn[aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    height: 2px;
+    border-bottom: 2px solid var(--gold);
+    background: var(--gold);
+    border-radius: 2px 2px 0 0;
+  }
+
+  .panel-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 16px 28px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 175, 99, 0.35) transparent;
+  }
+
+  .tabpanel[hidden] { display: none; }
+
+  .section-group {
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(212, 175, 99, 0.14);
+    border-radius: var(--radius);
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .group-title {
+    margin: 0 0 10px;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 12.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 11px;
+  }
+
+  .field:last-child { margin-bottom: 0; }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 11px;
+  }
+
+  .field-row .field { margin-bottom: 0; }
+
+  label.lbl, .lbl {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+  }
+
+  .input, .select, .textarea {
+    width: 100%;
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.22);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 13px;
+    color: var(--ivory);
+    transition: border-color 0.18s ease;
+  }
+
+  .input:hover, .select:hover, .textarea:hover {
+    border-color: rgba(212, 175, 99, 0.42);
+  }
+
+  .textarea {
+    min-height: 66px;
+    resize: vertical;
+    line-height: 1.45;
+  }
+
+  /* Presets Grid */
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .preset-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 10px;
+    border-radius: 11px;
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.2);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.18s ease, transform 0.15s ease;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--border-strong);
+    transform: translateY(-1px);
+  }
+
+  .preset-btn[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: rgba(212, 175, 99, 0.09);
+  }
+
+  .swatches {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .swatch-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .preset-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ivory);
+  }
+
+  /* Color Inputs */
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .color-card {
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.2);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .color-picker-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  input[type="color"].color-input {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .hex-code {
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ivory);
+    text-transform: uppercase;
+  }
+
+  /* Crest Selector */
+  .crest-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+
+  .crest-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 58px;
+    padding: 6px 4px;
+    border-radius: 10px;
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.2);
+    cursor: pointer;
+    font-size: 10.5px;
+    color: var(--muted);
+    transition: border-color 0.18s ease, color 0.18s ease;
+  }
+
+  .crest-btn[aria-pressed="true"] {
+    border-color: var(--gold);
+    background: rgba(212, 175, 99, 0.12);
+    color: var(--gold);
+  }
+
+  /* Toggle Rows */
+  .toggle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.15);
+    cursor: pointer;
+  }
+
+  .toggle-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ivory);
+  }
+
+  .toggle-sub {
+    display: block;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .switch {
+    position: relative;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    z-index: 2;
+  }
+
+  .switch-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #273532;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+
+  .switch-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #dfe7e4;
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+
+  .switch input:checked + .switch-track {
+    background: linear-gradient(135deg, #c99d49, #9e7122);
+    border-color: #e4c683;
+  }
+
+  .switch input:checked + .switch-track::after {
+    transform: translateX(18px);
+    background: #fff9ec;
+  }
+
+  /* Repeater Cards */
+  .repeater-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .item-card {
+    background: #101715;
+    border: 1px solid rgba(212, 175, 99, 0.2);
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(212, 175, 99, 0.12);
+  }
+
+  .item-badge {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold);
+  }
+
+  .item-ctrls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .icon-btn {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 7px;
+    border-radius: 7px;
+    border: 1px solid rgba(212, 175, 99, 0.22);
+    background: #182220;
+    color: var(--ivory);
+    cursor: pointer;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .icon-btn:hover { border-color: var(--gold); }
+  .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  .upload-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+  }
+
+  .photo-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1px solid var(--border-strong);
+    background: #182220;
+  }
+
+  .file-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: #1d2b28;
+    border: 1px dashed rgba(212, 175, 99, 0.42);
+    font-size: 11.5px;
+    color: var(--gold);
+    cursor: pointer;
+  }
+
+  .file-label input { display: none; }
+
+  /* Right Preview Stage */
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 14px 20px 18px;
+    min-height: 0;
+    overflow: hidden;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(11, 93, 75, 0.22) 0%, transparent 58%),
+      radial-gradient(circle at 80% 80%, rgba(184, 137, 47, 0.1) 0%, transparent 45%);
+  }
+
+  .jump-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(16, 23, 21, 0.85);
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex-shrink: 0;
+  }
+
+  .jump-bar::-webkit-scrollbar { display: none; }
+
+  .jump-pill {
+    min-height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease;
+  }
+
+  .jump-pill:hover, .jump-pill.active {
+    background: rgba(212, 175, 99, 0.16);
+    color: var(--gold);
+  }
+
+  .phone-frame {
+    position: relative;
+    width: min(390px, 100%);
+    flex: 1;
+    min-height: 0;
+    border-radius: 40px;
+    padding: 11px;
+    background: linear-gradient(145deg, #2b271f 0%, #121514 48%, #292217 100%);
+    border: 1px solid rgba(212, 175, 99, 0.42);
+    box-shadow:
+      0 26px 70px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .phone-notch {
+    position: absolute;
+    top: 17px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 96px;
+    height: 18px;
+    border-radius: 999px;
+    background: #0a0c0b;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  #previewFrame {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 30px;
+    background: #fbf7ee;
+    display: block;
+  }
+
+  /* Fullscreen Preview Mode */
+  .studio-shell.is-fullscreen .topbar,
+  .studio-shell.is-fullscreen .sidebar,
+  .studio-shell.is-fullscreen .mobile-switcher,
+  .studio-shell.is-fullscreen .jump-bar {
+    display: none;
+  }
+
+  .studio-shell.is-fullscreen .workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .studio-shell.is-fullscreen .stage {
+    padding: 0;
+  }
+
+  .studio-shell.is-fullscreen .phone-frame {
+    width: min(460px, 100%);
+    height: 100%;
+    border-radius: 0;
+    border-top: none;
+    border-bottom: none;
+    padding: 0;
+    background: transparent;
+  }
+
+  .studio-shell.is-fullscreen .phone-notch {
+    display: none;
+  }
+
+  .studio-shell.is-fullscreen #previewFrame {
+    border-radius: 0;
+  }
+
+  .exit-fs-btn {
+    display: none;
+    position: fixed;
+    top: 14px;
+    right: 16px;
+    z-index: 90;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .studio-shell.is-fullscreen .exit-fs-btn {
+    display: inline-flex;
+  }
+
+  /* Studio Toast */
+  .studio-toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 10px 15px;
+    border-radius: 10px;
+    background: #14221f;
+    border: 1px solid var(--gold);
+    color: var(--ivory);
+    font-size: 12.5px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    transform: translateY(8px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 100;
+  }
+
+  .studio-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Mobile Switcher */
+  .mobile-switcher {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .studio-shell {
+      height: auto;
+      min-height: 100dvh;
+      overflow: visible;
+    }
+
+    .topbar {
+      padding: 10px 12px;
+    }
+
+    .brand-sub { display: none; }
+    .btn-label-hide-sm { display: none; }
+
+    .mobile-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      padding: 8px 12px;
+      background: rgba(16, 23, 21, 0.96);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .mobile-switch-btn {
+      min-height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #111816;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mobile-switch-btn[aria-pressed="true"] {
+      background: rgba(212, 175, 99, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .workspace {
+      display: block;
+      overflow: visible;
+    }
+
+    .sidebar {
+      border-right: none;
+      overflow: visible;
+    }
+
+    .panel-scroll {
+      overflow: visible;
+    }
+
+    .stage {
+      height: calc(100dvh - 110px);
+      min-height: 540px;
+      padding: 10px 12px 16px;
+    }
+
+    .studio-shell[data-mobile-view="edit"] .stage { display: none; }
+    .studio-shell[data-mobile-view="preview"] .sidebar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="studio-shell" id="studioShell" data-mobile-view="edit">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M12 2C9.5 6 5 8 5 13a7 7 0 0 0 14 0c0-5-4.5-7-7-11Z"/>
+          <path d="M12 7v11M9 13.5c1.2 1 4.8 1 6 0"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">SHAGUN ATELIER</h1>
+        <div class="brand-sub">Luxury Wedding Card Studio</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button type="button" class="btn" id="btnReplayBox" title="Replay 3D keepsake box opening">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        <span>Replay Box</span>
+      </button>
+      <button type="button" class="btn" id="btnFullscreen" title="Fullscreen live preview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        <span class="btn-label-hide-sm">Fullscreen Preview</span>
+      </button>
+      <button type="button" class="btn btn-ghost-danger" id="btnReset" title="Restore default template settings">
+        <span>Reset</span>
+      </button>
+      <button type="button" class="btn btn-primary" id="btnExport">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>Export Card HTML</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-switcher" role="group" aria-label="Workspace mode">
+    <button type="button" class="mobile-switch-btn" id="mobEditBtn" aria-pressed="true">Edit Card</button>
+    <button type="button" class="mobile-switch-btn" id="mobPreviewBtn" aria-pressed="false">Live Preview</button>
+  </div>
+
+  <div class="workspace">
+    <aside class="sidebar" aria-label="Wedding card customization controls">
+      <div class="tablist" role="tablist" aria-label="Studio sections">
+        <button type="button" class="tab-btn" role="tab" id="tab-style" aria-selected="true" tabindex="0" data-panel="panel-style">Style</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-couple" aria-selected="false" tabindex="-1" data-panel="panel-couple">Couple</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-datemap" aria-selected="false" tabindex="-1" data-panel="panel-datemap">Date/Map</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-events" aria-selected="false" tabindex="-1" data-panel="panel-events">Events</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-story" aria-selected="false" tabindex="-1" data-panel="panel-story">Story</button>
+      </div>
+
+      <div class="panel-scroll">
+        <!-- STYLE TAB -->
+        <section class="tabpanel" role="tabpanel" id="panel-style" aria-labelledby="tab-style">
+          <div class="section-group">
+            <h2 class="group-title">Palette Presets</h2>
+            <div class="preset-grid" id="presetGrid"></div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Custom Colors</h2>
+            <div class="color-grid">
+              <div class="color-card">
+                <span class="lbl">Primary</span>
+                <div class="color-picker-wrap">
+                  <input type="color" class="color-input" id="colPrimary" aria-label="Primary velvet color">
+                  <span class="hex-code" id="hexPrimary"></span>
+                </div>
+              </div>
+              <div class="color-card">
+                <span class="lbl">Antique Gold</span>
+                <div class="color-picker-wrap">
+                  <input type="color" class="color-input" id="colGold" aria-label="Antique gold color">
+                  <span class="hex-code" id="hexGold"></span>
+                </div>
+              </div>
+              <div class="color-card">
+                <span class="lbl">Paper Ivory</span>
+                <div class="color-picker-wrap">
+                  <input type="color" class="color-input" id="colPaper" aria-label="Paper ivory color">
+                  <span class="hex-code" id="hexPaper"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Hero Sacred Crest</h2>
+            <div class="crest-grid" id="crestGrid"></div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Atmosphere &amp; Ornaments</h2>
+            <div class="toggle-list" id="toggleList"></div>
+          </div>
+        </section>
+
+        <!-- COUPLE TAB -->
+        <section class="tabpanel" role="tabpanel" id="panel-couple" aria-labelledby="tab-couple" hidden>
+          <div class="section-group">
+            <h2 class="group-title">Couple Names</h2>
+            <div class="field-row">
+              <div class="field">
+                <label class="lbl" for="inpGroom">Groom Name</label>
+                <input type="text" class="input" id="inpGroom" maxlength="40">
+              </div>
+              <div class="field">
+                <label class="lbl" for="inpBride">Bride Name</label>
+                <input type="text" class="input" id="inpBride" maxlength="40">
+              </div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpGroomParents">Groom's Parents</label>
+              <input type="text" class="input" id="inpGroomParents" maxlength="100">
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpBrideParents">Bride's Parents</label>
+              <input type="text" class="input" id="inpBrideParents" maxlength="100">
+            </div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Invitation Wording</h2>
+            <div class="field">
+              <label class="lbl" for="inpEyebrow">Opening Eyebrow Line</label>
+              <input type="text" class="input" id="inpEyebrow" maxlength="100">
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpInviteLine">Invitation Verse</label>
+              <textarea class="textarea" id="inpInviteLine" maxlength="220"></textarea>
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpSignoff">Family Sign-Off</label>
+              <input type="text" class="input" id="inpSignoff" maxlength="120">
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpSongUrl">Music / Song Link (optional URL)</label>
+              <input type="url" class="input" id="inpSongUrl" placeholder="https://open.spotify.com/...">
+            </div>
+          </div>
+        </section>
+
+        <!-- DATE/MAP TAB -->
+        <section class="tabpanel" role="tabpanel" id="panel-datemap" aria-labelledby="tab-datemap" hidden>
+          <div class="section-group">
+            <h2 class="group-title">Muhurat &amp; Countdown</h2>
+            <div class="field">
+              <label class="lbl" for="inpCeremonyDateTime">Wedding Date &amp; Time</label>
+              <input type="datetime-local" class="input" id="inpCeremonyDateTime">
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpCeremonyLabel">Ceremony Scroll Heading</label>
+              <input type="text" class="input" id="inpCeremonyLabel" maxlength="70">
+            </div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Grand Reception</h2>
+            <div class="field-row">
+              <div class="field">
+                <label class="lbl" for="inpRecDate">Reception Date</label>
+                <input type="text" class="input" id="inpRecDate" maxlength="50">
+              </div>
+              <div class="field">
+                <label class="lbl" for="inpRecTime">Reception Time</label>
+                <input type="text" class="input" id="inpRecTime" maxlength="50">
+              </div>
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpRecDress">Dress Code</label>
+              <input type="text" class="input" id="inpRecDress" maxlength="80">
+            </div>
+          </div>
+
+          <div class="section-group">
+            <h2 class="group-title">Venue &amp; Cartography</h2>
+            <div class="field">
+              <label class="lbl" for="inpVenueName">Venue Name</label>
+              <input type="text" class="input" id="inpVenueName" maxlength="90">
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpVenueAddress">Full Venue Address</label>
+              <textarea class="textarea" id="inpVenueAddress" maxlength="200"></textarea>
+            </div>
+            <div class="field">
+              <label class="lbl" for="inpMapsUrl">Google Maps Directions Link</label>
+              <input type="url" class="input" id="inpMapsUrl" placeholder="https://maps.google.com/?q=...">
+            </div>
+          </div>
+        </section>
+
+        <!-- EVENTS TAB -->
+        <section class="tabpanel" role="tabpanel" id="panel-events" aria-labelledby="tab-events" hidden>
+          <div class="section-group">
+            <h2 class="group-title">
+              <span>Celebration Functions</span>
+              <button type="button" class="btn btn-sm btn-primary" id="btnAddEvent">+ Add Event</button>
+            </h2>
+            <div class="repeater-list" id="eventsList"></div>
+          </div>
+        </section>
+
+        <!-- STORY TAB -->
+        <section class="tabpanel" role="tabpanel" id="panel-story" aria-labelledby="tab-story" hidden>
+          <div class="section-group">
+            <h2 class="group-title">
+              <span>Our Story Keepsakes</span>
+              <button type="button" class="btn btn-sm btn-primary" id="btnAddStory">+ Add Moment</button>
+            </h2>
+            <div class="repeater-list" id="storyList"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <main class="stage" aria-label="Live card preview stage">
+      <nav class="jump-bar" aria-label="Quick section preview jump">
+        <button type="button" class="jump-pill active" data-jump="#p1">Cover</button>
+        <button type="button" class="jump-pill" data-jump="#p2">Scroll Date</button>
+        <button type="button" class="jump-pill" data-jump="#p3">Festivities</button>
+        <button type="button" class="jump-pill" data-jump="#p4">Our Story</button>
+        <button type="button" class="jump-pill" data-jump="#rec">Reception</button>
+        <button type="button" class="jump-pill" data-jump="#loc">Map &amp; Venue</button>
+      </nav>
+
+      <div class="phone-frame">
+        <div class="phone-notch" aria-hidden="true"></div>
+        <iframe id="previewFrame" title="Live wedding invitation preview"></iframe>
+      </div>
+    </main>
+  </div>
+
+  <button type="button" class="btn btn-primary exit-fs-btn" id="btnExitFullscreen">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg>
+    <span>Back to Studio</span>
+  </button>
+
+  <div class="studio-toast" id="studioToast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'shagun_atelier_state_v1';
+
+  const PRESETS = [
+    { id: 'emerald-ivory', name: 'Emerald & Ivory', primary: '#084c3e', gold: '#b8892f', paper: '#fbf7ee', rose: '#d8a7a0' },
+    { id: 'royal-crimson', name: 'Royal Crimson', primary: '#6e1423', gold: '#c69338', paper: '#fcf6ec', rose: '#df9e99' },
+    { id: 'midnight-sapphire', name: 'Midnight Sapphire', primary: '#112546', gold: '#cfa24a', paper: '#f8f5ed', rose: '#d4aeb4' },
+    { id: 'sage-rosegold', name: 'Sage & Rose Gold', primary: '#3a5a49', gold: '#b88272', paper: '#faf6ef', rose: '#deb0a8' }
+  ];
+
+  const CRESTS = [
+    { id: 'om', label: 'Om ॐ' },
+    { id: 'lotus', label: 'Lotus' },
+    { id: 'mandala', label: 'Mandala' },
+    { id: 'rings', label: 'Rings' },
+    { id: 'monogram', label: 'Monogram' }
+  ];
+
+  const TOGGLE_DEFS = [
+    { key: 'introBox', label: '3D Box Intro', sub: 'Emerald & gold prism keepsake reveal' },
+    { key: 'marble', label: 'Marble Veining', sub: 'White Carrara stone grain texture' },
+    { key: 'florals', label: 'Corner Florals', sub: 'Swaying jasmine & damask rose parallax' },
+    { key: 'lanterns', label: 'Hanging Lanterns', sub: 'Warm candle lanterns with scroll tilt' },
+    { key: 'petals', label: 'Petal Bursts', sub: 'Rose & jasmine petals on reveal' }
+  ];
+
+  const EVENT_MOTIFS = [
+    { id: 'haldi', label: 'Haldi Diya & Marigold' },
+    { id: 'mehendi', label: 'Mehendi Paisley' },
+    { id: 'sangeet', label: 'Sangeet Dholak' },
+    { id: 'pheras', label: 'Sacred Pheras Mandap' },
+    { id: 'reception', label: 'Reception Chandelier' },
+    { id: 'ring', label: 'Engagement Ring' }
+  ];
+
+  const STORY_MOTIFS = [
+    { id: 'coffee', label: 'First Coffee Cups' },
+    { id: 'mountain', label: 'Mountain Getaway' },
+    { id: 'proposal', label: 'Starlit Proposal' },
+    { id: 'promise', label: 'Intertwined Promise' },
+    { id: 'lantern', label: 'Floating Lanterns' }
+  ];
+
+  function createDefaultState() {
+    return {
+      theme: {
+        preset: 'emerald-ivory',
+        primary: '#084c3e',
+        gold: '#b8892f',
+        paper: '#fbf7ee',
+        rose: '#d8a7a0'
+      },
+      crest: 'monogram',
+      toggles: {
+        introBox: true,
+        marble: true,
+        florals: true,
+        lanterns: true,
+        petals: true
+      },
+      couple: {
+        groom: 'Aarav',
+        bride: 'Ananya',
+        groomParents: 'Son of Smt. Sunita & Shri Rajendra Sharma',
+        brideParents: 'Daughter of Smt. Kavita & Shri Vikram Mehta',
+        eyebrow: 'With the blessings of elders & loved ones',
+        inviteLine: 'Request the honour of your gracious presence at the celebration of their union',
+        signoff: 'With love & warmth, The Sharma & Mehta Families',
+        songUrl: 'https://open.spotify.com'
+      },
+      schedule: {
+        ceremonyDateTime: '2026-12-14T19:30',
+        ceremonyLabel: 'Shubh Vivah & Pheras',
+        receptionDate: 'Monday, 15 December 2026',
+        receptionTime: '7:30 PM onwards',
+        receptionDress: 'Royal Indian Couture & Heritage Silks',
+        venueName: 'The Oberoi Rajvilas Courtyard',
+        venueAddress: 'Goner Road, Babaji Ka Modh, Jaipur, Rajasthan 302031',
+        mapsUrl: 'https://maps.google.com/?q=The+Oberoi+Rajvilas+Jaipur'
+      },
+      events: [
+        {
+          id: 'ev-1',
+          name: 'Haldi',
+          motif: 'haldi',
+          date: 'Saturday, 13 Dec',
+          time: '10:30 AM',
+          venue: 'Surya Mahal Lawn',
+          dress: 'Marigold Yellows',
+          color: '#d98a1c'
+        },
+        {
+          id: 'ev-2',
+          name: 'Mehendi',
+          motif: 'mehendi',
+          date: 'Saturday, 13 Dec',
+          time: '3:30 PM',
+          venue: 'Champa Verandah',
+          dress: 'Emerald & Moss Greens',
+          color: '#1e6b4f'
+        },
+        {
+          id: 'ev-3',
+          name: 'Sangeet',
+          motif: 'sangeet',
+          date: 'Sunday, 14 Dec',
+          time: '7:00 PM',
+          venue: 'Grand Durbar Pavilion',
+          dress: 'Jewel-Toned Glamour',
+          color: '#8f294d'
+        },
+        {
+          id: 'ev-4',
+          name: 'Shubh Vivah',
+          motif: 'pheras',
+          date: 'Monday, 15 Dec',
+          time: '5:30 PM',
+          venue: 'Sacred Banyan Mandap',
+          dress: 'Traditional Ivory & Gold',
+          color: '#b8892f'
+        }
+      ],
+      story: [
+        {
+          id: 'st-1',
+          title: 'First Coffee in Udaipur',
+          tag: 'Autumn 2022',
+          caption: 'A rain-washed terrace overlooking Lake Pichola turned twenty minutes of conversation into four effortless hours.',
+          motif: 'coffee',
+          imageUrl: ''
+        },
+        {
+          id: 'st-2',
+          title: 'Sunrise Above Mussoorie',
+          tag: 'Winter 2023',
+          caption: 'Wrapped in woollen shawls among mist-covered cedars, we realised home was wherever we stood side by side.',
+          motif: 'mountain',
+          imageUrl: ''
+        },
+        {
+          id: 'st-3',
+          title: 'Under Jaipur Starlight',
+          tag: 'Spring 2025',
+          caption: 'Surrounded by jasmine garlands and candlelight, one whispered yes began our forever.',
+          motif: 'proposal',
+          imageUrl: ''
+        }
+      ]
+    };
+  }
+
+  function escHtml(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeHex(val, fallback) {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim()) ? val.trim() : fallback;
+  }
+
+  function safeUrl(url, allowDataImage) {
+    if (typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (allowDataImage && /^data:image\/(jpeg|jpg|png|webp|gif);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return '';
+  }
+
+  function adjustHex(hex, amount) {
+    const clean = safeHex(hex, '#084c3e').slice(1);
+    const num = parseInt(clean, 16);
+    const clamp = (n) => Math.max(0, Math.min(255, n));
+    const r = clamp(((num >> 16) & 255) + amount);
+    const g = clamp(((num >> 8) & 255) + amount);
+    const b = clamp((num & 255) + amount);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = safeHex(hex, '#084c3e').slice(1);
+    const num = parseInt(clean, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function getMonogram(groom, bride) {
+    const g = String(groom || 'A').trim().charAt(0).toUpperCase() || 'A';
+    const b = String(bride || 'A').trim().charAt(0).toUpperCase() || 'A';
+    return `${g} & ${b}`;
+  }
+
+  function parseScheduleParts(dtStr) {
+    const parsed = new Date(dtStr || '2026-12-14T19:30');
+    const valid = !Number.isNaN(parsed.getTime());
+    const d = valid ? parsed : new Date('2026-12-14T19:30');
+    const dayNum = String(d.getDate()).padStart(2, '0');
+    const monthStr = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
+    const timeStr = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+    return {
+      iso: d.toISOString(),
+      dayNum,
+      monthStr,
+      weekday,
+      timeStr
+    };
+  }
+
+  function buildCalendarHref(state) {
+    const parsed = new Date(state.schedule.ceremonyDateTime || '2026-12-14T19:30');
+    const d = Number.isNaN(parsed.getTime()) ? new Date('2026-12-14T19:30') : parsed;
+    const end = new Date(d.getTime() + 3 * 3600 * 1000);
+    const fmt = (dt) => dt.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+    const title = encodeURIComponent(`${state.couple.groom} & ${state.couple.bride} — ${state.schedule.ceremonyLabel || 'Wedding'}`);
+    const details = encodeURIComponent(state.couple.inviteLine || 'Wedding Celebration');
+    const loc = encodeURIComponent(`${state.schedule.venueName}, ${state.schedule.venueAddress}`);
+    return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${fmt(d)}/${fmt(end)}&details=${details}&location=${loc}`;
+  }
+
+  function renderCrestSVG(crestId, groom, bride) {
+    const mono = escHtml(getMonogram(groom, bride));
+    switch (crestId) {
+      case 'om':
+        return `<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+          <circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="1" opacity=".45"/>
+          <circle cx="32" cy="32" r="23" fill="none" stroke="currentColor" stroke-width="1.3"/>
+          <path d="M32 6l2.2 3.4h-4.4zM32 58l2.2-3.4h-4.4zM6 32l3.4-2.2v4.4zM58 32l-3.4-2.2v4.4z" fill="currentColor" opacity=".75"/>
+          <text x="32" y="40" text-anchor="middle" font-size="25" font-family="'Cormorant Garamond', Georgia, serif" fill="currentColor">ॐ</text>
+        </svg>`;
+      case 'lotus':
+        return `<svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M32 10c5 8 7 15 0 26-7-11-5-18 0-26z" fill="currentColor" fill-opacity=".12"/>
+          <path d="M32 36C21 31 15 22 14 14c7 2 14 8 18 22z"/>
+          <path d="M32 36c11-5 17-14 18-22-7 2-14 8-18 22z"/>
+          <path d="M32 38c-12-1-20-6-24-13 6 0 14 3 24 13z"/>
+          <path d="M32 38c12-1 20-6 24-13-6 0-14 3-24 13z"/>
+          <path d="M16 44c9 5 23 5 32 0"/>
+          <circle cx="32" cy="49" r="2.2" fill="currentColor"/>
+        </svg>`;
+      case 'mandala':
+        return `<svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+          <circle cx="32" cy="32" r="25" stroke-dasharray="3 2"/>
+          <circle cx="32" cy="32" r="18"/>
+          <circle cx="32" cy="32" r="7" fill="currentColor" fill-opacity=".14"/>
+          <path d="M32 7c4 7 4 11 0 18-4-7-4-11 0-18zM32 57c4-7 4-11 0-18-4 7-4 11 0 18zM7 32c7-4 11-4 18 0-7 4-11 4-18 0zM57 32c-7-4-11-4-18 0 7 4 11 4 18 0z"/>
+          <path d="M14 14c7 3 10 6 13 13-7-3-10-6-13-13zM50 50c-7-3-10-6-13-13 7 3 10 6 13 13zM50 14c-3 7-6 10-13 13 3-7 6-10 13-13zM14 50c3-7 6-10 13-13-3 7-6 10-13 13z"/>
+        </svg>`;
+      case 'rings':
+        return `<svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="25" cy="35" r="13"/>
+          <circle cx="39" cy="35" r="13"/>
+          <polygon points="32,12 36,18 32,23 28,18" fill="currentColor" fill-opacity=".18"/>
+          <path d="M23 15l2 2M41 15l-2 2M32 7v3" stroke-linecap="round"/>
+        </svg>`;
+      case 'monogram':
+      default:
+        return `<svg viewBox="0 0 80 60" width="60" height="45" fill="none" stroke="currentColor" aria-hidden="true">
+          <ellipse cx="40" cy="30" rx="34" ry="24" stroke-width="1.2"/>
+          <ellipse cx="40" cy="30" rx="30" ry="20" stroke-width=".75" stroke-dasharray="2 2"/>
+          <path d="M40 3l2 4h-4zM40 57l2-4h-4z" fill="currentColor"/>
+          <text x="40" y="36" text-anchor="middle" font-size="18" font-family="'Cinzel', Georgia, serif" font-weight="600" fill="currentColor" stroke="none" letter-spacing="1.5">${mono}</text>
+        </svg>`;
+    }
+  }
+
+  function renderEventIllustrationSVG(motif, color) {
+    const col = safeHex(color, '#b8892f');
+    switch (motif) {
+      case 'haldi':
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M55 16c4 7 4 12 0 17-4-5-4-10 0-17z" fill="#e69d24" fill-opacity=".28" stroke="#d97706"/>
+          <path d="M35 44c0-6 9-11 20-11s20 5 20 11H35z" fill="${col}" fill-opacity=".1"/>
+          <path d="M26 50c4 15 16 24 29 24s25-9 29-24H26z" fill="${col}" fill-opacity=".14"/>
+          <ellipse cx="55" cy="50" rx="29" ry="6"/>
+          <circle cx="34" cy="79" r="6" fill="#eab308" fill-opacity=".22"/>
+          <circle cx="55" cy="83" r="7" fill="#eab308" fill-opacity=".25"/>
+          <circle cx="76" cy="79" r="6" fill="#eab308" fill-opacity=".22"/>
+          <path d="M44 80h22" stroke-dasharray="2 2"/>
+        </svg>`;
+      case 'mehendi':
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M55 16c18 2 28 19 23 39-4 17-19 28-33 25-11-2-17-12-13-22 3-8 12-11 18-6 5 4 4 12-2 15-4 2-9 0-9-4" fill="${col}" fill-opacity=".12"/>
+          <path d="M55 16c-9 6-14 15-12 24"/>
+          <circle cx="57" cy="36" r="4.5"/>
+          <path d="M68 30l4-6M73 41l7-3M30 48l-7-3M34 33l-5-6"/>
+          <path d="M40 85c10 4 22 4 32 0"/>
+        </svg>`;
+      case 'sangeet':
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="28" cy="58" rx="9" ry="18" fill="${col}" fill-opacity=".14"/>
+          <ellipse cx="82" cy="58" rx="9" ry="18" fill="${col}" fill-opacity=".14"/>
+          <path d="M28 40c18-6 36-6 54 0M28 76c18 6 36 6 54 0"/>
+          <path d="M36 40l12 35M48 40l12 35M60 40l12 35M72 40L60 75M60 40L48 75M48 40L36 75" opacity=".7"/>
+          <path d="M45 26v-11l14-3v11"/>
+          <circle cx="42" cy="27" r="3.2" fill="${col}"/>
+          <circle cx="56" cy="24" r="3.2" fill="${col}"/>
+        </svg>`;
+      case 'pheras':
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 82V36c0-10 16-14 33-24 17 10 33 14 33 24v46"/>
+          <path d="M30 82V42c8-6 17-9 25-9s17 3 25 9v40" opacity=".7"/>
+          <path d="M55 46c6 8 6 15 0 21-6-6-6-13 0-21z" fill="#e67e22" fill-opacity=".28" stroke="#d97706"/>
+          <path d="M41 72h28l-4 10H45z" fill="${col}" fill-opacity=".16"/>
+          <path d="M22 36c11 6 22 6 33 0 11 6 22 6 33 0"/>
+        </svg>`;
+      case 'reception':
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M55 10v10M35 28c10-6 30-6 40 0M25 38c18-6 42-6 60 0"/>
+          <path d="M35 28v10M55 20v16M75 28v10"/>
+          <circle cx="25" cy="43" r="2.2" fill="${col}"/><circle cx="55" cy="41" r="2.5" fill="${col}"/><circle cx="85" cy="43" r="2.2" fill="${col}"/>
+          <path d="M40 53h11l-2 15a4 4 0 0 1-7 0zM61 53h11l-2 15a4 4 0 0 1-7 0z" fill="${col}" fill-opacity=".14"/>
+          <path d="M45.5 72v12M40 84h11M66.5 72v12M61 84h11"/>
+        </svg>`;
+      case 'ring':
+      default:
+        return `<svg viewBox="0 0 110 100" width="84" height="76" fill="none" stroke="${col}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="55" cy="58" r="20"/>
+          <circle cx="55" cy="58" r="15.5" stroke-dasharray="2 2" opacity=".7"/>
+          <polygon points="55,18 67,29 55,39 43,29" fill="${col}" fill-opacity=".18"/>
+          <path d="M43 29h24M49 18l-3 11 9 10 9-10-3-11"/>
+          <path d="M34 23l3 3M76 23l-3 3M55 9v5"/>
+        </svg>`;
+    }
+  }
+
+  function renderStoryIllustrationSVG(motif, goldHex, primaryHex) {
+    const g = safeHex(goldHex, '#b8892f');
+    const p = safeHex(primaryHex, '#084c3e');
+    switch (motif) {
+      case 'coffee':
+        return `<svg viewBox="0 0 130 110" width="106" height="90" fill="none" stroke="${g}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M34 55h28v16a14 14 0 0 1-28 0V55z" fill="${p}" fill-opacity=".12"/>
+          <path d="M62 59h5a5 5 0 0 1 0 10h-5"/>
+          <path d="M68 55h28v16a14 14 0 0 1-28 0V55z" fill="${g}" fill-opacity=".14"/>
+          <path d="M96 59h5a5 5 0 0 1 0 10h-5"/>
+          <path d="M24 85h82"/>
+          <path d="M47 45c0-6 5-6 5-12M79 45c0-6 5-6 5-12"/>
+          <path d="M65 28c-4-5-11-3-11 3 0 5 11 11 11 11s11-6 11-11c0-6-7-8-11-3z" fill="#d8a7a0" fill-opacity=".38" stroke="${p}"/>
+        </svg>`;
+      case 'mountain':
+        return `<svg viewBox="0 0 130 110" width="106" height="90" fill="none" stroke="${g}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="65" cy="34" r="12" fill="${g}" fill-opacity=".2"/>
+          <path d="M18 82l28-36 18 22 16-28 32 42H18z" fill="${p}" fill-opacity=".12"/>
+          <path d="M36 59l10 6 8-7M72 54l8 5 9-6"/>
+          <path d="M16 82h98"/>
+        </svg>`;
+      case 'proposal':
+        return `<svg viewBox="0 0 130 110" width="106" height="90" fill="none" stroke="${g}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M34 86V48c0-18 14-29 31-35 17 6 31 17 31 35v38" opacity=".65"/>
+          <circle cx="65" cy="60" r="13"/>
+          <polygon points="65,36 73,44 65,51 57,44" fill="${g}" fill-opacity=".24"/>
+          <path d="M46 28l3 2M84 28l-3 2M65 18v4"/>
+          <path d="M26 86h78"/>
+        </svg>`;
+      case 'promise':
+        return `<svg viewBox="0 0 130 110" width="106" height="90" fill="none" stroke="${g}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="52" cy="54" r="20" fill="${p}" fill-opacity=".1"/>
+          <circle cx="78" cy="54" r="20" fill="${g}" fill-opacity=".12"/>
+          <path d="M65 38c6 9 6 23 0 32-6-9-6-23 0-32z" fill="#d8a7a0" fill-opacity=".35"/>
+          <path d="M28 84c22-6 52-6 74 0"/>
+        </svg>`;
+      case 'lantern':
+      default:
+        return `<svg viewBox="0 0 130 110" width="106" height="90" fill="none" stroke="${g}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M40 28h18l-3 24H43z" fill="${g}" fill-opacity=".22"/>
+          <ellipse cx="49" cy="28" rx="9" ry="3"/>
+          <path d="M72 38h20l-4 26H76z" fill="${p}" fill-opacity=".16"/>
+          <ellipse cx="82" cy="38" rx="10" ry="3"/>
+          <path d="M24 84c18-5 64-5 82 0" opacity=".75"/>
+          <path d="M32 92c14-3 52-3 66 0" opacity=".45"/>
+        </svg>`;
+    }
+  }
+
+  function buildInvitationHTML(rawState, options = { mode: 'export' }) {
+    const state = rawState || createDefaultState();
+    const isPreview = options && options.mode === 'preview';
+    const primary = safeHex(state.theme?.primary, '#084c3e');
+    const primaryDeep = adjustHex(primary, -22);
+    const gold = safeHex(state.theme?.gold, '#b8892f');
+    const goldSoft = adjustHex(gold, 42);
+    const ivory = safeHex(state.theme?.paper, '#fbf7ee');
+    const rose = safeHex(state.theme?.rose, '#d8a7a0');
+
+    const groom = escHtml(state.couple?.groom || 'Aarav');
+    const bride = escHtml(state.couple?.bride || 'Ananya');
+    const groomParents = escHtml(state.couple?.groomParents || '');
+    const brideParents = escHtml(state.couple?.brideParents || '');
+    const eyebrow = escHtml(state.couple?.eyebrow || '');
+    const inviteLine = escHtml(state.couple?.inviteLine || '');
+    const signoff = escHtml(state.couple?.signoff || '');
+    const songUrl = safeUrl(state.couple?.songUrl, false);
+
+    const sched = parseScheduleParts(state.schedule?.ceremonyDateTime);
+    const ceremonyLabel = escHtml(state.schedule?.ceremonyLabel || 'Shubh Vivah');
+    const recDate = escHtml(state.schedule?.receptionDate || '');
+    const recTime = escHtml(state.schedule?.receptionTime || '');
+    const recDress = escHtml(state.schedule?.receptionDress || '');
+    const venueName = escHtml(state.schedule?.venueName || '');
+    const venueAddress = escHtml(state.schedule?.venueAddress || '');
+    const mapsUrl = safeUrl(state.schedule?.mapsUrl, false) || 'https://maps.google.com';
+    const calUrl = buildCalendarHref(state);
+
+    const toggles = state.toggles || {};
+    const showIntro = toggles.introBox !== false;
+    const showMarble = toggles.marble !== false;
+    const showFlorals = toggles.florals !== false;
+    const showLanterns = toggles.lanterns !== false;
+    const showPetals = toggles.petals !== false;
+
+    const crestMarkup = renderCrestSVG(state.crest, state.couple?.groom, state.couple?.bride);
+
+    const eventsHTML = (state.events || []).map((ev, idx) => `
+      <article class="card" data-idx="${idx}" aria-label="${escHtml(ev.name)} ceremony">
+        <div class="card-arch">
+          <div class="card-motif">${renderEventIllustrationSVG(ev.motif, ev.color || gold)}</div>
+          <h3 class="card-title">${escHtml(ev.name)}</h3>
+          <div class="card-meta">${escHtml(ev.date)} &bull; ${escHtml(ev.time)}</div>
+          <div class="card-venue">${escHtml(ev.venue)}</div>
+          ${ev.dress ? `<div class="card-dress">${escHtml(ev.dress)}</div>` : ''}
+        </div>
+      </article>
+    `).join('');
+
+    const eventsDotsHTML = (state.events || []).map((_, idx) => `
+      <button type="button" class="dot${idx === 0 ? ' on' : ''}" data-dot="${idx}" aria-label="Show event ${idx + 1}" aria-current="${idx === 0 ? 'true' : 'false'}"></button>
+    `).join('');
+
+    const storyHTML = (state.story || []).map((st, idx) => {
+      const imgSrc = safeUrl(st.imageUrl, true);
+      const visual = imgSrc
+        ? `<div class="story-photo-wrap"><img src="${escHtml(imgSrc)}" alt="${escHtml(st.title)}" class="story-photo" loading="lazy"></div>`
+        : `<div class="card-motif">${renderStoryIllustrationSVG(st.motif, gold, primary)}</div>`;
+      return `
+        <article class="card story-card" data-idx="${idx}" aria-label="${escHtml(st.title)}">
+          <div class="card-arch">
+            ${visual}
+            ${st.tag ? `<div class="story-tag">${escHtml(st.tag)}</div>` : ''}
+            <h3 class="card-title">${escHtml(st.title)}</h3>
+            <p class="story-cap">${escHtml(st.caption)}</p>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    const storyDotsHTML = (state.story || []).map((_, idx) => `
+      <button type="button" class="dot${idx === 0 ? ' on' : ''}" data-dot="${idx}" aria-label="Show story slide ${idx + 1}" aria-current="${idx === 0 ? 'true' : 'false'}"></button>
+    `).join('');
+
+    const splitStagger = (word) => {
+      const chars = Array.from(String(word || ''));
+      return chars.map((ch, i) => `<span style="animation-delay:${(0.18 + i * 0.045).toFixed(2)}s">${escHtml(ch === ' ' ? '\u00A0' : ch)}</span>`).join('');
+    };
+
+    const embeddedStateJSON = JSON.stringify({
+      primary,
+      gold,
+      ivory,
+      rose,
+      crest: state.crest,
+      toggles: state.toggles,
+      ceremonyIso: sched.iso,
+      events: state.events,
+      story: state.story
+    }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${groom} &amp; ${bride} — Wedding Invitation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --em: ${primary};
+    --em-deep: ${primaryDeep};
+    --em-soft: ${hexToRgba(primary, 0.12)};
+    --gold: ${gold};
+    --gold-soft: ${goldSoft};
+    --ivory: ${ivory};
+    --rose: ${rose};
+    --ink: #2b2a26;
+    --ink-soft: #595347;
+  }
+
+  * { box-sizing: border-box; }
+  html {
+    scroll-behavior: smooth;
+    background: var(--ivory);
+  }
+  body {
+    margin: 0;
+    background: var(--ivory);
+    color: var(--ink);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible, a:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .serif { font-family: 'Cormorant Garamond', Georgia, serif; }
+  .display { font-family: 'Cinzel', Georgia, serif; }
+
+  /* Subtle Carrara Marble Veining Layer */
+  .marble-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: ${showMarble ? '0.52' : '0'};
+    transition: opacity 0.35s ease;
+    background:
+      radial-gradient(ellipse at 18% 15%, rgba(255,255,255,0.85) 0%, transparent 55%),
+      radial-gradient(ellipse at 85% 78%, rgba(216,167,160,0.16) 0%, transparent 55%),
+      radial-gradient(ellipse at 50% 45%, rgba(184,137,47,0.06) 0%, transparent 62%);
+  }
+
+  .marble-svg {
+    width: 100%;
+    height: 100%;
+    opacity: 0.22;
+  }
+
+  /* Fixed Corner Botanical Jasmine & Damask Rose Florals */
+  .florals-layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 6;
+    display: ${showFlorals ? 'block' : 'none'};
+  }
+
+  .fix-fl {
+    position: absolute;
+    width: clamp(98px, 24vw, 152px);
+    height: auto;
+    opacity: 0.88;
+    filter: drop-shadow(0 6px 12px rgba(43, 42, 38, 0.08));
+    will-change: transform;
+    transition: transform 0.2s linear;
+  }
+
+  .c-tl { top: -8px; left: -10px; }
+  .c-tr { top: -8px; right: -10px; transform: scaleX(-1); }
+  .c-bl { bottom: -8px; left: -10px; transform: scaleY(-1); }
+  .c-br { bottom: -8px; right: -10px; transform: scale(-1); }
+
+  @keyframes sway {
+    0%, 100% { rotate: 0deg; }
+    50% { rotate: 2.2deg; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sway { animation: sway 7.5s ease-in-out infinite; }
+    @supports ((animation-timeline: view()) and (animation-range: entry)) {
+      .par-tl { animation: parLift linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
+    }
+  }
+
+  /* Hanging Ambient Gold Lanterns */
+  .lanterns-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 7;
+    pointer-events: none;
+    display: ${showLanterns ? 'flex' : 'none'};
+    justify-content: space-between;
+    padding: 0 18px;
+  }
+
+  .lant {
+    transform-origin: top center;
+    will-change: transform;
+    filter: drop-shadow(0 8px 14px rgba(184, 137, 47, 0.24));
+    transition: transform 0.18s ease-out;
+  }
+
+  /* 3D Emerald & Gold Keepsake Box Intro */
+  #intro {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: ${showIntro ? 'flex' : 'none'};
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 24px;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(216, 167, 160, 0.24) 0%, transparent 55%),
+      linear-gradient(165deg, var(--ivory) 0%, #f3ead8 100%);
+    transition: opacity 0.85s ease, visibility 0.85s ease;
+  }
+
+  #intro.done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .box-stage {
+    position: relative;
+    width: 246px;
+    height: 196px;
+    perspective: 1100px;
+    display: grid;
+    place-items: center;
+  }
+
+  .box-glow {
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(212, 175, 99, 0.65) 0%, transparent 66%);
+    opacity: 0;
+    transform: scale(0.7);
+    transition: opacity 0.7s ease, transform 0.9s ease;
+    pointer-events: none;
+  }
+
+  #intro.go .box-glow {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+
+  .box3d {
+    position: relative;
+    width: 210px;
+    height: 146px;
+    transform-style: preserve-3d;
+    transform: rotateX(48deg) rotateZ(-10deg);
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #intro.go .box3d {
+    transform: rotateX(34deg) rotateZ(-3deg) translateY(12px);
+  }
+
+  .box-face {
+    position: absolute;
+    backface-visibility: hidden;
+  }
+
+  .box-bottom {
+    inset: 0;
+    background: linear-gradient(135deg, var(--em), var(--em-deep));
+    border: 1.5px solid var(--gold);
+    border-radius: 8px;
+    transform: translateZ(0px);
+    box-shadow: 0 28px 46px rgba(18, 28, 24, 0.32);
+  }
+
+  .box-inner-card {
+    position: absolute;
+    inset: 12px;
+    border-radius: 5px;
+    background: linear-gradient(145deg, var(--ivory), #efe3cb);
+    border: 1px solid var(--gold);
+    transform: translateZ(14px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px;
+    transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s;
+  }
+
+  #intro.go .box-inner-card {
+    transform: translateZ(62px) translateY(-10px);
+  }
+
+  .box-inner-card span {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--em);
+  }
+
+  .box-front {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 28px;
+    background: linear-gradient(180deg, var(--em), var(--em-deep));
+    border: 1px solid var(--gold);
+    transform-origin: bottom;
+    transform: rotateX(-90deg);
+  }
+
+  .box-right {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 28px;
+    background: linear-gradient(180deg, var(--em-deep), #04251e);
+    border: 1px solid var(--gold);
+    transform-origin: right;
+    transform: rotateY(90deg);
+  }
+
+  .box-lid {
+    position: absolute;
+    inset: -2px;
+    border-radius: 9px;
+    background: linear-gradient(145deg, var(--em), var(--em-deep));
+    border: 1.5px solid var(--gold);
+    transform-origin: top center;
+    transform: translateZ(28px) rotateX(0deg);
+    transition: transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+  }
+
+  #intro.go .box-lid {
+    transform: translateZ(28px) rotateX(118deg);
+  }
+
+  .lid-pattern {
+    position: absolute;
+    inset: 6px;
+    border: 1px solid rgba(212, 175, 99, 0.65);
+    border-radius: 5px;
+    pointer-events: none;
+    opacity: 0.9;
+  }
+
+  .emb-seal {
+    position: relative;
+    z-index: 2;
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #f5df9c, var(--gold) 58%, #875e15 100%);
+    border: 2px solid #fff3cf;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), inset 0 1px 4px rgba(255, 255, 255, 0.7);
+    display: grid;
+    place-items: center;
+    color: #241b0a;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .tap-btn {
+    min-height: 40px;
+    padding: 9px 22px;
+    border-radius: 999px;
+    border: 1px solid var(--gold);
+    background: var(--em);
+    color: var(--ivory);
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 10px 24px var(--em-soft);
+    transition: transform 0.2s ease, background 0.2s ease;
+  }
+
+  .tap-btn:hover { transform: translateY(-2px); background: var(--em-deep); }
+
+  /* Floating Song Link Pill */
+  .song-pill {
+    position: fixed;
+    bottom: 14px;
+    right: 14px;
+    z-index: 22;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(251, 247, 238, 0.92);
+    border: 1px solid var(--gold);
+    color: var(--em);
+    font-size: 11px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+    backdrop-filter: blur(6px);
+  }
+
+  .song-pill[hidden] { display: none; }
+
+  /* Main Container */
+  main.card-wrap {
+    position: relative;
+    z-index: 2;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+  }
+
+  section.sec {
+    position: relative;
+    margin-bottom: 42px;
+    scroll-margin-top: 20px;
+  }
+
+  /* Reveal Transitions */
+  .rv {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity 0.75s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .rv.in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rv { opacity: 1; transform: none; transition: none; }
+    .sway { animation: none !important; }
+  }
+
+  /* SECTION 2: Mughal Jharokha Hero Cover */
+  .hero-arch {
+    position: relative;
+    padding: 54px 24px 36px;
+    text-align: center;
+    border-radius: 210px 210px 22px 22px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.75) 0%, rgba(251, 247, 238, 0.94) 100%);
+    border: 1.5px solid var(--gold);
+    box-shadow:
+      0 22px 48px rgba(43, 42, 38, 0.08),
+      inset 0 0 0 6px rgba(251, 247, 238, 0.9),
+      inset 0 0 0 7px rgba(184, 137, 47, 0.45);
+    overflow: hidden;
+  }
+
+  .hero-aura {
+    position: absolute;
+    inset: -15%;
+    background:
+      radial-gradient(circle at 50% 30%, rgba(216, 167, 160, 0.32) 0%, transparent 56%),
+      radial-gradient(circle at 25% 75%, rgba(184, 137, 47, 0.14) 0%, transparent 50%);
+    filter: blur(26px);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero-aura { animation: auraPulse 9s ease-in-out infinite alternate; }
+    @keyframes auraPulse {
+      from { transform: scale(1) translateY(0); opacity: 0.75; }
+      to { transform: scale(1.08) translateY(-6px); opacity: 1; }
+    }
+  }
+
+  .hero-inner {
+    position: relative;
+    z-index: 2;
+  }
+
+  .crest-box {
+    color: var(--gold);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+
+  .eyebrow {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--em);
+    margin: 6px 0 18px;
+  }
+
+  h1.couple-title {
+    margin: 0;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(38px, 9.5vw, 52px);
+    line-height: 1.08;
+    color: var(--em);
+  }
+
+  .nm-word span {
+    display: inline-block;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .nm-word span {
+      opacity: 0;
+      filter: blur(6px);
+      transform: translateY(10px);
+      animation: blurReveal 0.7s ease forwards;
+    }
+    @keyframes blurReveal {
+      to { opacity: 1; filter: blur(0); transform: translateY(0); }
+    }
+  }
+
+  .amp {
+    display: block;
+    font-style: italic;
+    font-size: 28px;
+    color: var(--gold);
+    margin: 4px 0;
+    font-weight: 400;
+  }
+
+  .parents-block {
+    margin: 18px auto 16px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--ink-soft);
+    max-width: 340px;
+  }
+
+  .parents-block p { margin: 2px 0; }
+
+  .gold-divider {
+    width: 110px;
+    height: 1px;
+    margin: 14px auto;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  }
+
+  .invite-line {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-size: 17px;
+    line-height: 1.48;
+    color: var(--ink);
+    max-width: 320px;
+    margin: 0 auto 18px;
+  }
+
+  .scroll-cue {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(184, 137, 47, 0.45);
+    color: var(--gold);
+    text-decoration: none;
+  }
+
+  /* Section Headings */
+  .sec-head {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+
+  .sec-kicker {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin: 0 0 4px;
+  }
+
+  h2.sec-title {
+    margin: 0;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 31px;
+    font-weight: 600;
+    color: var(--em);
+  }
+
+  /* SECTION 3: Pull-to-Reveal Silk Scroll */
+  .rod-wrap {
+    position: relative;
+    max-width: 360px;
+    margin: 0 auto;
+    padding-top: 12px;
+  }
+
+  .rod-bar {
+    position: relative;
+    height: 14px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #f3dc97 0%, var(--gold) 55%, #7e5714 100%);
+    box-shadow: 0 6px 14px rgba(43, 42, 38, 0.22);
+    z-index: 5;
+  }
+
+  .rod-bar::before, .rod-bar::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff0bd, var(--gold) 65%, #714d10 100%);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .rod-bar::before { left: -8px; }
+  .rod-bar::after { right: -8px; }
+
+  .scroll-paper {
+    position: relative;
+    margin: -4px 12px 0;
+    padding: 34px 20px 26px;
+    border-radius: 0 0 18px 18px;
+    background: linear-gradient(180deg, #fffdf8 0%, var(--ivory) 100%);
+    border: 1.5px solid var(--gold);
+    border-top: none;
+    text-align: center;
+    box-shadow: 0 18px 36px rgba(43, 42, 38, 0.09);
+    overflow: hidden;
+  }
+
+  .silk-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    background:
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 4px, transparent 4px 10px),
+      linear-gradient(165deg, var(--em) 0%, var(--em-deep) 100%);
+    border-bottom: 3px solid var(--gold);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: var(--ivory);
+    transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  }
+
+  .rod-wrap.open .silk-cover {
+    transform: translateY(102%);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .silk-title {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+    margin: 0 0 6px;
+  }
+
+  .silk-sub {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-size: 16px;
+    opacity: 0.9;
+    margin: 0 0 14px;
+  }
+
+  .tassel-btn {
+    touch-action: none;
+    user-select: none;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    background: transparent;
+    border: none;
+    color: var(--gold-soft);
+    cursor: grab;
+    padding: 6px 14px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .tassel-btn:active { cursor: grabbing; }
+
+  .tassel-cord {
+    width: 3px;
+    height: 22px;
+    background: linear-gradient(var(--gold-soft), var(--gold));
+    border-radius: 2px;
+  }
+
+  .tassel-knot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffeebb, var(--gold));
+    border: 1px solid #fff5d4;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  }
+
+  .tassel-fringe {
+    width: 24px;
+    height: 26px;
+    border-radius: 4px 4px 12px 12px;
+    background: repeating-linear-gradient(90deg, var(--gold-soft) 0 2px, var(--gold) 2px 4px);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.3);
+  }
+
+  .tassel-hint {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .tassel-btn { animation: tasselBob 2.2s ease-in-out infinite; }
+    @keyframes tasselBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(5px); }
+    }
+  }
+
+  .date-kicker {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+
+  .date-day {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--em);
+  }
+
+  .date-month {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 2px;
+  }
+
+  .date-time {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-top: 4px;
+  }
+
+  .countdown {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 18px 0;
+  }
+
+  .cd-box {
+    padding: 8px 4px;
+    border-radius: 10px;
+    background: rgba(184, 137, 47, 0.08);
+    border: 1px solid rgba(184, 137, 47, 0.28);
+  }
+
+  .cd-num {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--em);
+  }
+
+  .cd-lbl {
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .cal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--em);
+    color: var(--ivory);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    border: 1px solid var(--gold);
+  }
+
+  /* SECTION 4: 3D Perspective Arch Carousels */
+  .car-shell {
+    position: relative;
+  }
+
+  .car-stage {
+    position: relative;
+    height: 330px;
+    perspective: 1100px;
+    touch-action: pan-y;
+    overflow: hidden;
+  }
+
+  .card {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    width: 246px;
+    height: 300px;
+    margin-left: -123px;
+    border-radius: 124px 124px 16px 16px;
+    background: linear-gradient(180deg, #fffdf9 0%, var(--ivory) 100%);
+    border: 1.5px solid var(--gold);
+    padding: 10px;
+    box-shadow: 0 18px 34px rgba(43, 42, 38, 0.11);
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+    cursor: grab;
+    user-select: none;
+  }
+
+  .card-arch {
+    width: 100%;
+    height: 100%;
+    border-radius: 116px 116px 12px 12px;
+    border: 1px solid rgba(184, 137, 47, 0.42);
+    padding: 20px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .card-motif {
+    margin-bottom: 6px;
+    flex-shrink: 0;
+  }
+
+  .story-photo-wrap {
+    width: 136px;
+    height: 132px;
+    border-radius: 70px 70px 10px 10px;
+    overflow: hidden;
+    border: 1.5px solid var(--gold);
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .story-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .card-title {
+    margin: 4px 0;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--em);
+    line-height: 1.12;
+  }
+
+  .story-card .card-title {
+    font-size: 20px;
+  }
+
+  .story-tag {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .story-cap {
+    margin: 4px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-soft);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card-meta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold);
+    margin-bottom: 4px;
+  }
+
+  .card-venue {
+    font-size: 12.5px;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+
+  .card-dress {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(184, 137, 47, 0.1);
+    border: 1px solid rgba(184, 137, 47, 0.3);
+    font-size: 10.5px;
+    color: var(--em);
+  }
+
+  .car-ctrls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 8px;
+  }
+
+  .car-arrow {
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(184, 137, 47, 0.5);
+    background: rgba(255, 255, 255, 0.78);
+    color: var(--em);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: background 0.18s ease, transform 0.15s ease;
+  }
+
+  .car-arrow:hover {
+    background: var(--em);
+    color: var(--ivory);
+  }
+
+  .dots {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .dot {
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+
+  .dot::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(184, 137, 47, 0.35);
+    transition: width 0.25s ease, background 0.25s ease;
+  }
+
+  .dot.on::after {
+    width: 20px;
+    background: var(--em);
+  }
+
+  /* SECTION 5: Grand Reception Velvet Card */
+  .rec-card {
+    position: relative;
+    padding: 40px 24px;
+    border-radius: 24px;
+    background: linear-gradient(155deg, var(--em) 0%, var(--em-deep) 100%);
+    color: var(--ivory);
+    text-align: center;
+    border: 1.5px solid var(--gold);
+    box-shadow:
+      0 24px 50px rgba(8, 46, 36, 0.28),
+      inset 0 0 0 6px rgba(8, 76, 62, 0.55),
+      inset 0 0 0 7px rgba(212, 175, 99, 0.5);
+    overflow: hidden;
+  }
+
+  .rec-rose {
+    position: absolute;
+    width: 84px;
+    height: 84px;
+    opacity: 0.72;
+    transform: scale(0.75) rotate(-12deg);
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+
+  .rec-card.in .rec-rose {
+    transform: scale(1) rotate(0deg);
+  }
+
+  .rec-rose.tl { top: -10px; left: -10px; }
+  .rec-rose.br { bottom: -10px; right: -10px; transform: scale(0.75) rotate(168deg); }
+  .rec-card.in .rec-rose.br { transform: scale(1) rotate(180deg); }
+
+  .rec-kicker {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 10.5px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+    margin: 0 0 6px;
+  }
+
+  .rec-title {
+    margin: 0 0 12px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 34px;
+    font-weight: 600;
+    color: #fffaf0;
+  }
+
+  .rec-detail {
+    font-size: 14px;
+    line-height: 1.6;
+    color: rgba(251, 247, 238, 0.92);
+    margin: 2px 0;
+  }
+
+  .rec-dress {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 175, 99, 0.65);
+    background: rgba(255, 255, 255, 0.06);
+    font-size: 11.5px;
+    color: var(--gold-soft);
+  }
+
+  .sparkles {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .spk {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fff2c2;
+    opacity: 0.25;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .spk { animation: twinkle 3.2s ease-in-out infinite; }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.15; transform: scale(0.8); }
+      50% { opacity: 0.95; transform: scale(1.4); }
+    }
+  }
+
+  /* SECTION 6: Cartographic Route Map & Closing */
+  .map-card {
+    padding: 28px 20px 30px;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #fffdf8 0%, var(--ivory) 100%);
+    border: 1.5px solid var(--gold);
+    text-align: center;
+    box-shadow: 0 20px 44px rgba(43, 42, 38, 0.08);
+  }
+
+  .map-svg-wrap {
+    max-width: 310px;
+    margin: 0 auto 16px;
+    border-radius: 150px 150px 14px 14px;
+    overflow: hidden;
+    border: 1px solid rgba(184, 137, 47, 0.45);
+    background: #f5ecda;
+  }
+
+  .route-path {
+    stroke-dasharray: 420;
+    stroke-dashoffset: 420;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .map-card.in .route-path {
+    stroke-dashoffset: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .route-path { stroke-dashoffset: 0; transition: none; }
+  }
+
+  .venue-name {
+    margin: 0 0 6px;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--em);
+  }
+
+  .venue-addr {
+    margin: 0 auto 16px;
+    max-width: 320px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  .map-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .btn-outline {
+    min-height: 36px;
+    padding: 0 15px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--em);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .closing-footer {
+    text-align: center;
+    padding: 26px 12px 10px;
+  }
+
+  .closing-lanterns {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 12px;
+    color: var(--gold);
+  }
+
+  .closing-signoff {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--em);
+    margin: 0;
+  }
+
+  /* Falling Petals */
+  #petalLayer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+    overflow: hidden;
+  }
+
+  .petal {
+    position: absolute;
+    top: -24px;
+    width: 12px;
+    height: 16px;
+    border-radius: 70% 30% 65% 35%;
+    background: radial-gradient(circle at 35% 30%, #f7d6d0, var(--rose));
+    opacity: 0.88;
+    animation: petalFall linear forwards;
+  }
+
+  @keyframes petalFall {
+    0% { transform: translateY(0) translateX(0) rotate(0deg); opacity: 0.9; }
+    100% { transform: translateY(105vh) translateX(var(--drift, 40px)) rotate(320deg); opacity: 0; }
+  }
+
+  /* Card Toast */
+  #cardToast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translate(-50%, 10px);
+    padding: 9px 16px;
+    border-radius: 999px;
+    background: var(--em);
+    border: 1px solid var(--gold);
+    color: var(--ivory);
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 80;
+  }
+
+  #cardToast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+</style>
+</head>
+<body>
+  <div class="marble-layer" id="marbleLayer" aria-hidden="true">
+    <svg class="marble-svg" viewBox="0 0 600 900" preserveAspectRatio="none">
+      <path d="M-20 120 C120 160, 230 90, 410 170 S570 280, 640 240" fill="none" stroke="rgba(130,118,96,0.28)" stroke-width="1.4"/>
+      <path d="M-10 380 C160 320, 290 470, 450 390 S580 340, 620 420" fill="none" stroke="rgba(184,137,47,0.22)" stroke-width="1"/>
+      <path d="M40 690 C190 620, 310 740, 560 640" fill="none" stroke="rgba(130,118,96,0.24)" stroke-width="1.2"/>
+    </svg>
+  </div>
+
+  <div class="florals-layer" id="floralsLayer" aria-hidden="true">
+    <svg class="fix-fl c-tl sway par-tl" viewBox="0 0 140 140" fill="none">
+      <path d="M6 12C34 20 56 38 78 72M14 48C34 40 50 42 66 56" stroke="#366651" stroke-width="1.5" stroke-linecap="round"/>
+      <ellipse cx="38" cy="24" rx="10" ry="5" transform="rotate(-20 38 24)" fill="#4d7f66" fill-opacity=".35" stroke="#366651"/>
+      <ellipse cx="56" cy="40" rx="9" ry="4.5" transform="rotate(24 56 40)" fill="#4d7f66" fill-opacity=".35" stroke="#366651"/>
+      <circle cx="24" cy="24" r="11" fill="#e6b7b0" stroke="#b8892f" stroke-width="1"/>
+      <circle cx="24" cy="24" r="5" fill="#d38e86"/>
+      <circle cx="48" cy="54" r="8" fill="#fbf7ee" stroke="#b8892f" stroke-width="1"/>
+      <circle cx="48" cy="54" r="2.5" fill="#b8892f"/>
+    </svg>
+    <svg class="fix-fl c-tr sway" viewBox="0 0 140 140" fill="none">
+      <path d="M6 12C34 20 56 38 78 72M14 48C34 40 50 42 66 56" stroke="#366651" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="11" fill="#e6b7b0" stroke="#b8892f" stroke-width="1"/>
+      <circle cx="48" cy="54" r="8" fill="#fbf7ee" stroke="#b8892f" stroke-width="1"/>
+    </svg>
+    <svg class="fix-fl c-bl sway" viewBox="0 0 140 140" fill="none">
+      <path d="M6 12C34 20 56 38 78 72" stroke="#366651" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="10" fill="#e6b7b0" stroke="#b8892f" stroke-width="1"/>
+      <circle cx="48" cy="54" r="7" fill="#fbf7ee" stroke="#b8892f" stroke-width="1"/>
+    </svg>
+    <svg class="fix-fl c-br sway" viewBox="0 0 140 140" fill="none">
+      <path d="M6 12C34 20 56 38 78 72" stroke="#366651" stroke-width="1.5" stroke-linecap="round"/>
+      <circle cx="24" cy="24" r="10" fill="#e6b7b0" stroke="#b8892f" stroke-width="1"/>
+      <circle cx="48" cy="54" r="7" fill="#fbf7ee" stroke="#b8892f" stroke-width="1"/>
+    </svg>
+  </div>
+
+  <div class="lanterns-layer" id="lanternsLayer" aria-hidden="true">
+    <svg class="lant" id="lantL" width="38" height="76" viewBox="0 0 38 76" fill="none" stroke="var(--gold)" stroke-width="1.3">
+      <line x1="19" y1="0" x2="19" y2="26"/>
+      <path d="M12 26h14l4 14-11 22L8 40z" fill="rgba(245,212,120,0.22)"/>
+      <circle cx="19" cy="42" r="3.5" fill="#ffd977" stroke="none"/>
+    </svg>
+    <svg class="lant" id="lantR" width="38" height="68" viewBox="0 0 38 68" fill="none" stroke="var(--gold)" stroke-width="1.3">
+      <line x1="19" y1="0" x2="19" y2="20"/>
+      <path d="M12 20h14l4 14-11 22L8 34z" fill="rgba(245,212,120,0.22)"/>
+      <circle cx="19" cy="36" r="3.5" fill="#ffd977" stroke="none"/>
+    </svg>
+  </div>
+
+  <div id="petalLayer" aria-hidden="true"></div>
+
+  <!-- Section 1: 3D Emerald & Gold Keepsake Box Intro -->
+  <div id="intro" role="dialog" aria-label="Wedding keepsake box invitation cover">
+    <div class="box-stage">
+      <div class="box-glow"></div>
+      <div class="box3d">
+        <div class="box-face box-bottom"></div>
+        <div class="box-face box-front"></div>
+        <div class="box-face box-right"></div>
+        <div class="box-inner-card">
+          <span id="boxInnerNames">${groom} &amp; ${bride}</span>
+        </div>
+        <div class="box-lid" id="boxLid">
+          <svg class="lid-pattern" viewBox="0 0 180 120" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 30L90 0l90 30v60L90 120 0 90z" fill="none" stroke="rgba(212,175,99,0.55)" stroke-width="1"/>
+            <path d="M25 60L90 22l65 38-65 38z" fill="none" stroke="rgba(212,175,99,0.45)" stroke-width="1"/>
+          </svg>
+          <div class="emb-seal" id="boxSeal">${escHtml(getMonogram(state.couple?.groom, state.couple?.bride))}</div>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="tap-btn" id="tapOpenBox">Tap to Unbox Invitation</button>
+  </div>
+
+  <a class="song-pill" id="songLink" href="${escHtml(songUrl || '#')}" target="_blank" rel="noopener noreferrer" ${songUrl ? '' : 'hidden'}>
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    <span>Our Wedding Song</span>
+  </a>
+
+  <main class="card-wrap">
+    <!-- Section 2: Mughal Jharokha Arch Hero Cover -->
+    <section class="sec" id="p1" aria-label="Couple Invitation Cover">
+      <div class="hero-arch">
+        <div class="hero-aura"></div>
+        <div class="hero-inner">
+          <div class="crest-box" id="heroCrest">${crestMarkup}</div>
+          <p class="eyebrow" id="heroEyebrow">${eyebrow}</p>
+          <h1 class="couple-title">
+            <span class="nm-word" id="heroGroom">${splitStagger(state.couple?.groom || 'Aarav')}</span>
+            <span class="amp" aria-hidden="true">&amp;</span>
+            <span class="nm-word" id="heroBride">${splitStagger(state.couple?.bride || 'Ananya')}</span>
+          </h1>
+          <div class="parents-block">
+            <p id="heroGroomParents">${groomParents}</p>
+            <p id="heroBrideParents">${brideParents}</p>
+          </div>
+          <div class="gold-divider" aria-hidden="true"></div>
+          <p class="invite-line" id="heroInviteLine">${inviteLine}</p>
+          <a href="#p2" class="scroll-cue" aria-label="Scroll to wedding date">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Pull-to-Reveal Silk Scroll -->
+    <section class="sec rv" id="p2" aria-label="Save the Date Scroll">
+      <div class="sec-head">
+        <p class="sec-kicker">Save The Date</p>
+        <h2 class="sec-title">The Auspicious Muhurat</h2>
+      </div>
+      <div class="rod-wrap" id="rodWrap">
+        <div class="rod-bar" aria-hidden="true"></div>
+        <div class="scroll-paper">
+          <div class="silk-cover" id="silkCover">
+            <p class="silk-title">Royal Silk Scroll</p>
+            <p class="silk-sub">Pull the gold tassel or tap to unroll</p>
+            <button type="button" class="tassel-btn" id="tasselBtn" aria-label="Pull or tap tassel to reveal wedding date">
+              <span class="tassel-cord" aria-hidden="true"></span>
+              <span class="tassel-knot" aria-hidden="true"></span>
+              <span class="tassel-fringe" aria-hidden="true"></span>
+              <span class="tassel-hint">Pull or Tap</span>
+            </button>
+          </div>
+
+          <div class="date-kicker" id="scrollLabel">${ceremonyLabel}</div>
+          <div class="date-day" id="scrollDay">${escHtml(sched.dayNum)}</div>
+          <div class="date-month" id="scrollMonth">${escHtml(sched.monthStr)}</div>
+          <div class="date-time" id="scrollTime">${escHtml(sched.weekday)} &bull; ${escHtml(sched.timeStr)}</div>
+
+          <div class="countdown" id="countdown" aria-live="off">
+            <div class="cd-box"><div class="cd-num" id="cdD">--</div><div class="cd-lbl">Days</div></div>
+            <div class="cd-box"><div class="cd-num" id="cdH">--</div><div class="cd-lbl">Hrs</div></div>
+            <div class="cd-box"><div class="cd-num" id="cdM">--</div><div class="cd-lbl">Min</div></div>
+            <div class="cd-box"><div class="cd-num" id="cdS">--</div><div class="cd-lbl">Sec</div></div>
+          </div>
+
+          <a class="cal-btn" id="calBtn" href="${escHtml(calUrl)}" target="_blank" rel="noopener noreferrer">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Add to Calendar</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4A: 3D Perspective Arch Carousel — Festivities -->
+    <section class="sec rv" id="p3" aria-label="Wedding Festivities">
+      <div class="sec-head">
+        <p class="sec-kicker">Celebrations</p>
+        <h2 class="sec-title">Sacred Festivities</h2>
+      </div>
+      <div class="car-shell" id="carEvents">
+        <div class="car-stage" id="eventsTrack">
+          ${eventsHTML}
+        </div>
+        <div class="car-ctrls">
+          <button type="button" class="car-arrow" data-dir="-1" aria-label="Previous festivity">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div class="dots" id="eventsDots">${eventsDotsHTML}</div>
+          <button type="button" class="car-arrow" data-dir="1" aria-label="Next festivity">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4B: 3D Perspective Arch Carousel — Our Story -->
+    <section class="sec rv" id="p4" aria-label="Our Story Keepsakes">
+      <div class="sec-head">
+        <p class="sec-kicker">Milestones</p>
+        <h2 class="sec-title">Our Story</h2>
+      </div>
+      <div class="car-shell" id="carStory">
+        <div class="car-stage" id="storyTrack">
+          ${storyHTML}
+        </div>
+        <div class="car-ctrls">
+          <button type="button" class="car-arrow" data-dir="-1" aria-label="Previous story moment">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <div class="dots" id="storyDots">${storyDotsHTML}</div>
+          <button type="button" class="car-arrow" data-dir="1" aria-label="Next story moment">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: Grand Reception Velvet Card -->
+    <section class="sec rv rec-card" id="rec" aria-label="Grand Reception">
+      <div class="sparkles" aria-hidden="true">
+        <span class="spk" style="top:18%;left:14%;animation-delay:.2s"></span>
+        <span class="spk" style="top:24%;right:18%;animation-delay:1.1s"></span>
+        <span class="spk" style="top:72%;left:22%;animation-delay:.7s"></span>
+        <span class="spk" style="top:66%;right:15%;animation-delay:1.8s"></span>
+        <span class="spk" style="top:44%;left:8%;animation-delay:1.4s"></span>
+      </div>
+      <svg class="rec-rose tl" viewBox="0 0 90 90" fill="none" aria-hidden="true">
+        <circle cx="28" cy="28" r="18" fill="#d8a7a0" fill-opacity=".35" stroke="#d4af63"/>
+        <circle cx="28" cy="28" r="9" fill="#d8a7a0" fill-opacity=".55"/>
+        <path d="M40 36c12 4 20 14 24 26" stroke="#8cb69e" stroke-width="1.3"/>
+      </svg>
+      <svg class="rec-rose br" viewBox="0 0 90 90" fill="none" aria-hidden="true">
+        <circle cx="28" cy="28" r="18" fill="#d8a7a0" fill-opacity=".35" stroke="#d4af63"/>
+        <circle cx="28" cy="28" r="9" fill="#d8a7a0" fill-opacity=".55"/>
+      </svg>
+      <p class="rec-kicker">Evening Soir&eacute;e</p>
+      <h2 class="rec-title">The Grand Reception</h2>
+      <p class="rec-detail" id="recDate">${recDate}</p>
+      <p class="rec-detail" id="recTime">${recTime}</p>
+      <p class="rec-detail" id="recVenue">${venueName}</p>
+      <span class="rec-dress" id="recDress">${recDress}</span>
+    </section>
+
+    <!-- Section 6: Cartographic Route Map & Closing -->
+    <section class="sec rv map-card" id="loc" aria-label="Venue and Directions">
+      <div class="sec-head">
+        <p class="sec-kicker">Hospitality &amp; Directions</p>
+        <h2 class="sec-title">Venue &amp; Route</h2>
+      </div>
+      <div class="map-svg-wrap">
+        <svg viewBox="0 0 320 190" style="display:block;width:100%;height:auto" fill="none" role="img" aria-label="Stylized wedding venue route illustration">
+          <rect width="320" height="190" fill="#f5ecda"/>
+          <path d="M0 45h320M0 118h320M75 0v190M195 0v190" stroke="rgba(184,137,47,0.22)" stroke-width="1"/>
+          <path d="M18 158 C88 150, 128 96, 178 104 S245 64, 258 54" class="route-path" stroke="var(--em)" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="258" cy="54" r="14" fill="rgba(184,137,47,0.24)"/>
+          <path d="M258 34c-8 0-14 6-14 14 0 11 14 23 14 23s14-12 14-23c0-8-6-14-14-14z" fill="var(--em)" stroke="var(--gold)" stroke-width="1.6"/>
+          <circle cx="258" cy="48" r="4.5" fill="#fff8e6"/>
+        </svg>
+      </div>
+      <h3 class="venue-name" id="venueName">${venueName}</h3>
+      <p class="venue-addr" id="venueAddr">${venueAddress}</p>
+      <div class="map-actions">
+        <a class="cal-btn" id="dirBtn" href="${escHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer">Get Directions</a>
+        <button type="button" class="btn-outline" id="copyAddrBtn">Copy Address</button>
+      </div>
+    </section>
+
+    <footer class="closing-footer rv">
+      <div class="closing-lanterns" aria-hidden="true">
+        <svg width="20" height="30" viewBox="0 0 24 36" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 2v5M7 7h10l2 9-7 13-7-13z" fill="rgba(184,137,47,0.18)"/></svg>
+        <svg width="24" height="36" viewBox="0 0 24 36" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 2v5M7 7h10l2 9-7 13-7-13z" fill="rgba(184,137,47,0.28)"/></svg>
+        <svg width="20" height="30" viewBox="0 0 24 36" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 2v5M7 7h10l2 9-7 13-7-13z" fill="rgba(184,137,47,0.18)"/></svg>
+      </div>
+      <p class="closing-signoff" id="closingSignoff">${signoff}</p>
+    </footer>
+  </main>
+
+  <div id="cardToast" role="status" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    const INIT = ${embeddedStateJSON};
+    let ceremonyIso = INIT.ceremonyIso;
+    let petalsEnabled = INIT.toggles?.petals !== false;
+
+    const toastEl = document.getElementById('cardToast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function spawnPetals(count) {
+      if (!petalsEnabled || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const layer = document.getElementById('petalLayer');
+      if (!layer) return;
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('span');
+        p.className = 'petal';
+        p.style.left = (Math.random() * 96 + 2) + '%';
+        p.style.setProperty('--drift', ((Math.random() - 0.5) * 90).toFixed(0) + 'px');
+        p.style.animationDuration = (2.8 + Math.random() * 2.4).toFixed(2) + 's';
+        p.style.animationDelay = (Math.random() * 0.6).toFixed(2) + 's';
+        layer.appendChild(p);
+        setTimeout(() => p.remove(), 5800);
+      }
+    }
+
+    // Intro 3D Box Sequence
+    const intro = document.getElementById('intro');
+    const openBox = () => {
+      if (!intro || intro.classList.contains('go')) return;
+      intro.classList.add('go');
+      spawnPetals(18);
+      setTimeout(() => intro.classList.add('done'), 1150);
+    };
+    document.getElementById('tapOpenBox')?.addEventListener('click', openBox);
+    document.getElementById('boxLid')?.addEventListener('click', openBox);
+
+    // Pull-to-Reveal Silk Scroll (Drag + Tap)
+    const rodWrap = document.getElementById('rodWrap');
+    const silkCover = document.getElementById('silkCover');
+    const tasselBtn = document.getElementById('tasselBtn');
+    const unrollScroll = () => {
+      if (!rodWrap || rodWrap.classList.contains('open')) return;
+      rodWrap.classList.add('open');
+      spawnPetals(14);
+    };
+    let dragStartY = null;
+    tasselBtn?.addEventListener('pointerdown', (e) => {
+      dragStartY = e.clientY;
+      tasselBtn.setPointerCapture(e.pointerId);
+    });
+    tasselBtn?.addEventListener('pointermove', (e) => {
+      if (dragStartY === null || !silkCover) return;
+      const dy = Math.max(0, Math.min(90, e.clientY - dragStartY));
+      silkCover.style.transform = 'translateY(' + dy + 'px)';
+      if (dy > 48) {
+        dragStartY = null;
+        silkCover.style.transform = '';
+        unrollScroll();
+      }
+    });
+    tasselBtn?.addEventListener('pointerup', (e) => {
+      if (dragStartY !== null) {
+        const dy = e.clientY - dragStartY;
+        dragStartY = null;
+        if (silkCover) silkCover.style.transform = '';
+        if (Math.abs(dy) < 12) unrollScroll();
+      }
+    });
+    tasselBtn?.addEventListener('click', unrollScroll);
+
+    // Countdown Timer
+    const cdD = document.getElementById('cdD');
+    const cdH = document.getElementById('cdH');
+    const cdM = document.getElementById('cdM');
+    const cdS = document.getElementById('cdS');
+    function tickCountdown() {
+      const target = new Date(ceremonyIso).getTime();
+      const diff = target - Date.now();
+      if (Number.isNaN(target) || diff <= 0) {
+        if (cdD) cdD.textContent = '00';
+        if (cdH) cdH.textContent = '00';
+        if (cdM) cdM.textContent = '00';
+        if (cdS) cdS.textContent = '00';
+        return;
+      }
+      const d = Math.floor(diff / 86400000);
+      const h = Math.floor((diff % 86400000) / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      if (cdD) cdD.textContent = String(d).padStart(2, '0');
+      if (cdH) cdH.textContent = String(h).padStart(2, '0');
+      if (cdM) cdM.textContent = String(m).padStart(2, '0');
+      if (cdS) cdS.textContent = String(s).padStart(2, '0');
+    }
+    tickCountdown();
+    setInterval(tickCountdown, 1000);
+
+    // 3D Perspective Carousel Controller
+    function createCarousel(shellId) {
+      const shell = document.getElementById(shellId);
+      if (!shell) return { refresh() {} };
+      const stage = shell.querySelector('.car-stage');
+      const dotsWrap = shell.querySelector('.dots');
+      let idx = 0;
+
+      function layout() {
+        const cards = Array.from(stage.querySelectorAll('.card'));
+        const dots = Array.from(dotsWrap.querySelectorAll('.dot'));
+        const n = cards.length;
+        if (!n) return;
+        if (idx >= n) idx = n - 1;
+        if (idx < 0) idx = 0;
+        cards.forEach((c, i) => {
+          let offset = i - idx;
+          if (n > 2) {
+            if (offset > n / 2) offset -= n;
+            if (offset < -n / 2) offset += n;
+          }
+          const abs = Math.abs(offset);
+          if (abs > 1) {
+            c.style.opacity = '0';
+            c.style.pointerEvents = 'none';
+            c.style.transform = 'translateX(' + (offset * 145) + 'px) scale(0.72)';
+            c.style.zIndex = '1';
+          } else {
+            c.style.opacity = abs === 0 ? '1' : '0.72';
+            c.style.pointerEvents = 'auto';
+            c.style.zIndex = abs === 0 ? '4' : '2';
+            const tx = offset * 150;
+            const sc = abs === 0 ? 1 : 0.84;
+            const ry = offset * -18;
+            c.style.transform = 'translateX(' + tx + 'px) scale(' + sc + ') rotateY(' + ry + 'deg)';
+          }
+        });
+        dots.forEach((d, i) => {
+          d.classList.toggle('on', i === idx);
+          d.setAttribute('aria-current', i === idx ? 'true' : 'false');
+        });
+      }
+
+      shell.addEventListener('click', (e) => {
+        const arrow = e.target.closest('.car-arrow');
+        if (arrow) {
+          const cards = stage.querySelectorAll('.card');
+          if (!cards.length) return;
+          idx = (idx + Number(arrow.dataset.dir) + cards.length) % cards.length;
+          layout();
+          return;
+        }
+        const dot = e.target.closest('.dot');
+        if (dot) {
+          idx = Number(dot.dataset.dot) || 0;
+          layout();
+        }
+      });
+
+      let startX = null;
+      stage.addEventListener('pointerdown', (e) => { startX = e.clientX; });
+      stage.addEventListener('pointerup', (e) => {
+        if (startX === null) return;
+        const dx = e.clientX - startX;
+        startX = null;
+        const cards = stage.querySelectorAll('.card');
+        if (!cards.length) return;
+        if (dx < -35) { idx = (idx + 1) % cards.length; layout(); }
+        else if (dx > 35) { idx = (idx - 1 + cards.length) % cards.length; layout(); }
+      });
+
+      layout();
+      return { refresh: layout };
+    }
+
+    const carEvents = createCarousel('carEvents');
+    const carStory = createCarousel('carStory');
+
+    // Copy Address
+    document.getElementById('copyAddrBtn')?.addEventListener('click', async () => {
+      const name = document.getElementById('venueName')?.textContent || '';
+      const addr = document.getElementById('venueAddr')?.textContent || '';
+      const full = name + ', ' + addr;
+      try {
+        if (navigator.clipboard) await navigator.clipboard.writeText(full);
+        showToast('Venue address copied');
+      } catch (_) {
+        showToast('Ready: ' + addr);
+      }
+    });
+
+    // Intersection Observer Reveal & Scroll Parallax Fallback
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) en.target.classList.add('in');
+      });
+    }, { threshold: 0.14 });
+    document.querySelectorAll('.rv').forEach((el) => io.observe(el));
+
+    const lantL = document.getElementById('lantL');
+    const lantR = document.getElementById('lantR');
+    window.addEventListener('scroll', () => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const y = window.scrollY || 0;
+      const tilt = Math.sin(y * 0.012) * 5;
+      if (lantL) lantL.style.transform = 'rotate(' + tilt.toFixed(2) + 'deg)';
+      if (lantR) lantR.style.transform = 'rotate(' + (-tilt * 0.85).toFixed(2) + 'deg)';
+    }, { passive: true });
+
+    ${isPreview ? `
+    // Live Studio PostMessage Sync (Preserves Scroll Position)
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'SCROLL_TO' && msg.target) {
+        const el = document.querySelector(msg.target);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      } else if (msg.type === 'REPLAY_BOX') {
+        if (intro) {
+          intro.style.display = 'flex';
+          intro.classList.remove('done', 'go');
+        }
+      } else if (msg.type === 'UPDATE_STATE' && msg.payload) {
+        const p = msg.payload;
+        const root = document.documentElement;
+        if (p.cssVars) {
+          Object.entries(p.cssVars).forEach(([k, v]) => root.style.setProperty(k, v));
+        }
+        if (p.toggles) {
+          petalsEnabled = p.toggles.petals !== false;
+          const ml = document.getElementById('marbleLayer');
+          if (ml) ml.style.opacity = p.toggles.marble !== false ? '0.52' : '0';
+          const fl = document.getElementById('floralsLayer');
+          if (fl) fl.style.display = p.toggles.florals !== false ? 'block' : 'none';
+          const ln = document.getElementById('lanternsLayer');
+          if (ln) ln.style.display = p.toggles.lanterns !== false ? 'flex' : 'none';
+          if (intro && p.toggles.introBox === false) {
+            intro.style.display = 'none';
+          } else if (intro && p.toggles.introBox !== false && !intro.classList.contains('done')) {
+            intro.style.display = 'flex';
+          }
+        }
+        if (p.texts) {
+          Object.entries(p.texts).forEach(([id, txt]) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = txt;
+          });
+        }
+        if (p.hrefs) {
+          Object.entries(p.hrefs).forEach(([id, url]) => {
+            const el = document.getElementById(id);
+            if (el) el.setAttribute('href', url);
+          });
+        }
+        if (typeof p.showSong === 'boolean') {
+          const sl = document.getElementById('songLink');
+          if (sl) sl.hidden = !p.showSong;
+        }
+        if (p.ceremonyIso) {
+          ceremonyIso = p.ceremonyIso;
+          tickCountdown();
+        }
+        if (p.crestHTML) {
+          const cb = document.getElementById('heroCrest');
+          if (cb) cb.innerHTML = p.crestHTML;
+        }
+        if (typeof p.eventsHTML === 'string' && typeof p.eventsDotsHTML === 'string') {
+          document.getElementById('eventsTrack').innerHTML = p.eventsHTML;
+          document.getElementById('eventsDots').innerHTML = p.eventsDotsHTML;
+          carEvents.refresh();
+        }
+        if (typeof p.storyHTML === 'string' && typeof p.storyDotsHTML === 'string') {
+          document.getElementById('storyTrack').innerHTML = p.storyHTML;
+          document.getElementById('storyDots').innerHTML = p.storyDotsHTML;
+          carStory.refresh();
+        }
+      }
+    });
+    ` : ''}
+  })();
+  ${'<' + '/script>'}
+</body>
+</html>`;
+  }
+
+  function loadState() {
+    const def = createDefaultState();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return def;
+      const parsed = JSON.parse(raw);
+      return {
+        theme: { ...def.theme, ...(parsed.theme || {}) },
+        crest: parsed.crest || def.crest,
+        toggles: { ...def.toggles, ...(parsed.toggles || {}) },
+        couple: { ...def.couple, ...(parsed.couple || {}) },
+        schedule: { ...def.schedule, ...(parsed.schedule || {}) },
+        events: Array.isArray(parsed.events) && parsed.events.length ? parsed.events : def.events,
+        story: Array.isArray(parsed.story) && parsed.story.length ? parsed.story : def.story
+      };
+    } catch (_) {
+      return def;
+    }
+  }
+
+  let studioState = loadState();
+  const previewFrame = document.getElementById('previewFrame');
+  const studioShell = document.getElementById('studioShell');
+  const studioToast = document.getElementById('studioToast');
+  let toastTimer = null;
+
+  function showStudioToast(msg) {
+    studioToast.textContent = msg;
+    studioToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => studioToast.classList.remove('show'), 2200);
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(studioState));
+    } catch (_) {
+      showStudioToast('Storage quota tight — consider smaller photos');
+    }
+  }
+
+  function buildEventSlidesMarkup(state) {
+    const gold = safeHex(state.theme.gold, '#b8892f');
+    const html = (state.events || []).map((ev, idx) => `
+      <article class="card" data-idx="${idx}" aria-label="${escHtml(ev.name)} ceremony">
+        <div class="card-arch">
+          <div class="card-motif">${renderEventIllustrationSVG(ev.motif, ev.color || gold)}</div>
+          <h3 class="card-title">${escHtml(ev.name)}</h3>
+          <div class="card-meta">${escHtml(ev.date)} &bull; ${escHtml(ev.time)}</div>
+          <div class="card-venue">${escHtml(ev.venue)}</div>
+          ${ev.dress ? `<div class="card-dress">${escHtml(ev.dress)}</div>` : ''}
+        </div>
+      </article>
+    `).join('');
+    const dots = (state.events || []).map((_, idx) => `
+      <button type="button" class="dot" data-dot="${idx}" aria-label="Show event ${idx + 1}" aria-current="false"></button>
+    `).join('');
+    return { html, dots };
+  }
+
+  function buildStorySlidesMarkup(state) {
+    const gold = safeHex(state.theme.gold, '#b8892f');
+    const primary = safeHex(state.theme.primary, '#084c3e');
+    const html = (state.story || []).map((st, idx) => {
+      const imgSrc = safeUrl(st.imageUrl, true);
+      const visual = imgSrc
+        ? `<div class="story-photo-wrap"><img src="${escHtml(imgSrc)}" alt="${escHtml(st.title)}" class="story-photo" loading="lazy"></div>`
+        : `<div class="card-motif">${renderStoryIllustrationSVG(st.motif, gold, primary)}</div>`;
+      return `
+        <article class="card story-card" data-idx="${idx}" aria-label="${escHtml(st.title)}">
+          <div class="card-arch">
+            ${visual}
+            ${st.tag ? `<div class="story-tag">${escHtml(st.tag)}</div>` : ''}
+            <h3 class="card-title">${escHtml(st.title)}</h3>
+            <p class="story-cap">${escHtml(st.caption)}</p>
+          </div>
+        </article>
+      `;
+    }).join('');
+    const dots = (state.story || []).map((_, idx) => `
+      <button type="button" class="dot" data-dot="${idx}" aria-label="Show story slide ${idx + 1}" aria-current="false"></button>
+    `).join('');
+    return { html, dots };
+  }
+
+  function syncPreviewLive() {
+    saveState();
+    const win = previewFrame.contentWindow;
+    if (!win) return;
+    const primary = safeHex(studioState.theme.primary, '#084c3e');
+    const gold = safeHex(studioState.theme.gold, '#b8892f');
+    const ivory = safeHex(studioState.theme.paper, '#fbf7ee');
+    const rose = safeHex(studioState.theme.rose, '#d8a7a0');
+    const sched = parseScheduleParts(studioState.schedule.ceremonyDateTime);
+    const mono = getMonogram(studioState.couple.groom, studioState.couple.bride);
+    const evMarkup = buildEventSlidesMarkup(studioState);
+    const stMarkup = buildStorySlidesMarkup(studioState);
+    const song = safeUrl(studioState.couple.songUrl, false);
+    const maps = safeUrl(studioState.schedule.mapsUrl, false) || 'https://maps.google.com';
+
+    win.postMessage({
+      type: 'UPDATE_STATE',
+      payload: {
+        cssVars: {
+          '--em': primary,
+          '--em-deep': adjustHex(primary, -22),
+          '--em-soft': hexToRgba(primary, 0.12),
+          '--gold': gold,
+          '--gold-soft': adjustHex(gold, 42),
+          '--ivory': ivory,
+          '--rose': rose
+        },
+        toggles: studioState.toggles,
+        crestHTML: renderCrestSVG(studioState.crest, studioState.couple.groom, studioState.couple.bride),
+        ceremonyIso: sched.iso,
+        showSong: Boolean(song),
+        texts: {
+          boxInnerNames: `${studioState.couple.groom} & ${studioState.couple.bride}`,
+          boxSeal: mono,
+          heroEyebrow: studioState.couple.eyebrow,
+          heroGroom: studioState.couple.groom,
+          heroBride: studioState.couple.bride,
+          heroGroomParents: studioState.couple.groomParents,
+          heroBrideParents: studioState.couple.brideParents,
+          heroInviteLine: studioState.couple.inviteLine,
+          scrollLabel: studioState.schedule.ceremonyLabel,
+          scrollDay: sched.dayNum,
+          scrollMonth: sched.monthStr,
+          scrollTime: `${sched.weekday} • ${sched.timeStr}`,
+          recDate: studioState.schedule.receptionDate,
+          recTime: studioState.schedule.receptionTime,
+          recVenue: studioState.schedule.venueName,
+          recDress: studioState.schedule.receptionDress,
+          venueName: studioState.schedule.venueName,
+          venueAddr: studioState.schedule.venueAddress,
+          closingSignoff: studioState.couple.signoff
+        },
+        hrefs: {
+          songLink: song || '#',
+          calBtn: buildCalendarHref(studioState),
+          dirBtn: maps
+        },
+        eventsHTML: evMarkup.html,
+        eventsDotsHTML: evMarkup.dots,
+        storyHTML: stMarkup.html,
+        storyDotsHTML: stMarkup.dots
+      }
+    }, '*');
+  }
+
+  function initPreviewIframe() {
+    previewFrame.srcdoc = buildInvitationHTML(studioState, { mode: 'preview' });
+  }
+
+  // Accessible Roving Tab Navigation
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+
+  function selectTab(tab) {
+    tabs.forEach((t) => {
+      const selected = t === tab;
+      t.setAttribute('aria-selected', selected ? 'true' : 'false');
+      t.tabIndex = selected ? 0 : -1;
+    });
+    panels.forEach((p) => {
+      p.hidden = p.id !== tab.dataset.panel;
+    });
+  }
+
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      let nextIdx = null;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = tabs.length - 1;
+      if (nextIdx !== null) {
+        e.preventDefault();
+        tabs[nextIdx].focus();
+        selectTab(tabs[nextIdx]);
+      }
+    });
+  });
+
+  // Render Style Tab Controls
+  function renderStyleControls() {
+    const presetGrid = document.getElementById('presetGrid');
+    presetGrid.innerHTML = PRESETS.map((p) => `
+      <button type="button" class="preset-btn" data-preset="${p.id}" aria-pressed="${studioState.theme.preset === p.id}">
+        <span class="swatches">
+          <span class="swatch-dot" style="background:${p.primary}"></span>
+          <span class="swatch-dot" style="background:${p.gold}"></span>
+          <span class="swatch-dot" style="background:${p.paper}"></span>
+          <span class="swatch-dot" style="background:${p.rose}"></span>
+        </span>
+        <span class="preset-name">${escHtml(p.name)}</span>
+      </button>
+    `).join('');
+
+    presetGrid.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = PRESETS.find((x) => x.id === btn.dataset.preset);
+        if (!chosen) return;
+        studioState.theme = {
+          preset: chosen.id,
+          primary: chosen.primary,
+          gold: chosen.gold,
+          paper: chosen.paper,
+          rose: chosen.rose
+        };
+        renderStyleControls();
+        syncPreviewLive();
+      });
+    });
+
+    const colPrimary = document.getElementById('colPrimary');
+    const colGold = document.getElementById('colGold');
+    const colPaper = document.getElementById('colPaper');
+    colPrimary.value = safeHex(studioState.theme.primary, '#084c3e');
+    colGold.value = safeHex(studioState.theme.gold, '#b8892f');
+    colPaper.value = safeHex(studioState.theme.paper, '#fbf7ee');
+    document.getElementById('hexPrimary').textContent = colPrimary.value;
+    document.getElementById('hexGold').textContent = colGold.value;
+    document.getElementById('hexPaper').textContent = colPaper.value;
+
+    const crestGrid = document.getElementById('crestGrid');
+    crestGrid.innerHTML = CRESTS.map((c) => `
+      <button type="button" class="crest-btn" data-crest="${c.id}" aria-pressed="${studioState.crest === c.id}">
+        <span style="color:var(--gold);transform:scale(0.58);display:grid;place-items:center;height:26px">${renderCrestSVG(c.id, studioState.couple.groom, studioState.couple.bride)}</span>
+        <span>${escHtml(c.label)}</span>
+      </button>
+    `).join('');
+
+    crestGrid.querySelectorAll('[data-crest]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        studioState.crest = btn.dataset.crest;
+        renderStyleControls();
+        syncPreviewLive();
+      });
+    });
+
+    const toggleList = document.getElementById('toggleList');
+    toggleList.innerHTML = TOGGLE_DEFS.map((t) => `
+      <label class="toggle-row">
+        <span>
+          <span class="toggle-label">${escHtml(t.label)}</span>
+          <span class="toggle-sub">${escHtml(t.sub)}</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" data-toggle="${t.key}" ${studioState.toggles[t.key] !== false ? 'checked' : ''}>
+          <span class="switch-track"></span>
+        </span>
+      </label>
+    `).join('');
+
+    toggleList.querySelectorAll('[data-toggle]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        studioState.toggles[chk.dataset.toggle] = chk.checked;
+        syncPreviewLive();
+      });
+    });
+  }
+
+  ['Primary', 'Gold', 'Paper'].forEach((k) => {
+    const key = k === 'Primary' ? 'primary' : k === 'Gold' ? 'gold' : 'paper';
+    const inp = document.getElementById('col' + k);
+    inp.addEventListener('input', () => {
+      studioState.theme.preset = 'custom';
+      studioState.theme[key] = inp.value;
+      document.getElementById('hex' + k).textContent = inp.value;
+      document.querySelectorAll('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+      syncPreviewLive();
+    });
+  });
+
+  // Bind Couple & Date/Map Inputs
+  function bindTextInputs() {
+    const bindings = [
+      ['inpGroom', 'couple', 'groom'],
+      ['inpBride', 'couple', 'bride'],
+      ['inpGroomParents', 'couple', 'groomParents'],
+      ['inpBrideParents', 'couple', 'brideParents'],
+      ['inpEyebrow', 'couple', 'eyebrow'],
+      ['inpInviteLine', 'couple', 'inviteLine'],
+      ['inpSignoff', 'couple', 'signoff'],
+      ['inpSongUrl', 'couple', 'songUrl'],
+      ['inpCeremonyDateTime', 'schedule', 'ceremonyDateTime'],
+      ['inpCeremonyLabel', 'schedule', 'ceremonyLabel'],
+      ['inpRecDate', 'schedule', 'receptionDate'],
+      ['inpRecTime', 'schedule', 'receptionTime'],
+      ['inpRecDress', 'schedule', 'receptionDress'],
+      ['inpVenueName', 'schedule', 'venueName'],
+      ['inpVenueAddress', 'schedule', 'venueAddress'],
+      ['inpMapsUrl', 'schedule', 'mapsUrl']
+    ];
+    bindings.forEach(([id, group, prop]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = studioState[group][prop] || '';
+      if (!el.dataset.bound) {
+        el.dataset.bound = '1';
+        el.addEventListener('input', () => {
+          studioState[group][prop] = el.value;
+          if (id === 'inpGroom' || id === 'inpBride') {
+            renderStyleControls();
+          }
+          syncPreviewLive();
+        });
+      }
+    });
+  }
+
+  // Render Events Repeater
+  function renderEventsEditor() {
+    const list = document.getElementById('eventsList');
+    list.innerHTML = studioState.events.map((ev, idx) => `
+      <div class="item-card" data-ev-idx="${idx}">
+        <div class="item-head">
+          <span class="item-badge">${escHtml(ev.name || 'Celebration ' + (idx + 1))}</span>
+          <div class="item-ctrls">
+            <button type="button" class="icon-btn" data-ev-act="up" title="Move up" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+            <button type="button" class="icon-btn" data-ev-act="down" title="Move down" ${idx === studioState.events.length - 1 ? 'disabled' : ''}>&darr;</button>
+            <button type="button" class="icon-btn btn-ghost-danger" data-ev-act="del" title="Delete event" ${studioState.events.length <= 1 ? 'disabled' : ''}>&times;</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="lbl">Title</label>
+            <input type="text" class="input" data-ev-field="name" value="${escHtml(ev.name)}">
+          </div>
+          <div class="field">
+            <label class="lbl">SVG Motif</label>
+            <select class="select" data-ev-field="motif">
+              ${EVENT_MOTIFS.map((m) => `<option value="${m.id}" ${ev.motif === m.id ? 'selected' : ''}>${escHtml(m.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="lbl">Date</label>
+            <input type="text" class="input" data-ev-field="date" value="${escHtml(ev.date)}">
+          </div>
+          <div class="field">
+            <label class="lbl">Time</label>
+            <input type="text" class="input" data-ev-field="time" value="${escHtml(ev.time)}">
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label class="lbl">Venue</label>
+            <input type="text" class="input" data-ev-field="venue" value="${escHtml(ev.venue)}">
+          </div>
+          <div class="field">
+            <label class="lbl">Accent Swatch</label>
+            <div class="color-picker-wrap">
+              <input type="color" class="color-input" data-ev-field="color" value="${safeHex(ev.color, '#b8892f')}">
+              <span class="hex-code">${safeHex(ev.color, '#b8892f')}</span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label class="lbl">Dress Code</label>
+          <input type="text" class="input" data-ev-field="dress" value="${escHtml(ev.dress)}">
+        </div>
+      </div>
+    `).join('');
+
+    list.querySelectorAll('.item-card').forEach((card) => {
+      const idx = Number(card.dataset.evIdx);
+      card.querySelectorAll('[data-ev-field]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const field = inp.dataset.evField;
+          studioState.events[idx][field] = inp.value;
+          if (field === 'name') card.querySelector('.item-badge').textContent = inp.value || 'Celebration';
+          if (field === 'color') card.querySelector('.hex-code').textContent = inp.value;
+          syncPreviewLive();
+        });
+      });
+      card.querySelectorAll('[data-ev-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.evAct;
+          if (act === 'up' && idx > 0) {
+            [studioState.events[idx - 1], studioState.events[idx]] = [studioState.events[idx], studioState.events[idx - 1]];
+          } else if (act === 'down' && idx < studioState.events.length - 1) {
+            [studioState.events[idx + 1], studioState.events[idx]] = [studioState.events[idx], studioState.events[idx + 1]];
+          } else if (act === 'del' && studioState.events.length > 1) {
+            studioState.events.splice(idx, 1);
+          }
+          renderEventsEditor();
+          syncPreviewLive();
+        });
+      });
+    });
+  }
+
+  document.getElementById('btnAddEvent').addEventListener('click', () => {
+    studioState.events.push({
+      id: 'ev-' + Date.now(),
+      name: 'Tilak Ceremony',
+      motif: 'ring',
+      date: 'Sunday, 14 Dec',
+      time: '11:00 AM',
+      venue: 'Royal Courtyard',
+      dress: 'Festive Silk Pastels',
+      color: '#b8892f'
+    });
+    renderEventsEditor();
+    syncPreviewLive();
+  });
+
+  // Client-side Canvas JPEG Photo Compressor for Self-Contained Export
+  function compressPhotoToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const maxDim = 680;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.78));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Render Story Repeater
+  function renderStoryEditor() {
+    const list = document.getElementById('storyList');
+    list.innerHTML = studioState.story.map((st, idx) => {
+      const validImg = safeUrl(st.imageUrl, true);
+      return `
+        <div class="item-card" data-st-idx="${idx}">
+          <div class="item-head">
+            <span class="item-badge">${escHtml(st.title || 'Moment ' + (idx + 1))}</span>
+            <div class="item-ctrls">
+              <button type="button" class="icon-btn" data-st-act="up" title="Move up" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+              <button type="button" class="icon-btn" data-st-act="down" title="Move down" ${idx === studioState.story.length - 1 ? 'disabled' : ''}>&darr;</button>
+              <button type="button" class="icon-btn btn-ghost-danger" data-st-act="del" title="Delete moment" ${studioState.story.length <= 1 ? 'disabled' : ''}>&times;</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="lbl">Title</label>
+              <input type="text" class="input" data-st-field="title" value="${escHtml(st.title)}">
+            </div>
+            <div class="field">
+              <label class="lbl">Milestone Tag</label>
+              <input type="text" class="input" data-st-field="tag" value="${escHtml(st.tag)}">
+            </div>
+          </div>
+          <div class="field">
+            <label class="lbl">Caption</label>
+            <textarea class="textarea" data-st-field="caption">${escHtml(st.caption)}</textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label class="lbl">Keepsake Motif</label>
+              <select class="select" data-st-field="motif">
+                ${STORY_MOTIFS.map((m) => `<option value="${m.id}" ${st.motif === m.id ? 'selected' : ''}>${escHtml(m.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label class="lbl">Photo URL (optional)</label>
+              <input type="url" class="input" data-st-field="imageUrl" value="${escHtml(st.imageUrl.startsWith('data:') ? '' : st.imageUrl)}" placeholder="https://...">
+            </div>
+          </div>
+          <div class="upload-row">
+            ${validImg ? `<img src="${escHtml(validImg)}" alt="" class="photo-thumb">` : ''}
+            <label class="file-label">
+              <span>${validImg ? 'Replace Photo' : 'Upload Photo'}</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" data-st-upload>
+            </label>
+            ${validImg ? `<button type="button" class="btn btn-sm btn-ghost-danger" data-st-clear-img>Remove Photo</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    list.querySelectorAll('.item-card').forEach((card) => {
+      const idx = Number(card.dataset.stIdx);
+      card.querySelectorAll('[data-st-field]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const field = inp.dataset.stField;
+          studioState.story[idx][field] = inp.value;
+          if (field === 'title') card.querySelector('.item-badge').textContent = inp.value || 'Moment';
+          syncPreviewLive();
+        });
+      });
+      card.querySelector('[data-st-upload]')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressPhotoToDataUrl(file);
+          studioState.story[idx].imageUrl = dataUrl;
+          renderStoryEditor();
+          syncPreviewLive();
+          showStudioToast('Photo compressed & embedded');
+        } catch (_) {
+          showStudioToast('Could not read selected image');
+        }
+      });
+      card.querySelector('[data-st-clear-img]')?.addEventListener('click', () => {
+        studioState.story[idx].imageUrl = '';
+        renderStoryEditor();
+        syncPreviewLive();
+      });
+      card.querySelectorAll('[data-st-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.dataset.stAct;
+          if (act === 'up' && idx > 0) {
+            [studioState.story[idx - 1], studioState.story[idx]] = [studioState.story[idx], studioState.story[idx - 1]];
+          } else if (act === 'down' && idx < studioState.story.length - 1) {
+            [studioState.story[idx + 1], studioState.story[idx]] = [studioState.story[idx], studioState.story[idx + 1]];
+          } else if (act === 'del' && studioState.story.length > 1) {
+            studioState.story.splice(idx, 1);
+          }
+          renderStoryEditor();
+          syncPreviewLive();
+        });
+      });
+    });
+  }
+
+  document.getElementById('btnAddStory').addEventListener('click', () => {
+    studioState.story.push({
+      id: 'st-' + Date.now(),
+      title: 'The Promise',
+      tag: 'Forever Begins',
+      caption: 'Two families, one prayer, and a lifetime of laughter awaiting us.',
+      motif: 'promise',
+      imageUrl: ''
+    });
+    renderStoryEditor();
+    syncPreviewLive();
+  });
+
+  // Top Bar & Navigation Controls
+  document.getElementById('btnReplayBox').addEventListener('click', () => {
+    if (window.innerWidth <= 960) {
+      studioShell.dataset.mobileView = 'preview';
+      document.getElementById('mobEditBtn').setAttribute('aria-pressed', 'false');
+      document.getElementById('mobPreviewBtn').setAttribute('aria-pressed', 'true');
+    }
+    studioState.toggles.introBox = true;
+    renderStyleControls();
+    syncPreviewLive();
+    previewFrame.contentWindow?.postMessage({ type: 'REPLAY_BOX' }, '*');
+  });
+
+  document.getElementById('btnFullscreen').addEventListener('click', () => {
+    studioShell.classList.add('is-fullscreen');
+  });
+
+  document.getElementById('btnExitFullscreen').addEventListener('click', () => {
+    studioShell.classList.remove('is-fullscreen');
+  });
+
+  document.getElementById('btnReset').addEventListener('click', () => {
+    studioState = createDefaultState();
+    localStorage.removeItem(STORAGE_KEY);
+    renderStyleControls();
+    bindTextInputs();
+    renderEventsEditor();
+    renderStoryEditor();
+    initPreviewIframe();
+    showStudioToast('Restored default template');
+  });
+
+  document.getElementById('btnExport').addEventListener('click', () => {
+    const html = buildInvitationHTML(studioState, { mode: 'export' });
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = `${studioState.couple.groom || 'wedding'}-${studioState.couple.bride || 'card'}`
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    a.href = url;
+    a.download = `${slug || 'wedding'}-invitation.html`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStudioToast('Exported standalone card HTML');
+  });
+
+  // Quick Section-Jump Pills
+  document.querySelectorAll('.jump-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      document.querySelectorAll('.jump-pill').forEach((p) => p.classList.remove('active'));
+      pill.classList.add('active');
+      previewFrame.contentWindow?.postMessage({ type: 'SCROLL_TO', target: pill.dataset.jump }, '*');
+    });
+  });
+
+  // Mobile View Switcher (<= 960px)
+  document.getElementById('mobEditBtn').addEventListener('click', () => {
+    studioShell.dataset.mobileView = 'edit';
+    document.getElementById('mobEditBtn').setAttribute('aria-pressed', 'true');
+    document.getElementById('mobPreviewBtn').setAttribute('aria-pressed', 'false');
+  });
+
+  document.getElementById('mobPreviewBtn').addEventListener('click', () => {
+    studioShell.dataset.mobileView = 'preview';
+    document.getElementById('mobEditBtn').setAttribute('aria-pressed', 'false');
+    document.getElementById('mobPreviewBtn').setAttribute('aria-pressed', 'true');
+  });
+
+  // Boot Studio
+  renderStyleControls();
+  bindTextInputs();
+  renderEventsEditor();
+  renderStoryEditor();
+  initPreviewIframe();
+})();
+</script>
+</body>
+</html>

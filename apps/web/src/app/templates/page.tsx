@@ -84,6 +84,24 @@ const FALLBACK_THEMES: ThemeItem[] = [
     previewImageUrl: '/images/themes/anniversary-gold.svg',
     isPremium: false,
   },
+  {
+    id: 'royal-mughal-emerald',
+    slug: 'royal-mughal-emerald',
+    name: 'Royal Mughal Emerald',
+    category: 'WEDDING',
+    description: 'Velvet emerald and antique gold stationery with a 3D keepsake box reveal, pull-scroll ceremony date, and interactive festivities deck.',
+    previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+    isPremium: true,
+  },
+  {
+    id: 'ram-mandir-ayodhya',
+    slug: 'ram-mandir-ayodhya',
+    name: 'Ram Mandir – Ayodhya',
+    category: 'WEDDING',
+    description: 'Traditional Nagara sandstone temple architecture, saffron & ivory surfaces, antique gold borders, marigold & lotus motifs, and rich visual customization.',
+    previewImageUrl: '/images/themes/ram-mandir-ayodhya.svg',
+    isPremium: true,
+  },
 ];
 
 export default function TemplatesPage() {

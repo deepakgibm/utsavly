@@ -1,0 +1,457 @@
+/* Strictly isolated styles for Royal Mughal Emerald template.
+ * All selectors are scoped under .royal-mughal-emerald so zero rules affect other templates or global layout.
+ */
+
+.royal-mughal-emerald {
+  --rme-em: #0b5d4b;
+  --rme-em-deep: #063b2f;
+  --rme-em-bright: #147a63;
+  --rme-gold: #b8892f;
+  --rme-gold-ink: #7b5916;
+  --rme-gold-bright: #f3d999;
+  --rme-rose: #d8a7a0;
+  --rme-ivory: #fbf7ee;
+  --rme-paper: #fffdf8;
+  --rme-ink: #2b2a26;
+  --rme-muted: #585348;
+
+  position: relative;
+  width: 100%;
+  min-height: 100%;
+  overflow-x: clip;
+  background-color: var(--rme-ivory);
+  color: var(--rme-ink);
+  font-family: var(--font-jakarta), 'Plus Jakarta Sans', system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+.royal-mughal-emerald .rme-serif {
+  font-family: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
+}
+
+.royal-mughal-emerald :where(a:any-link, button):focus-visible {
+  outline: 3px solid var(--rme-em);
+  outline-offset: 3px;
+}
+
+/* Soft textured parchment background wash inside root container */
+.royal-mughal-emerald .rme-backdrop-wash {
+  position: relative;
+  background:
+    radial-gradient(62% 48% at 18% 12%, rgba(216, 167, 160, 0.16), transparent 64%),
+    radial-gradient(54% 44% at 84% 28%, rgba(11, 93, 75, 0.08), transparent 62%),
+    radial-gradient(58% 52% at 50% 82%, rgba(184, 137, 47, 0.08), transparent 66%),
+    var(--rme-ivory);
+}
+
+/* Decorative corner florals + hanging lanterns */
+.royal-mughal-emerald .rme-corner-floral {
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+  opacity: 0.72;
+}
+
+.royal-mughal-emerald .rme-lantern-left,
+.royal-mughal-emerald .rme-lantern-right {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  opacity: 0.9;
+  transform-origin: top center;
+}
+
+.royal-mughal-emerald .rme-lantern-left {
+  left: clamp(8px, 3vw, 32px);
+}
+
+.royal-mughal-emerald .rme-lantern-right {
+  right: clamp(8px, 3vw, 32px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .royal-mughal-emerald .rme-lantern-left {
+    animation: rme-sway 5.2s ease-in-out infinite alternate;
+  }
+  .royal-mughal-emerald .rme-lantern-right {
+    animation: rme-sway-alt 5.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes rme-sway {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes rme-sway-alt {
+  from {
+    transform: rotate(2.2deg);
+  }
+  to {
+    transform: rotate(-2.2deg);
+  }
+}
+
+/* Opening Experience: 3D Emerald Jewelry Box */
+.royal-mughal-emerald .rme-opening-stage {
+  position: relative;
+  min-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(24px, 5vw, 48px) 16px;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(20, 122, 99, 0.42), transparent 65%),
+    radial-gradient(circle at 20% 20%, rgba(184, 137, 47, 0.16), transparent 45%),
+    linear-gradient(160deg, #073f33 0%, #0b5d4b 50%, #052c23 100%);
+  color: #fdfbf7;
+  perspective: 1400px;
+}
+
+.royal-mughal-emerald .rme-opening-stage--compact {
+  min-height: 460px;
+}
+
+.royal-mughal-emerald .rme-box-btn {
+  position: relative;
+  display: block;
+  width: min(88vw, 352px);
+  aspect-ratio: 1 / 1.06;
+  border-radius: 22px;
+  border: 2px solid rgba(243, 217, 153, 0.65);
+  background: linear-gradient(155deg, #0d6a55 0%, #074437 56%, #042b22 100%);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 10px rgba(184, 137, 47, 0.14),
+    inset 0 0 28px rgba(0, 0, 0, 0.32);
+  padding: 24px;
+  color: #fdfbf7;
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.55s ease;
+}
+
+.royal-mughal-emerald .rme-box-btn:hover {
+  transform: translateY(-4px) scale(1.015);
+}
+
+.royal-mughal-emerald .rme-box-btn[data-opened='true'] {
+  transform: rotateX(42deg) translateY(-18px) scale(0.95);
+  opacity: 0.08;
+}
+
+.royal-mughal-emerald .rme-box-inner-frame {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(243, 217, 153, 0.52);
+  background: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.06), transparent 72%);
+  padding: 20px;
+}
+
+.royal-mughal-emerald .rme-wax-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 78px;
+  height: 78px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #f3d999, #b8892f 58%, #7b5916 100%);
+  color: #063b2f;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38);
+  border: 2px solid #fff5d6;
+}
+
+/* Arched Hero (#p1) */
+.royal-mughal-emerald .rme-hero-section {
+  position: relative;
+  padding: clamp(28px, 6vw, 56px) 16px clamp(32px, 6vw, 60px);
+}
+
+.royal-mughal-emerald .rme-arch-card {
+  position: relative;
+  overflow: hidden;
+  margin-inline: auto;
+  max-width: 720px;
+  border-radius: clamp(180px, 38vw, 360px) clamp(180px, 38vw, 360px) 22px 22px;
+  border: 1.5px solid rgba(184, 137, 47, 0.62);
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.96), rgba(251, 247, 238, 0.92) 70%, rgba(242, 232, 211, 0.92)),
+    var(--rme-paper);
+  box-shadow:
+    0 24px 64px rgba(11, 93, 75, 0.08),
+    inset 0 0 0 8px rgba(255, 253, 248, 0.8),
+    inset 0 0 0 9.5px rgba(184, 137, 47, 0.35);
+  padding: clamp(44px, 8vw, 76px) clamp(18px, 5vw, 54px) clamp(32px, 5vw, 52px);
+  text-align: center;
+}
+
+.royal-mughal-emerald .rme-hero-names {
+  font-size: clamp(2.15rem, 1.35rem + 3.4vw, 3.85rem);
+  font-weight: 500;
+  line-height: 1.12;
+  color: var(--rme-em);
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+}
+
+.royal-mughal-emerald .rme-letter-in {
+  display: inline-block;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .royal-mughal-emerald .rme-letter-in {
+    animation: rme-blur-reveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes rme-blur-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Save The Date Pull-Down Scroll (#p2) */
+.royal-mughal-emerald .rme-scroll-rod {
+  position: relative;
+  margin-inline: auto;
+  height: 16px;
+  max-width: 560px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #f3d999 0%, #b8892f 52%, #7b5916 100%);
+  box-shadow: 0 4px 12px rgba(43, 42, 38, 0.22);
+}
+
+.royal-mughal-emerald .rme-scroll-rod::before,
+.royal-mughal-emerald .rme-scroll-rod::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #fff0c2, #9f701f);
+  border: 1.5px solid #6e4e15;
+}
+
+.royal-mughal-emerald .rme-scroll-rod::before {
+  left: -8px;
+}
+
+.royal-mughal-emerald .rme-scroll-rod::after {
+  right: -8px;
+}
+
+.royal-mughal-emerald .rme-parchment-roll {
+  margin-inline: auto;
+  max-width: 520px;
+  overflow: hidden;
+  border-inline: 1.5px solid rgba(184, 137, 47, 0.55);
+  border-bottom: 1.5px solid rgba(184, 137, 47, 0.65);
+  border-radius: 0 0 18px 18px;
+  background: linear-gradient(180deg, #fffcf4 0%, #fbf5e7 100%);
+  box-shadow: 0 18px 40px rgba(11, 93, 75, 0.1);
+  transition: max-height 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.royal-mughal-emerald .rme-tassel-handle {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: pan-x;
+  background: transparent;
+  border: 0;
+  padding: 6px 14px 10px;
+}
+
+.royal-mughal-emerald .rme-tassel-handle:active {
+  cursor: grabbing;
+}
+
+/* Countdown grid */
+.royal-mughal-emerald .rme-countdown-box {
+  min-width: 64px;
+  border-radius: 12px;
+  border: 1px solid rgba(184, 137, 47, 0.42);
+  background: var(--rme-paper);
+  padding: 10px 8px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(11, 93, 75, 0.06);
+}
+
+/* 3D Coverflow Carousel (#car1 / #car2) */
+.royal-mughal-emerald .rme-carousel-viewport {
+  position: relative;
+  margin-inline: auto;
+  max-width: 820px;
+  min-height: 410px;
+  perspective: 1200px;
+  touch-action: pan-y;
+  overflow: hidden;
+  padding-block: 16px;
+}
+
+.royal-mughal-emerald .rme-carousel-track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 372px;
+}
+
+.royal-mughal-emerald .rme-carousel-card {
+  position: absolute;
+  width: min(86vw, 370px);
+  border-radius: 22px;
+  border: 1.5px solid rgba(184, 137, 47, 0.52);
+  background: var(--rme-paper);
+  box-shadow: 0 18px 40px rgba(43, 42, 38, 0.12);
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  will-change: transform, opacity;
+}
+
+/* Grand Reception Signature Emerald Card */
+.royal-mughal-emerald .rme-reception-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  border: 2px solid rgba(243, 217, 153, 0.65);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(20, 122, 99, 0.45), transparent 55%),
+    linear-gradient(150deg, #0d6853 0%, #094f3f 62%, #053227 100%);
+  color: #fdfbf7;
+  box-shadow:
+    0 24px 56px rgba(6, 59, 47, 0.28),
+    inset 0 0 0 10px rgba(243, 217, 153, 0.09);
+}
+
+/* Map SVG Route Animation */
+.royal-mughal-emerald .rme-route-path {
+  stroke-dasharray: 290;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .royal-mughal-emerald .rme-route-path {
+    stroke-dashoffset: 290;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .royal-mughal-emerald .rme-route-path.is-visible {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Celebration Petals Burst Layer */
+.royal-mughal-emerald .rme-petal-layer {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+}
+
+.royal-mughal-emerald .rme-petal-chip {
+  position: absolute;
+  top: -10%;
+  border-radius: 75% 25% 75% 25%;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .royal-mughal-emerald .rme-petal-chip {
+    animation: rme-petal-drift 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  }
+}
+
+@keyframes rme-petal-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--rme-drift-x, 28px), 420px, 0) rotate(260deg);
+  }
+}
+
+/* Scoped Section Cards (RSVP, Announcements, Wishlist, Travel) */
+.royal-mughal-emerald .rme-section-card {
+  border-radius: 24px;
+  border: 1.5px solid rgba(184, 137, 47, 0.42);
+  background: var(--rme-paper);
+  box-shadow: 0 12px 32px rgba(11, 93, 75, 0.06);
+}
+
+.royal-mughal-emerald .rme-btn-primary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background-color: var(--rme-em);
+  color: #fffdf8;
+  padding: 10px 22px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 1px solid rgba(243, 217, 153, 0.45);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.royal-mughal-emerald .rme-btn-primary:hover {
+  background-color: var(--rme-em-deep);
+}
+
+.royal-mughal-emerald .rme-btn-outline {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  background-color: var(--rme-paper);
+  color: var(--rme-em);
+  padding: 10px 20px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 1.5px solid rgba(11, 93, 75, 0.45);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.royal-mughal-emerald .rme-btn-outline:hover {
+  background-color: rgba(11, 93, 75, 0.06);
+  border-color: var(--rme-em);
+}
+
+/* Forced colors (Windows High Contrast) safe fallbacks */
+@media (forced-colors: active) {
+  .royal-mughal-emerald .rme-arch-card,
+  .royal-mughal-emerald .rme-carousel-card,
+  .royal-mughal-emerald .rme-reception-card,
+  .royal-mughal-emerald .rme-section-card {
+    border: 2px solid CanvasText;
+  }
+}
