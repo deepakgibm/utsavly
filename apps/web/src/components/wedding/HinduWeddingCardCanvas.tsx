@@ -111,6 +111,13 @@ export function HinduWeddingCardCanvas({
   const canvasRef = useRef<HTMLDivElement>(null);
   const { palette, language } = cardConfig;
   const hiddenTypeSet = new Set(hiddenBlockTypes || []);
+  const smallAccentInk = (() => {
+    const clean = (palette.surface || '#FFFDF7').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#7A5316';
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum < 0.35 ? palette.accent : '#7A5316';
+  })();
 
   const maxWidthClass =
     cardConfig.cardWidthPreset === 'royal-tall'
@@ -182,7 +189,7 @@ export function HinduWeddingCardCanvas({
               </p>
             )}
             {h.secondary && (
-              <p className="text-xs uppercase tracking-[0.2em]" style={{ color: palette.accent }}>
+              <p className="text-xs font-medium uppercase tracking-[0.2em]" style={{ color: smallAccentInk }}>
                 {h.secondary}
               </p>
             )}
@@ -286,8 +293,8 @@ export function HinduWeddingCardCanvas({
             )}
             {honorific && (
               <span
-                className="text-xs font-medium tracking-widest opacity-80"
-                style={{ color: palette.accent }}
+                className="text-xs font-semibold tracking-widest"
+                style={{ color: smallAccentInk }}
               >
                 {honorific}
               </span>
@@ -328,7 +335,7 @@ export function HinduWeddingCardCanvas({
             {h.primary && (
               <p
                 className="text-xs font-semibold uppercase tracking-[0.2em]"
-                style={{ color: palette.accent }}
+                style={{ color: smallAccentInk }}
               >
                 {h.primary}
               </p>
@@ -373,8 +380,8 @@ export function HinduWeddingCardCanvas({
         return (
           <div className="space-y-1.5">
             <p
-              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
-              style={{ color: palette.accent }}
+              className="text-xs font-semibold uppercase tracking-[0.2em]"
+              style={{ color: smallAccentInk }}
             >
               {h.primary}
             </p>

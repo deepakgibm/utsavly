@@ -441,8 +441,8 @@ export function CinematicRoyalHero({
       <div
         className={`relative mx-auto flex w-full flex-col items-center justify-between overflow-hidden ${
           compact
-            ? 'min-h-[700px]'
-            : 'min-h-[750px] sm:min-h-[820px] md:my-2 md:max-w-[540px] lg:max-w-[560px] md:rounded-[28px] md:border md:shadow-2xl'
+            ? 'min-h-[680px]'
+            : 'min-h-[max(600px,88svh)] sm:min-h-[780px] md:my-2 md:max-w-[540px] lg:max-w-[560px] md:rounded-[28px] md:border md:shadow-2xl'
         }`}
         style={{ borderColor: `${palette.accentColor}55` }}
       >
@@ -641,7 +641,7 @@ export function CinematicRoyalHero({
 
             {householdName && (
               <div
-                className="inline-flex items-center gap-1 rounded-full border px-3 py-0.5 text-[10px] font-medium tracking-wide shadow-2xs backdrop-blur-xs transition-all duration-[900ms] ease-out"
+                className="inline-flex max-w-full flex-wrap items-center justify-center gap-1 rounded-full border px-3 py-0.5 text-center text-[11px] font-medium leading-snug tracking-wide shadow-2xs backdrop-blur-xs transition-all duration-[900ms] ease-out"
                 style={{
                   backgroundColor: palette.badgeBg,
                   borderColor: `${palette.accentColor}66`,
@@ -650,8 +650,10 @@ export function CinematicRoyalHero({
                   transform: scene4NamesVisible ? 'translateY(0)' : 'translateY(10px)',
                 }}
               >
-                <Sparkles className="h-2.5 w-2.5" style={{ color: palette.accentColor }} />
-                Warmly welcoming <strong className="font-semibold">{householdName}</strong>
+                <Sparkles className="h-2.5 w-2.5 shrink-0" style={{ color: palette.accentColor }} />
+                <span>
+                  Warmly welcoming <strong className="font-semibold">{householdName}</strong>
+                </span>
               </div>
             )}
           </div>
@@ -690,27 +692,31 @@ export function CinematicRoyalHero({
             )}
 
             <h1
-              className="font-serif font-semibold tracking-wide drop-shadow-[0_1px_1px_rgba(255,255,255,0.75)]"
+              className="max-w-full font-serif font-semibold tracking-wide drop-shadow-[0_1px_1px_rgba(255,255,255,0.75)]"
               style={{
                 fontFamily: headingFontCss,
                 color: headingColor,
-                fontSize: compact ? '1.65rem' : 'clamp(1.7rem, 5.2vw, 2.5rem)',
-                lineHeight: 1.05,
+                fontSize: compact ? '1.55rem' : 'clamp(1.48rem, 4.9vw, 2.5rem)',
+                lineHeight: 1.15,
               }}
             >
               <button
                 type="button"
                 onClick={triggerNameSparkle}
-                className="cursor-pointer rounded-2xl px-2 py-0 font-inherit transition-transform active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-amber-300/70"
+                className="max-w-full cursor-pointer rounded-2xl px-2 py-0 font-inherit transition-transform active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-amber-300/70"
               >
                 {cfg.coupleNamesOverride?.trim() ? (
                   <span>{cfg.coupleNamesOverride.trim()}</span>
                 ) : second ? (
-                  <span className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
+                  <span
+                    className={`flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 ${
+                      first.length + second.length > 16 ? 'flex-col sm:flex-row' : ''
+                    }`}
+                  >
                     <span>{first}</span>
                     <span
                       aria-label="and"
-                      className={cfg.nameSeparator === '♡' ? 'text-[0.82em]' : 'text-[0.72em] italic font-normal'}
+                      className={cfg.nameSeparator === '♡' ? 'text-[0.78em] leading-none' : 'text-[0.72em] italic font-normal'}
                       style={{ color: palette.accentColor }}
                     >
                       {cfg.nameSeparator}

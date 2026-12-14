@@ -418,7 +418,7 @@ export function FestivitiesCarousel3D({
           ॥ मांगलिक कार्यक्रम ॥
         </p>
         <h2
-          className="font-serif text-2xl font-bold sm:text-3xl"
+          className="font-serif text-2xl font-bold leading-[1.25] sm:text-3xl"
           style={{ color: palette.primary }}
         >
           {heading}
@@ -470,9 +470,9 @@ export function FestivitiesCarousel3D({
             theme.swatchFallback,
           );
 
-          const translateXPercent = effectiveOffset * 74;
-          const scale = isCenter ? 1 : 0.83;
-          const rotateY = effectiveOffset * -18;
+          const translateXPercent = effectiveOffset * 70;
+          const scale = isCenter ? 1 : 0.82;
+          const rotateY = effectiveOffset * -17;
           const zIndex = isCenter ? 30 : Math.max(10, 20 - Math.round(absOff * 5));
 
           return (
@@ -484,7 +484,7 @@ export function FestivitiesCarousel3D({
               onClick={() => {
                 if (!isCenter && total > 1) setActiveIndex(idx);
               }}
-              className={`absolute w-[286px] max-w-[82vw] cursor-grab transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:cursor-grabbing sm:w-[340px] ${
+              className={`absolute w-[256px] max-w-[76vw] cursor-grab transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:cursor-grabbing sm:w-[336px] ${
                 isCenter ? '' : 'cursor-pointer'
               }`}
               style={{
@@ -546,7 +546,7 @@ export function FestivitiesCarousel3D({
 
                   {/* Function Title */}
                   <h3
-                    className="mt-3 font-serif text-2xl font-bold tracking-tight"
+                    className="mt-3 font-serif text-xl font-bold leading-[1.28] tracking-tight sm:text-2xl"
                     style={{ color: theme.primary }}
                   >
                     {title}

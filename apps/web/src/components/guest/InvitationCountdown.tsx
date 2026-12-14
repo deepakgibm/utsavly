@@ -67,23 +67,23 @@ export function InvitationCountdown({
     return (
       <section
         aria-label="Event Countdown"
-        className="rounded-2xl border p-6 text-center shadow-card"
+        className="rounded-2xl border p-4 text-center shadow-card sm:p-6"
         style={{ backgroundColor: surfaceColor, borderColor: `${accentColor}55` }}
       >
         <p className="text-xs font-semibold uppercase tracking-[0.22em]" style={{ color: primaryColor }}>
           Counting Down to the Celebration
         </p>
-        <div className="mt-4 grid grid-cols-4 gap-2 sm:gap-4">
+        <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-4">
           {['Days', 'Hours', 'Minutes', 'Seconds'].map((label) => (
             <div
               key={label}
-              className="rounded-xl border px-2 py-3"
+              className="rounded-xl border px-1 py-2.5 sm:px-2 sm:py-3"
               style={{ borderColor: `${accentColor}44` }}
             >
               <div className="font-serif text-2xl font-semibold tabular-nums sm:text-4xl" style={{ color: primaryColor }}>
                 --
               </div>
-              <div className="mt-0.5 text-[11px] font-medium uppercase tracking-wider opacity-75">
+              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.04em] opacity-75 sm:text-[11px] sm:tracking-wider">
                 {label}
               </div>
             </div>
@@ -145,18 +145,18 @@ export function InvitationCountdown({
   return (
     <section
       aria-label="Event Countdown"
-      className="rounded-2xl border p-5 text-center shadow-card sm:p-7"
+      className="rounded-2xl border p-4 text-center shadow-card sm:p-7"
       style={{ backgroundColor: surfaceColor, borderColor: `${accentColor}55` }}
     >
       <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.22em]" style={{ color: primaryColor }}>
         <Clock className="h-3.5 w-3.5" style={{ color: accentColor }} />
         <span>Counting Down Together</span>
       </div>
-      <div className="mt-4 grid grid-cols-4 gap-2 sm:gap-4">
+      <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-4">
         {units.map((u) => (
           <div
             key={u.label}
-            className="rounded-xl border px-2 py-3 sm:py-4"
+            className="rounded-xl border px-1 py-2.5 sm:px-2 sm:py-4"
             style={{
               backgroundColor: `${accentColor}12`,
               borderColor: `${accentColor}44`,
@@ -169,7 +169,7 @@ export function InvitationCountdown({
               {String(u.value).padStart(2, '0')}
             </div>
             <div
-              className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider opacity-75"
+              className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] opacity-75 sm:text-[11px] sm:tracking-wider"
               style={{ color: textColor }}
             >
               {u.label}

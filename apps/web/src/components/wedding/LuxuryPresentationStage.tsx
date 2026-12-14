@@ -1457,7 +1457,7 @@ export function LuxuryObjectPresentation({
       >
         {renderPersonalizationContent()}
 
-        <div className="mt-3 flex flex-col items-center gap-2">
+        <div className="mt-4 mb-1 flex flex-col items-center gap-2.5">
           {!sealOnFlapTip && (
             <WaxSealStamp
               styleType={envelope.waxSeal}
@@ -1505,7 +1505,7 @@ function OpenActionButton({
         e.stopPropagation();
         onClick?.();
       }}
-      className="mt-1 inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-semibold uppercase tracking-[0.18em] shadow-md transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-200"
+      className="mt-1 inline-flex min-h-[42px] max-w-full items-center justify-center gap-2 rounded-full border px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] shadow-md transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-200 sm:px-5 sm:text-xs sm:tracking-[0.18em]"
       style={{
         borderColor: accentColor,
         backgroundColor: 'rgba(18, 12, 12, 0.68)',
@@ -1597,15 +1597,17 @@ export function LuxurySceneStage({
 
       {householdName && (
         <div
-          className="relative z-20 mb-5 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-medium tracking-wider shadow-lg backdrop-blur-sm"
+          className="relative z-20 mb-5 inline-flex max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 rounded-full border px-4 py-1.5 text-center text-xs font-medium leading-snug tracking-wide shadow-lg backdrop-blur-sm"
           style={{
             borderColor: envelope.accentColor,
             backgroundColor: 'rgba(16, 10, 10, 0.72)',
             color: '#FFFDF8',
           }}
         >
-          <Sparkles className="h-3.5 w-3.5" style={{ color: envelope.accentColor }} />
-          Warmly invited: <span className="font-semibold">{householdName}</span>
+          <Sparkles className="h-3.5 w-3.5 shrink-0" style={{ color: envelope.accentColor }} />
+          <span>
+            Warmly invited: <span className="font-semibold">{householdName}</span>
+          </span>
         </div>
       )}
 

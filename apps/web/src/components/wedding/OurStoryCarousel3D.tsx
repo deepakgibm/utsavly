@@ -148,9 +148,9 @@ export function OurStoryCarousel3D({
                   onClick={() => {
                     if (!isCenter && total > 1) setActiveIndex(idx);
                   }}
-                  className="absolute w-[268px] max-w-[80vw] cursor-grab transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:cursor-grabbing sm:w-[320px]"
+                  className="absolute w-[254px] max-w-[76vw] cursor-grab transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] active:cursor-grabbing sm:w-[320px]"
                   style={{
-                    transform: `translate3d(${effectiveOffset * 76}%, 0, ${isCenter ? 0 : -95}px) scale(${isCenter ? 1 : 0.82}) rotateY(${effectiveOffset * -17}deg)`,
+                    transform: `translate3d(${effectiveOffset * 72}%, 0, ${isCenter ? 0 : -95}px) scale(${isCenter ? 1 : 0.82}) rotateY(${effectiveOffset * -17}deg)`,
                     zIndex: isCenter ? 30 : Math.max(10, 20 - Math.round(absOff * 5)),
                     opacity: visibleInStack ? (isCenter ? 1 : 0.72) : 0,
                     filter: isCenter ? 'none' : 'blur(0.5px)',

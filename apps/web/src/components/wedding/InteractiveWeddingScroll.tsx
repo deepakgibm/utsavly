@@ -254,7 +254,7 @@ export function InteractiveWeddingScroll({
       id={id}
       data-testid={testId}
       data-scroll-state={isOpen ? 'open' : 'closed'}
-      className="relative mx-auto w-full max-w-3xl px-2 py-2 sm:px-4"
+      className="relative mx-auto w-full max-w-3xl scroll-mt-20 px-2 py-2 sm:px-4"
     >
       {/* Top turned gold/brass scroll roller */}
       <ScrollRoller

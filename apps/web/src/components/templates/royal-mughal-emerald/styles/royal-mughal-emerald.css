@@ -331,7 +331,7 @@
 
 .royal-mughal-emerald .rme-carousel-card {
   position: absolute;
-  width: min(86vw, 370px);
+  width: min(80vw, 356px);
   border-radius: 22px;
   border: 1.5px solid rgba(184, 137, 47, 0.52);
   background: var(--rme-paper);

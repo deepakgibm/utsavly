@@ -734,7 +734,7 @@ export function GuestRsvpFlow({
   return (
     <div
       data-testid="rsvp-invitation-card"
-      className="relative overflow-hidden rounded-3xl border-2 p-6 shadow-2xl sm:p-10"
+      className="relative overflow-hidden rounded-3xl border-2 p-4 shadow-2xl sm:p-8 md:p-10"
       style={{
         background: `linear-gradient(180deg, ${resolvedSurface}f4 0%, ${resolvedBg}f0 100%)`,
         borderColor: `${resolvedBorder}cc`,
@@ -746,7 +746,7 @@ export function GuestRsvpFlow({
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-2.5 rounded-2xl border border-dashed sm:inset-3.5"
+            className="pointer-events-none absolute inset-2 rounded-2xl border border-dashed sm:inset-3.5"
             style={{ borderColor: `${activeAccent}77` }}
           />
           <svg
@@ -755,7 +755,7 @@ export function GuestRsvpFlow({
             viewBox="0 0 32 32"
             fill="none"
             aria-hidden="true"
-            className="pointer-events-none absolute top-4 left-4 opacity-70"
+            className="pointer-events-none absolute top-3 left-3 opacity-70 sm:top-4 sm:left-4"
           >
             <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
             <circle cx="8" cy="8" r="2" fill={activeAccent} />
@@ -766,7 +766,7 @@ export function GuestRsvpFlow({
             viewBox="0 0 32 32"
             fill="none"
             aria-hidden="true"
-            className="pointer-events-none absolute top-4 right-4 rotate-90 opacity-70"
+            className="pointer-events-none absolute top-3 right-3 rotate-90 opacity-70 sm:top-4 sm:right-4"
           >
             <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
             <circle cx="8" cy="8" r="2" fill={activeAccent} />
@@ -777,7 +777,7 @@ export function GuestRsvpFlow({
             viewBox="0 0 32 32"
             fill="none"
             aria-hidden="true"
-            className="pointer-events-none absolute bottom-4 left-4 -rotate-90 opacity-70"
+            className="pointer-events-none absolute bottom-3 left-3 -rotate-90 opacity-70 sm:bottom-4 sm:left-4"
           >
             <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
             <circle cx="8" cy="8" r="2" fill={activeAccent} />
@@ -788,7 +788,7 @@ export function GuestRsvpFlow({
             viewBox="0 0 32 32"
             fill="none"
             aria-hidden="true"
-            className="pointer-events-none absolute right-4 bottom-4 rotate-180 opacity-70"
+            className="pointer-events-none absolute right-3 bottom-3 rotate-180 opacity-70 sm:right-4 sm:bottom-4"
           >
             <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
             <circle cx="8" cy="8" r="2" fill={activeAccent} />
@@ -1206,7 +1206,7 @@ export function GuestRsvpFlow({
                 {/* C. ARRIVAL DATE & TRAVEL COORDINATION */}
                 {effectiveRsvpCfg.collectTravelInfo &&
                   effectiveRsvpCfg.travelCollectionMode !== 'none' && (
-                  <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-4 sm:p-5">
+                  <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-3.5 sm:p-5">
                     <div>
                       <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimaryText }}>
                         {effectiveRsvpCfg.travelCollectionMode === 'arrival_date_only' ||
@@ -1401,7 +1401,7 @@ export function GuestRsvpFlow({
                                             type="button"
                                             onClick={() => updateGroup(idx, { transportMode: opt.mode })}
                                             aria-pressed={active}
-                                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                            className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
                                               active
                                                 ? 'text-white'
                                                 : 'border-ivory-300 bg-white text-ink-800 hover:bg-ivory-200'
@@ -1606,10 +1606,10 @@ export function GuestRsvpFlow({
                     effectiveRsvpCfg.collectPickupLocation ||
                     effectiveRsvpCfg.collectHospitalityNotes ||
                     effectiveRsvpCfg.collectSpecialRequests) && (
-                    <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-4 sm:p-5">
-                      <div className="flex items-center gap-2">
-                        <BedDouble className="h-4 w-4" style={{ color: activePrimary }} />
-                        <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimaryText }}>
+                    <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-3.5 sm:p-5">
+                      <div className="flex items-start gap-2 sm:items-center">
+                        <BedDouble className="mt-1 h-4 w-4 shrink-0 sm:mt-0" style={{ color: activePrimary }} />
+                        <h3 className="font-serif text-lg font-semibold leading-snug sm:text-xl" style={{ color: activePrimaryText }}>
                           Stay &amp; Hospitality Assistance
                         </h3>
                       </div>
@@ -1847,7 +1847,7 @@ export function GuestRsvpFlow({
                             type="button"
                             onClick={() => toggleDietaryTag(chip)}
                             aria-pressed={active}
-                            className={`min-h-[36px] rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                            className={`min-h-[42px] rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
                               active
                                 ? 'border-maroon-800 bg-maroon-800 text-white'
                                 : 'border-ivory-300 bg-ivory-50 text-ink-700 hover:bg-ivory-200'
@@ -1889,7 +1889,7 @@ export function GuestRsvpFlow({
                 />
                 <div className="relative z-10 text-center">
                   <p
-                    className="text-[10px] font-semibold uppercase tracking-[0.22em]"
+                    className="text-[11px] font-semibold uppercase tracking-[0.22em]"
                     style={{ color: activePrimaryText }}
                   >
                     ॥ उत्सव योजना ॥

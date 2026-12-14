@@ -5,6 +5,8 @@
 :root {
   --font-cormorant: 'Cormorant Garamond';
   --font-jakarta: 'Plus Jakarta Sans';
+  --font-devanagari-serif: 'Noto Serif Devanagari';
+  --font-devanagari-sans: 'Noto Sans Devanagari';
 }
 
 @layer base {
@@ -12,17 +14,19 @@
     background-color: #FAF5EE;
     color: #24181B;
     scroll-behavior: smooth;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: 5rem;
   }
 
   body {
-    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+    font-family: var(--font-jakarta), var(--font-devanagari-sans), system-ui, -apple-system, sans-serif;
     background-color: #FAF5EE;
     color: #24181B;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, .font-display {
-    font-family: var(--font-cormorant), Georgia, serif;
+    font-family: var(--font-cormorant), var(--font-devanagari-serif), Georgia, serif;
   }
 
   :where(a:any-link, button, input, select, textarea, summary):focus-visible {

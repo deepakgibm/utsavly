@@ -208,7 +208,7 @@ export function HinduWeddingGuestView({
     <div
       id="hindu-card-unfolded-start"
       data-testid="hindu-wedding-guest-view"
-      className="relative min-h-screen overflow-x-clip pb-16"
+      className="relative min-h-screen overflow-x-clip pb-[calc(4rem+env(safe-area-inset-bottom))]"
       style={{
         backgroundColor: cardConfig.palette.background,
         color: cardConfig.palette.text,
@@ -224,31 +224,31 @@ export function HinduWeddingGuestView({
       <div className="relative z-10">
       {/* Top Bar */}
       <div
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        className="sticky top-0 z-30 border-b pt-[env(safe-area-inset-top)] backdrop-blur-md"
         style={{
           backgroundColor: `${cardConfig.palette.surface}eb`,
           borderColor: `${cardConfig.palette.border}66`,
         }}
       >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
             {demoBadge && (
               <span
-                className="rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white"
+                className="hidden rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white sm:inline-flex"
                 style={{ backgroundColor: cardConfig.palette.primary }}
               >
                 {demoBadge}
               </span>
             )}
             <span
-              className="font-serif text-sm font-semibold sm:text-base"
+              className="truncate font-serif text-sm font-semibold sm:text-base"
               style={{ color: cardConfig.palette.primary }}
             >
               {coupleNames}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex shrink-0 items-center gap-1.5 text-xs sm:gap-2">
             {envelope.enabled && !compact && (
               <button
                 type="button"
@@ -259,7 +259,7 @@ export function HinduWeddingGuestView({
                   } catch {}
                   setEnvelopeOpened(false);
                 }}
-                className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 py-1 font-medium transition hover:opacity-85"
                 style={{ borderColor: cardConfig.palette.border, color: cardConfig.palette.primary }}
               >
                 <MailOpen className="h-3 w-3" /> Envelope
@@ -269,7 +269,7 @@ export function HinduWeddingGuestView({
               <button
                 type="button"
                 onClick={() => scrollToSection('rsvp-section')}
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold text-white"
+                className="inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 py-1 font-semibold text-white transition hover:opacity-90"
                 style={{ backgroundColor: cardConfig.palette.primary }}
               >
                 <CalendarCheck2 className="h-3 w-3" /> RSVP
@@ -310,7 +310,7 @@ export function HinduWeddingGuestView({
 
       {/* Countdown Directly Below Hero */}
       {cfgSec.showCountdown && (
-        <section id="countdown-section" className="mx-auto mt-8 max-w-2xl px-4">
+        <section id="countdown-section" className="mx-auto mt-8 max-w-2xl scroll-mt-20 px-4">
           <InvitationCountdown
             startDate={event.mainEventDate || event.startDate}
             endDate={event.endDate || event.mainEventDate || event.startDate}
@@ -341,7 +341,7 @@ export function HinduWeddingGuestView({
       {/* Single Foldable Patrika Scroll (Second Scroll Removed Cleanly) */}
       <div
         id="hindu-wedding-cards-section"
-        className="mx-auto mt-8 max-w-3xl px-3 sm:px-6"
+        className="mx-auto mt-8 max-w-3xl scroll-mt-20 px-3 sm:px-6"
       >
         <InteractiveWeddingScroll
           id="patrika-scroll-section"
@@ -370,7 +370,7 @@ export function HinduWeddingGuestView({
       {cfgSec.showFunctions &&
         festivitiesBlock?.visible !== false &&
         orderedFestivities.length > 0 && (
-          <section id="festivities-section" className="mt-10 scroll-mt-16">
+          <section id="festivities-section" className="mt-10 scroll-mt-20">
             <FestivitiesCarousel3D
               functions={orderedFestivities}
               functionMeta={festivitiesData?.functionMeta}
@@ -395,7 +395,7 @@ export function HinduWeddingGuestView({
         cfgSec.showGallery ||
         (cardConfig.ourStorySection?.items?.length || 0) > 0 ||
         (design.galleryImageUrls?.length || 0) > 0) && (
-        <div className="mt-10">
+        <div id="our-story-section" className="mt-10 scroll-mt-20">
           <OurStoryCarousel3D
             ourStory={cardConfig.ourStorySection}
             fallbackGalleryUrls={design.galleryImageUrls}
@@ -406,7 +406,7 @@ export function HinduWeddingGuestView({
       )}
 
       {/* Grand Reception — Luxury Celebration Card */}
-      <div className="mt-10">
+      <div className="mt-10 scroll-mt-20">
         <GrandReceptionCard
           reception={cardConfig.receptionSection}
           receptionFunction={receptionFunction}
@@ -421,7 +421,7 @@ export function HinduWeddingGuestView({
 
       {/* Location — Illustrated Arabesque Map Card with Get Directions & Copy Address */}
       {cfgSec.showVenue && (
-        <div className="mt-10">
+        <div className="mt-10 scroll-mt-20">
           <LocationMapCard
             location={cardConfig.locationSection}
             venueName={eventCtx.primaryVenueName}
@@ -436,7 +436,7 @@ export function HinduWeddingGuestView({
 
       {/* Interactive Household RSVP */}
       {rsvpSlot && (
-        <section id="rsvp-section" className="mx-auto mt-10 max-w-3xl px-4">
+        <section id="rsvp-section" className="mx-auto mt-10 max-w-3xl scroll-mt-20 px-3 sm:px-6">
           {rsvpSlot}
         </section>
       )}
