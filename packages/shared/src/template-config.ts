@@ -15,6 +15,120 @@ export const RAM_MANDIR_DEFAULT_PALETTE = {
   darkBrown: '#4B3025',
 } as const;
 
+export interface RamMandirColorVariation {
+  id: 'saffron-gold' | 'ivory-gold' | 'sandstone-red' | 'traditional-green';
+  name: string;
+  colors: Partial<AdvancedThemeColors>;
+  paletteSync: Record<string, string>;
+}
+
+export const RAM_MANDIR_COLOR_VARIATIONS: RamMandirColorVariation[] = [
+  {
+    id: 'saffron-gold',
+    name: 'Saffron & Gold (Default)',
+    colors: {
+      primaryBackground: '#F9F3E7',
+      secondaryBackground: '#E9D5B0',
+      sectionBackground: '#F1E5D0',
+      foreground: '#4B3025',
+      headingColor: '#7C2923',
+      bodyTextColor: '#29221C',
+      coupleNameColor: '#A94F20',
+      eventTitleColor: '#A94F20',
+      borderColor: '#B58A42',
+      buttonColor: '#D97732',
+      iconColor: '#D97732',
+      decorativeColor: '#B58A42',
+    },
+    paletteSync: {
+      background: '#F9F3E7',
+      surface: '#F1E5D0',
+      primary: '#D97732',
+      secondary: '#A94F20',
+      accent: '#B58A42',
+      text: '#29221C',
+    },
+  },
+  {
+    id: 'ivory-gold',
+    name: 'Ivory & Antique Gold',
+    colors: {
+      primaryBackground: '#FFFDF8',
+      secondaryBackground: '#EFE4CE',
+      sectionBackground: '#F9F3E7',
+      foreground: '#4B3025',
+      headingColor: '#7D561A',
+      bodyTextColor: '#29221C',
+      coupleNameColor: '#7D561A',
+      eventTitleColor: '#8B5A1B',
+      borderColor: '#B58A42',
+      buttonColor: '#7D561A',
+      iconColor: '#8B5A1B',
+      decorativeColor: '#B58A42',
+    },
+    paletteSync: {
+      background: '#FFFDF8',
+      surface: '#F9F3E7',
+      primary: '#7D561A',
+      secondary: '#5C3D12',
+      accent: '#B58A42',
+      text: '#29221C',
+    },
+  },
+  {
+    id: 'sandstone-red',
+    name: 'Sandstone & Temple Red',
+    colors: {
+      primaryBackground: '#FBF5EA',
+      secondaryBackground: '#E9D5B0',
+      sectionBackground: '#F4E8D2',
+      foreground: '#3F221C',
+      headingColor: '#7C2923',
+      bodyTextColor: '#29221C',
+      coupleNameColor: '#7C2923',
+      eventTitleColor: '#A94F20',
+      borderColor: '#B58A42',
+      buttonColor: '#7C2923',
+      iconColor: '#D97732',
+      decorativeColor: '#B58A42',
+    },
+    paletteSync: {
+      background: '#FBF5EA',
+      surface: '#F4E8D2',
+      primary: '#7C2923',
+      secondary: '#A94F20',
+      accent: '#B58A42',
+      text: '#29221C',
+    },
+  },
+  {
+    id: 'traditional-green',
+    name: 'Traditional Sacred Green & Gold',
+    colors: {
+      primaryBackground: '#F9F4E8',
+      secondaryBackground: '#E7DAC0',
+      sectionBackground: '#F3EBDA',
+      foreground: '#2C3B2D',
+      headingColor: '#386044',
+      bodyTextColor: '#29221C',
+      coupleNameColor: '#386044',
+      eventTitleColor: '#A94F20',
+      borderColor: '#B58A42',
+      buttonColor: '#386044',
+      iconColor: '#D97732',
+      decorativeColor: '#B58A42',
+    },
+    paletteSync: {
+      background: '#F9F4E8',
+      surface: '#F3EBDA',
+      primary: '#386044',
+      secondary: '#A94F20',
+      accent: '#B58A42',
+      text: '#29221C',
+    },
+  },
+];
+
 export interface AdvancedThemeColors {
   primaryBackground: string;
   secondaryBackground: string;
@@ -232,6 +346,10 @@ export interface TemplateCustomConfig {
     openingCtaLabel: string;
     heroShortMessage: string;
     invitationHeading: string;
+    sanskritShloka: string;
+    shlokaMeaning: string;
+    hindiInvitationText: string;
+    showShloka: boolean;
     brideFullName: string;
     groomFullName: string;
     brideParents: string;
@@ -370,6 +488,11 @@ export function getDefaultRamMandirConfig(): TemplateCustomConfig {
       openingCtaLabel: 'Enter Sacred Invitation',
       heroShortMessage: '',
       invitationHeading: 'An Auspicious Beginning',
+      sanskritShloka:
+        'मङ्गलम् भगवान् विष्णुः मङ्गलम् गरुड़ध्वजः। मङ्गलम् पुण्डरीकाक्षः मङ्गलाय तनो हरिः॥',
+      shlokaMeaning: 'May the auspicious grace of Shri Hari bless this sacred union.',
+      hindiInvitationText: '',
+      showShloka: true,
       brideFullName: '',
       groomFullName: '',
       brideParents: '',
@@ -681,6 +804,10 @@ export function normalizeTemplateCustomConfig(
     openingCtaLabel: str(rawContent.openingCtaLabel, def.content.openingCtaLabel, 80),
     heroShortMessage: str(rawContent.heroShortMessage, def.content.heroShortMessage, 400),
     invitationHeading: str(rawContent.invitationHeading, def.content.invitationHeading, 160),
+    sanskritShloka: str(rawContent.sanskritShloka, def.content.sanskritShloka, 400),
+    shlokaMeaning: str(rawContent.shlokaMeaning, def.content.shlokaMeaning, 300),
+    hindiInvitationText: str(rawContent.hindiInvitationText, def.content.hindiInvitationText, 800),
+    showShloka: bool(rawContent.showShloka, def.content.showShloka),
     brideFullName: str(rawContent.brideFullName, def.content.brideFullName, 140),
     groomFullName: str(rawContent.groomFullName, def.content.groomFullName, 140),
     brideParents: str(rawContent.brideParents, def.content.brideParents, 240),

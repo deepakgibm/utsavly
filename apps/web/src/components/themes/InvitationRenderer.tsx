@@ -12,6 +12,7 @@ import {
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  RAM_MANDIR_THEME_SLUG,
   TemplateCustomConfig,
 } from '@utsavly/shared';
 import {
@@ -38,6 +39,7 @@ import { InvitationCountdown } from '@/components/guest/InvitationCountdown';
 import { InvitationOpeningStage } from '@/components/guest/InvitationOpeningStage';
 import { MemoriesGallerySection } from '@/components/guest/MemoriesGallerySection';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
+import { RamMandirAyodhyaTemplate } from '@/components/templates/ram-mandir-ayodhya';
 import { EmeraldIvoryTemplate } from '@/components/templates/royal-mughal-emerald';
 import { CardBackgroundLayer } from './CardBackgroundLayer';
 import { CoverPhotoFrame } from './CoverPhotoFrame';
@@ -199,6 +201,9 @@ export interface InvitationRendererProps {
 }
 
 export function InvitationRenderer(props: InvitationRendererProps) {
+  if (props.data.design.themeSlug === RAM_MANDIR_THEME_SLUG) {
+    return <RamMandirAyodhyaTemplate {...props} />;
+  }
   return <EmeraldIvoryTemplate {...props} />;
 }
 

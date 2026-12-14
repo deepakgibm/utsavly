@@ -22,6 +22,7 @@ import {
   getDefaultRamMandirConfig,
   HostAccommodationEntry,
   HostTravelEntry,
+  RAM_MANDIR_COLOR_VARIATIONS,
   RAM_MANDIR_DEFAULT_PALETTE,
   ReorderableSectionKey,
   SectionBgKey,
@@ -68,87 +69,7 @@ const EDITOR_TABS: Array<{ id: EditorTabId; label: string }> = [
   { id: 'audio-footer', label: '16. Music & Footer' },
 ];
 
-const COLOR_PRESETS: Array<{
-  name: string;
-  colors: Partial<TemplateCustomConfig['colors']>;
-  paletteSync: Record<string, string>;
-}> = [
-  {
-    name: 'Ram Mandir Saffron (Default)',
-    colors: {
-      primaryBackground: RAM_MANDIR_DEFAULT_PALETTE.ivory,
-      secondaryBackground: RAM_MANDIR_DEFAULT_PALETTE.sandstone,
-      sectionBackground: RAM_MANDIR_DEFAULT_PALETTE.lightSandstone,
-      foreground: RAM_MANDIR_DEFAULT_PALETTE.darkBrown,
-      headingColor: RAM_MANDIR_DEFAULT_PALETTE.templeRed,
-      bodyTextColor: RAM_MANDIR_DEFAULT_PALETTE.text,
-      coupleNameColor: RAM_MANDIR_DEFAULT_PALETTE.secondary,
-      eventTitleColor: RAM_MANDIR_DEFAULT_PALETTE.secondary,
-      borderColor: RAM_MANDIR_DEFAULT_PALETTE.accent,
-      buttonColor: RAM_MANDIR_DEFAULT_PALETTE.primary,
-      iconColor: RAM_MANDIR_DEFAULT_PALETTE.primary,
-      decorativeColor: RAM_MANDIR_DEFAULT_PALETTE.accent,
-    },
-    paletteSync: {
-      background: RAM_MANDIR_DEFAULT_PALETTE.ivory,
-      surface: RAM_MANDIR_DEFAULT_PALETTE.lightSandstone,
-      primary: RAM_MANDIR_DEFAULT_PALETTE.primary,
-      secondary: RAM_MANDIR_DEFAULT_PALETTE.secondary,
-      accent: RAM_MANDIR_DEFAULT_PALETTE.accent,
-      text: RAM_MANDIR_DEFAULT_PALETTE.text,
-    },
-  },
-  {
-    name: 'Ayodhya Deep Kumkum & Sandstone',
-    colors: {
-      primaryBackground: '#FBF5EA',
-      secondaryBackground: '#EAD6B3',
-      sectionBackground: '#F4E8D2',
-      foreground: '#3F221C',
-      headingColor: '#7C2923',
-      bodyTextColor: '#29221C',
-      coupleNameColor: '#7C2923',
-      eventTitleColor: '#A94F20',
-      borderColor: '#B58A42',
-      buttonColor: '#A94F20',
-      iconColor: '#D97732',
-      decorativeColor: '#B58A42',
-    },
-    paletteSync: {
-      background: '#FBF5EA',
-      surface: '#F4E8D2',
-      primary: '#A94F20',
-      secondary: '#7C2923',
-      accent: '#B58A42',
-      text: '#29221C',
-    },
-  },
-  {
-    name: 'Sacred Tulsi & Antique Gold',
-    colors: {
-      primaryBackground: '#F9F4E8',
-      secondaryBackground: '#E7DAC0',
-      sectionBackground: '#F3EBDA',
-      foreground: '#2C3B2D',
-      headingColor: '#386044',
-      bodyTextColor: '#29221C',
-      coupleNameColor: '#386044',
-      eventTitleColor: '#A94F20',
-      borderColor: '#B58A42',
-      buttonColor: '#386044',
-      iconColor: '#D97732',
-      decorativeColor: '#B58A42',
-    },
-    paletteSync: {
-      background: '#F9F4E8',
-      surface: '#F3EBDA',
-      primary: '#386044',
-      secondary: '#A94F20',
-      accent: '#B58A42',
-      text: '#29221C',
-    },
-  },
-];
+const COLOR_PRESETS = RAM_MANDIR_COLOR_VARIATIONS;
 
 const FONT_OPTIONS: FontFamilyOption[] = [
   'Cormorant Garamond',
@@ -1160,6 +1081,59 @@ export function VisualSectionEditor({
             }
             placeholder="e.g., Son of Smt. Sunita & Shri Anil Verma"
           />
+
+          <div className="space-y-2.5 border-t border-ivory-200 pt-3">
+            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-ivory-200 bg-ivory-50 px-3 py-2 text-xs font-semibold text-maroon-900">
+              <span>Show Sanskrit Shloka &amp; Blessing</span>
+              <input
+                type="checkbox"
+                checked={config.content.showShloka}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    content: { ...config.content, showShloka: e.target.checked },
+                  })
+                }
+                className="h-4 w-4 accent-maroon-800"
+              />
+            </label>
+            {config.content.showShloka && (
+              <>
+                <Textarea
+                  label="Sanskrit Shloka (optional)"
+                  value={config.content.sanskritShloka}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      content: { ...config.content, sanskritShloka: e.target.value },
+                    })
+                  }
+                  placeholder="मङ्गलम् भगवान् विष्णुः..."
+                />
+                <Input
+                  label="Shloka Meaning / Translation (optional)"
+                  value={config.content.shlokaMeaning}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      content: { ...config.content, shlokaMeaning: e.target.value },
+                    })
+                  }
+                />
+              </>
+            )}
+            <Textarea
+              label="Optional Hindi Invitation Text (हिन्दी आमंत्रण)"
+              value={config.content.hindiInvitationText}
+              onChange={(e) =>
+                onChange({
+                  ...config,
+                  content: { ...config.content, hindiInvitationText: e.target.value },
+                })
+              }
+              placeholder="सस्नेह निमंत्रण: कृपया शुभ विवाह समारोह में पधारकर वर-वधू को आशीर्वाद प्रदान करें।"
+            />
+          </div>
         </div>
       )}
 

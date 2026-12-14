@@ -71,6 +71,31 @@ export function InvitationMessageSection({
           {content.invitationHeading || 'An Auspicious Beginning'}
         </h2>
 
+        {content.showShloka && content.sanskritShloka?.trim() && (
+          <div
+            className="mx-auto mt-3 max-w-xl rounded-2xl border px-4 py-3"
+            style={{
+              backgroundColor: colors.sectionBackground,
+              borderColor: `${colors.borderColor}66`,
+            }}
+          >
+            <p
+              className="text-sm font-medium leading-relaxed sm:text-base"
+              style={{
+                fontFamily: '"Noto Serif Devanagari", Georgia, serif',
+                color: colors.headingColor,
+              }}
+            >
+              {content.sanskritShloka}
+            </p>
+            {content.shlokaMeaning?.trim() && (
+              <p className="mt-1 text-xs italic opacity-85" style={{ color: colors.bodyTextColor }}>
+                {content.shlokaMeaning}
+              </p>
+            )}
+          </div>
+        )}
+
         <LotusDivider
           accentColor={colors.borderColor}
           primaryColor={colors.buttonColor}
@@ -138,6 +163,18 @@ export function InvitationMessageSection({
         >
           {invitationMessage}
         </p>
+
+        {content.hindiInvitationText?.trim() && (
+          <p
+            className="mx-auto mt-4 max-w-2xl whitespace-pre-line break-words text-sm leading-relaxed sm:text-base"
+            style={{
+              fontFamily: '"Noto Serif Devanagari", Georgia, serif',
+              color: colors.bodyTextColor,
+            }}
+          >
+            {content.hindiInvitationText}
+          </p>
+        )}
 
         <p
           className="mt-5 inline-block rounded-full border px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.16em]"

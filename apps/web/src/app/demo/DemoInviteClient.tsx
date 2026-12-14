@@ -4,8 +4,10 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
 import {
+  getRamMandirThemePalette,
   getStandardThemePalette,
   normalizeGuestExperienceConfig,
+  RAM_MANDIR_THEME_SLUG,
   STANDARD_THEME_SLUG,
 } from '@utsavly/shared';
 import {
@@ -46,9 +48,9 @@ const DEMO_BASE_DATA: InvitationRenderData = {
     guestContactEmail: 'hospitality@utsavly.demo',
   },
   design: {
-    themeSlug: STANDARD_THEME_SLUG,
+    themeSlug: RAM_MANDIR_THEME_SLUG,
     headline: 'Shubh Vivah',
-    subheadline: 'With the blessings of our families',
+    subheadline: 'With the blessings of Shri Ram',
     coupleOrHostNames: 'Yash & Anjali',
     familyBlessings:
       'Together with our families, we look forward to celebrating this beautiful occasion with you.',
@@ -70,7 +72,7 @@ const DEMO_BASE_DATA: InvitationRenderData = {
       '/images/themes/floral-garden.jpg',
       '/images/themes/modern-indian.jpg',
     ],
-    customPalette: getStandardThemePalette(),
+    customPalette: getRamMandirThemePalette(),
     visibleSections: {
       hero: true,
       story: true,
@@ -308,9 +310,22 @@ const DEMO_HOUSEHOLD = {
 };
 
 export function DemoInviteClient() {
+  const [demoThemeSlug, setDemoThemeSlug] = useState<string>(RAM_MANDIR_THEME_SLUG);
   const [rsvp, setRsvp] = useState<GuestRsvpState | null>(null);
   const [gifts, setGifts] = useState(DEMO_BASE_DATA.gifts);
   const [giftNotice, setGiftNotice] = useState<string | null>(null);
+
+  const activeDemoPalette =
+    demoThemeSlug === STANDARD_THEME_SLUG ? getStandardThemePalette() : getRamMandirThemePalette();
+  const activeDemoData: InvitationRenderData = {
+    ...DEMO_BASE_DATA,
+    design: {
+      ...DEMO_BASE_DATA.design,
+      themeSlug: demoThemeSlug,
+      customPalette: activeDemoPalette,
+    },
+    gifts,
+  };
 
   const handleDemoSubmit = async (payload: GuestRsvpSubmitInput) => {
     setRsvp({
@@ -382,8 +397,8 @@ export function DemoInviteClient() {
       rsvp={rsvp}
       isDemoPreview
       onSubmit={handleDemoSubmit}
-      primaryColor={DEMO_BASE_DATA.design.customPalette?.primary}
-      accentColor={DEMO_BASE_DATA.design.customPalette?.accent}
+      primaryColor={activeDemoPalette.primary}
+      accentColor={activeDemoPalette.accent}
     />
   );
 
@@ -396,9 +411,37 @@ export function DemoInviteClient() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Utsavly
         </Link>
-        <div className="inline-flex items-center gap-2 text-ink-600">
-          <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
-          <span>Interactive Guest Experience Demo • Sample Wedding Data</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-ink-600">
+            <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
+            <span>Interactive Guest Demo:</span>
+          </span>
+          <div className="inline-flex rounded-lg border border-ivory-300 bg-ivory-50 p-0.5">
+            <button
+              type="button"
+              onClick={() => setDemoThemeSlug(RAM_MANDIR_THEME_SLUG)}
+              aria-pressed={demoThemeSlug === RAM_MANDIR_THEME_SLUG}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                demoThemeSlug === RAM_MANDIR_THEME_SLUG
+                  ? 'bg-[#D97732] text-white'
+                  : 'text-ink-700 hover:bg-white'
+              }`}
+            >
+              Ram Mandir – Ayodhya
+            </button>
+            <button
+              type="button"
+              onClick={() => setDemoThemeSlug(STANDARD_THEME_SLUG)}
+              aria-pressed={demoThemeSlug === STANDARD_THEME_SLUG}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
+                demoThemeSlug === STANDARD_THEME_SLUG
+                  ? 'bg-[#084c3e] text-white'
+                  : 'text-ink-700 hover:bg-white'
+              }`}
+            >
+              Emerald &amp; Ivory
+            </button>
+          </div>
         </div>
       </div>
 
@@ -412,10 +455,10 @@ export function DemoInviteClient() {
       )}
 
       <InvitationRenderer
-        data={{ ...DEMO_BASE_DATA, gifts }}
+        data={activeDemoData}
         rsvpSlot={rsvpCard}
         onGiftAction={handleDemoGift}
-        introKey="yash-anjali-demo"
+        introKey={`yash-anjali-demo-${demoThemeSlug}`}
         demoBadge="Sample Wedding Showcase — Demonstration Content (Yash and Anjali)"
       />
     </main>

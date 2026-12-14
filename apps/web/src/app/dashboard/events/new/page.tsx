@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_WEDDING_FUNCTIONS,
   EventTypeSlug,
   normalizeCustomSlug,
+  RAM_MANDIR_THEME_META,
   STANDARD_THEME_NAME,
+  STANDARD_THEME_SLUG,
   STANDARD_THEME_SUBTITLE,
   suggestEventSlug,
 } from '@utsavly/shared';
@@ -90,6 +93,27 @@ export default function NewEventWizardPage() {
   const [allowAdultsChildren, setAllowAdultsChildren] = useState(true);
   const [attendeeNamesOptional, setAttendeeNamesOptional] = useState(true);
   const [maybeResponseEnabled, setMaybeResponseEnabled] = useState(true);
+  const [selectedThemeId, setSelectedThemeId] = useState('');
+
+  const { data: themes = [] } = useQuery({
+    queryKey: ['wizard-invitation-themes'],
+    queryFn: () =>
+      apiFetch<
+        Array<{
+          id: string;
+          slug: string;
+          name: string;
+          description: string;
+          previewImageUrl?: string | null;
+        }>
+      >('/templates/themes'),
+  });
+
+  const activeThemeId =
+    selectedThemeId ||
+    themes.find((t) => t.slug === RAM_MANDIR_THEME_META.slug)?.id ||
+    themes[0]?.id ||
+    '';
 
   const handleSelectEventType = (val: EventTypeSlug) => {
     setEventType(val);
@@ -151,6 +175,7 @@ export default function NewEventWizardPage() {
           city: city || undefined,
           primaryVenueName: primaryVenueName || undefined,
           coverImageUrl: coverImageUrl || undefined,
+          themeId: activeThemeId || undefined,
           rsvpEnabled,
           rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
           defaultMaxGuests,
@@ -531,28 +556,71 @@ export default function NewEventWizardPage() {
         {step === 4 && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
-              Signature Design System
+              Choose Invitation Template
             </h2>
             <p className="text-sm text-ink-600">
-              Every celebration includes our unified {STANDARD_THEME_NAME} ({STANDARD_THEME_SUBTITLE}) invitation experience. You can customize crests, florals, keepsake ornaments, and card backgrounds next in the Designer.
+              Ram Mandir – Ayodhya is selected as our featured wedding template. You can switch between active templates anytime in the Invitation Designer.
             </p>
-            <div className="overflow-hidden rounded-2xl border-2 border-[#084c3e] bg-white shadow-sm sm:flex">
-              <img
-                src="/images/themes/royal-mughal-emerald.svg"
-                alt="Emerald & Ivory signature invitation preview"
-                className="h-40 w-full object-cover sm:w-56"
-              />
-              <div className="p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
-                  Included Standard Design
-                </p>
-                <p className="mt-1 font-serif text-xl font-semibold text-[#084c3e]">
-                  {STANDARD_THEME_NAME} – {STANDARD_THEME_SUBTITLE}
-                </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
-                  Carrara ivory marble, deep emerald velvet (#084c3e), antique gold (#b8892f), 3D keepsake box reveal, pull-scroll date, and interactive festivities deck.
-                </p>
-              </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {themes.map((th) => {
+                const isSelected = activeThemeId === th.id;
+                const isRamMandir = th.slug === RAM_MANDIR_THEME_META.slug;
+                return (
+                  <button
+                    key={th.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedThemeId(th.id)}
+                    className={`overflow-hidden rounded-2xl border-2 bg-white text-left shadow-sm transition-all ${
+                      isSelected
+                        ? 'border-maroon-800 ring-2 ring-maroon-800/20'
+                        : 'border-ivory-300 hover:border-gold-500'
+                    }`}
+                  >
+                    <img
+                      src={
+                        th.previewImageUrl ||
+                        (isRamMandir
+                          ? RAM_MANDIR_THEME_META.previewImageUrl
+                          : '/images/themes/royal-mughal-emerald.svg')
+                      }
+                      alt={`${th.name} invitation preview`}
+                      className="h-36 w-full object-cover"
+                    />
+                    <div className="p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
+                        {isRamMandir ? 'Featured Wedding Theme' : `${STANDARD_THEME_NAME} (${STANDARD_THEME_SUBTITLE})`}
+                      </p>
+                      <p className="mt-1 font-serif text-xl font-semibold text-maroon-900">
+                        {th.name}
+                      </p>
+                      <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+                        {th.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+              {themes.length === 0 && (
+                <div className="col-span-2 overflow-hidden rounded-2xl border-2 border-[#D97732] bg-white shadow-sm sm:flex">
+                  <img
+                    src={RAM_MANDIR_THEME_META.previewImageUrl}
+                    alt={`${RAM_MANDIR_THEME_META.name} invitation preview`}
+                    className="h-40 w-full object-cover sm:w-56"
+                  />
+                  <div className="p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
+                      Featured Wedding Theme
+                    </p>
+                    <p className="mt-1 font-serif text-xl font-semibold text-[#7C2923]">
+                      {RAM_MANDIR_THEME_META.name}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+                      Inspired by Shri Ram Janmabhoomi Mandir, Ayodhya: Nagara shikhara arches, carved sandstone pillars, saffron &amp; ivory palette, and full customization.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

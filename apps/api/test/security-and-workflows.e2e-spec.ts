@@ -152,10 +152,9 @@ describe('Utsavly Comprehensive QA, Security & Business Rules (E2E)', () => {
       const themesRes = await request(app.getHttpServer())
         .get('/api/v1/templates/themes')
         .expect(200);
-      expect(themesRes.body).toHaveLength(1);
-      expect(themesRes.body[0]?.slug).toBe('emerald-ivory');
-      weddingThemeId = themesRes.body[0]?.id;
-      birthdayThemeId = themesRes.body[0]?.id;
+      expect(themesRes.body).toHaveLength(2);
+      weddingThemeId = themesRes.body.find((t: any) => t.slug === 'ram-mandir-ayodhya')?.id;
+      birthdayThemeId = themesRes.body.find((t: any) => t.slug === 'emerald-ivory')?.id;
       expect(weddingThemeId).toBeDefined();
       expect(birthdayThemeId).toBeDefined();
 

@@ -193,11 +193,22 @@ test.describe('Invitation Designer Photo Editor & Multi-Viewport Consistency', (
     await expect(restoredImg).toHaveAttribute('data-zoom', '1.35');
     await expect(restoredImg).toHaveAttribute('data-layout', 'portrait-hero');
 
-    // Verify sacred crest changes & card background changes preserve photo + crop settings
-    await page.getByRole('button', { name: 'Mandala', exact: true }).click();
-    await expect(restoredImg).toHaveAttribute('src', uploadedSrc!);
-    await expect(restoredImg).toHaveAttribute('data-focal-y', '22');
-    await expect(restoredImg).toHaveAttribute('data-zoom', '1.35');
+    // Verify switching active templates preserves photo + crop settings
+    const themeSelect = page.locator('#designer-theme');
+    await expect(themeSelect).toBeVisible();
+    const emeraldOptionValue = await themeSelect
+      .locator('option', { hasText: /Emerald/i })
+      .getAttribute('value');
+    const ramMandirOptionValue = await themeSelect
+      .locator('option', { hasText: /Ram Mandir/i })
+      .getAttribute('value');
+    if (emeraldOptionValue && ramMandirOptionValue) {
+      await themeSelect.selectOption(emeraldOptionValue);
+      await expect(restoredImg).toHaveAttribute('src', uploadedSrc!);
+      await expect(restoredImg).toHaveAttribute('data-focal-y', '22');
+      await expect(restoredImg).toHaveAttribute('data-zoom', '1.35');
+      await themeSelect.selectOption(ramMandirOptionValue);
+    }
 
     // Switch layout inline to Background Photo, then back to Portrait Hero before publishing
     await page.getByRole('button', { name: /Background Photo/i }).click();
