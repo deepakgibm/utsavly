@@ -705,6 +705,27 @@ export function GuestRsvpFlow({
   const resolvedBorder = borderColor || activeAccent;
   const resolvedText = textColor || '#2B1618';
   const showOrnamentalBorder = rsvpVisualConfig?.showOrnamentalBorder ?? true;
+  const activePrimaryText = (() => {
+    const clean = activePrimary.replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#5C1124';
+    let r = parseInt(clean.slice(0, 2), 16);
+    let g = parseInt(clean.slice(2, 4), 16);
+    let b = parseInt(clean.slice(4, 6), 16);
+    const lum = (rr: number, gg: number, bb: number) => {
+      const [lr, lg, lb] = [rr, gg, bb].map((c) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+    };
+    // Ensure >= 5.0:1 against light cream tints (#F6ECE3 ~ L=0.84) for WCAG AA small text
+    while ((0.84 + 0.05) / (lum(r, g, b) + 0.05) < 5.0 && (r > 10 || g > 10 || b > 10)) {
+      r = Math.floor(r * 0.85);
+      g = Math.floor(g * 0.85);
+      b = Math.floor(b * 0.85);
+    }
+    return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  })();
 
   const attendingFnSummary = functions
     .filter((fn) => fnSelections[fn.id]?.attending)
@@ -784,7 +805,7 @@ export function GuestRsvpFlow({
         </p>
         <h2
           className="mt-1.5 font-serif text-3xl font-bold sm:text-4xl"
-          style={{ color: activePrimary }}
+          style={{ color: activePrimaryText }}
         >
           {household
             ? `RSVP for ${household.householdName}`
@@ -1003,7 +1024,7 @@ export function GuestRsvpFlow({
                       </span>
                       <span
                         className="rounded-full px-3 py-1 text-xs font-semibold"
-                        style={{ backgroundColor: `${activeAccent}22`, color: activePrimary }}
+                        style={{ backgroundColor: `${activeAccent}22`, color: activePrimaryText }}
                       >
                         Adults: {effectiveRsvpCfg.collectAdultCount ? adultsCount : 0} • Children:{' '}
                         {effectiveRsvpCfg.collectChildCount && allowAdultsChildren ? childrenCount : 0} • Total:{' '}
@@ -1187,7 +1208,7 @@ export function GuestRsvpFlow({
                   effectiveRsvpCfg.travelCollectionMode !== 'none' && (
                   <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-4 sm:p-5">
                     <div>
-                      <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimary }}>
+                      <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimaryText }}>
                         {effectiveRsvpCfg.travelCollectionMode === 'arrival_date_only' ||
                         effectiveRsvpCfg.travelCollectionMode === 'arrival_date_note'
                           ? 'When are you planning to arrive?'
@@ -1588,7 +1609,7 @@ export function GuestRsvpFlow({
                     <div className="space-y-4 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-4 sm:p-5">
                       <div className="flex items-center gap-2">
                         <BedDouble className="h-4 w-4" style={{ color: activePrimary }} />
-                        <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimary }}>
+                        <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimaryText }}>
                           Stay &amp; Hospitality Assistance
                         </h3>
                       </div>
@@ -1869,11 +1890,11 @@ export function GuestRsvpFlow({
                 <div className="relative z-10 text-center">
                   <p
                     className="text-[10px] font-semibold uppercase tracking-[0.22em]"
-                    style={{ color: activePrimary }}
+                    style={{ color: activePrimaryText }}
                   >
                     ॥ उत्सव योजना ॥
                   </p>
-                  <h3 className="mt-0.5 font-serif text-2xl font-bold" style={{ color: activePrimary }}>
+                  <h3 className="mt-0.5 font-serif text-2xl font-bold" style={{ color: activePrimaryText }}>
                     {rsvpVisualConfig?.celebrationPlanHeading?.trim() || 'Your Celebration Plan'}
                   </h3>
                   <div aria-hidden="true" className="mx-auto my-2 flex w-28 items-center gap-1.5">

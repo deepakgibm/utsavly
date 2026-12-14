@@ -21,6 +21,7 @@ import { PaginationQueryDto, buildPaginationMeta } from '../common/dto/paginatio
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { isValidUuid } from '../common/utils/crypto.util';
+import { RAM_MANDIR_THEME_META, STANDARD_THEME_SLUG } from '@utsavly/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 class SuspendUserDto {
@@ -231,7 +232,7 @@ export class AdminService {
 
   listThemes() {
     return this.prisma.invitationTheme.findMany({
-      where: { slug: 'emerald-ivory' },
+      where: { slug: { in: [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG] } },
       orderBy: { name: 'asc' },
     });
   }
@@ -240,11 +241,17 @@ export class AdminService {
     if (!isValidUuid(themeId)) throw new BadRequestException('Invalid themeId');
     const existing = await this.prisma.invitationTheme.findUnique({ where: { id: themeId } });
     if (!existing) throw new NotFoundException('Theme not found');
-    if (existing.slug === 'emerald-ivory' && !dto.isActive) {
-      throw new BadRequestException('The signature Emerald & Ivory theme cannot be deactivated.');
-    }
-    if (existing.slug !== 'emerald-ivory' && dto.isActive) {
+    const allowedSlugs = new Set<string>([RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG]);
+    if (!allowedSlugs.has(existing.slug) && dto.isActive) {
       throw new BadRequestException('Legacy alternative themes cannot be re-enabled.');
+    }
+    if (!dto.isActive) {
+      const otherActiveCount = await this.prisma.invitationTheme.count({
+        where: { isActive: true, id: { not: themeId } },
+      });
+      if (otherActiveCount === 0) {
+        throw new BadRequestException('At least one active invitation theme is required.');
+      }
     }
     const updated = await this.prisma.invitationTheme.update({
       where: { id: themeId },

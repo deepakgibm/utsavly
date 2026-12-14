@@ -15,6 +15,7 @@ import {
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  RAM_MANDIR_THEME_SLUG,
   TemplateCustomConfig,
 } from '@utsavly/shared';
 import {
@@ -37,6 +38,7 @@ import { InvitationCountdown } from '@/components/guest/InvitationCountdown';
 import { InvitationOpeningStage } from '@/components/guest/InvitationOpeningStage';
 import { MemoriesGallerySection } from '@/components/guest/MemoriesGallerySection';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
+import { RamMandirAyodhyaTemplate } from '@/components/templates/ram-mandir-ayodhya';
 import { EmeraldIvoryTemplate } from '@/components/templates/royal-mughal-emerald';
 import { HinduWeddingGuestView } from '@/components/wedding/HinduWeddingGuestView';
 import { CardBackgroundLayer } from './CardBackgroundLayer';
@@ -204,6 +206,9 @@ export interface InvitationRendererProps {
 }
 
 export function InvitationRenderer(props: InvitationRendererProps) {
+  if (props.data.design.themeSlug === RAM_MANDIR_THEME_SLUG) {
+    return <RamMandirAyodhyaTemplate {...props} />;
+  }
   if (props.data?.design?.cardConfig?.enabled) {
     return <HinduWeddingGuestView {...props} />;
   }

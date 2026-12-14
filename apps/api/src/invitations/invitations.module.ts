@@ -23,6 +23,8 @@ import {
   CoverFitMode,
   CoverImageLayout,
   getEffectiveGuestConfig,
+  getRamMandirThemeFonts,
+  getRamMandirThemePalette,
   getStandardThemeFonts,
   getStandardThemePalette,
   normalizeCardBackgroundConfig,
@@ -32,6 +34,7 @@ import {
   normalizeGuestExperienceConfig,
   normalizeHinduWeddingCardConfig,
   normalizeTemplateCustomConfig,
+  RAM_MANDIR_THEME_META,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
 } from '@utsavly/shared';
@@ -278,8 +281,9 @@ export class InvitationsService {
       },
     });
     if (!design) throw new NotFoundException('Invitation design not found');
-    const standardPalette = getStandardThemePalette();
-    const standardFonts = getStandardThemeFonts();
+    const isEmeraldStandard = design.theme?.slug === STANDARD_THEME_SLUG;
+    const fallbackPalette = isEmeraldStandard ? getStandardThemePalette() : getRamMandirThemePalette();
+    const fallbackFonts = isEmeraldStandard ? getStandardThemeFonts() : getRamMandirThemeFonts();
     const draftObj =
       design.draftPayload && typeof design.draftPayload === 'object'
         ? (design.draftPayload as Record<string, unknown>)
@@ -326,8 +330,12 @@ export class InvitationsService {
     );
     return {
       ...design,
-      customPalette: standardPalette,
-      customFonts: standardFonts,
+      customPalette: isEmeraldStandard
+        ? fallbackPalette
+        : (design.customPalette as Record<string, string>) || fallbackPalette,
+      customFonts: isEmeraldStandard
+        ? fallbackFonts
+        : (design.customFonts as Record<string, string>) || fallbackFonts,
       envelopeConfig,
       cardConfig,
       heroConfig,
@@ -336,12 +344,12 @@ export class InvitationsService {
         venueAddress,
         mainWeddingTime,
       },
-      theme: {
-        ...design.theme,
+      theme: design.theme || {
+        id: design.themeId,
         slug: STANDARD_THEME_SLUG,
         name: STANDARD_THEME_NAME,
-        defaultPalette: standardPalette,
-        defaultFonts: standardFonts,
+        defaultPalette: fallbackPalette,
+        defaultFonts: fallbackFonts,
       },
     };
   }
@@ -353,14 +361,32 @@ export class InvitationsService {
     });
     if (!existing) throw new NotFoundException('Invitation design not found');
 
-    // Enforce the single standardized Emerald & Ivory theme across all invitations
-    const standardTheme = await this.prisma.invitationTheme.findUnique({
-      where: { slug: STANDARD_THEME_SLUG },
-    });
-    const resolvedThemeId = standardTheme?.id || existing.themeId;
-    const resolvedThemeSlug = STANDARD_THEME_SLUG;
-    const standardPalette = getStandardThemePalette();
-    const standardFonts = getStandardThemeFonts();
+    const activeAllowedSlugs = [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG];
+    const requestedTheme = dto.themeId
+      ? await this.prisma.invitationTheme.findFirst({
+          where: { id: dto.themeId, isActive: true, slug: { in: activeAllowedSlugs } },
+        })
+      : null;
+    const resolvedTheme = requestedTheme || existing.theme;
+    const resolvedThemeId = resolvedTheme?.id || existing.themeId;
+    const resolvedThemeSlug = resolvedTheme?.slug || STANDARD_THEME_SLUG;
+    const isEmeraldStandard = resolvedThemeSlug === STANDARD_THEME_SLUG;
+    const themeSwitched = Boolean(requestedTheme && requestedTheme.id !== existing.themeId);
+
+    const nextPalette = isEmeraldStandard
+      ? getStandardThemePalette()
+      : dto.customPalette
+        ? dto.customPalette
+        : themeSwitched
+          ? getRamMandirThemePalette()
+          : (existing.customPalette as Record<string, string>) || getRamMandirThemePalette();
+    const nextFonts = isEmeraldStandard
+      ? getStandardThemeFonts()
+      : dto.customFonts
+        ? dto.customFonts
+        : themeSwitched
+          ? getRamMandirThemeFonts()
+          : (existing.customFonts as Record<string, string>) || getRamMandirThemeFonts();
 
     assertPersistentImageUrl(dto.coverImageUrl, 'coverImageUrl');
     assertPersistentImageUrl(
@@ -483,8 +509,8 @@ export class InvitationsService {
           ...(dto.familyBlessings !== undefined
             ? { familyBlessings: dto.familyBlessings?.trim() || null }
             : {}),
-          customPalette: standardPalette as Prisma.InputJsonValue,
-          customFonts: standardFonts as Prisma.InputJsonValue,
+          customPalette: nextPalette as Prisma.InputJsonValue,
+          customFonts: nextFonts as Prisma.InputJsonValue,
           ...(dto.coverImageUrl !== undefined ? { coverImageUrl: nextCoverImageUrl } : {}),
           ...(normalizedCoverSettings !== undefined
             ? {
@@ -531,19 +557,26 @@ export class InvitationsService {
         ? (design.draftPayload as Record<string, unknown>)
         : null;
 
-    const standardPalette = getStandardThemePalette();
-    const standardFonts = getStandardThemeFonts();
+    const themeSlug = design.theme?.slug || STANDARD_THEME_SLUG;
+    const themeName = design.theme?.name || STANDARD_THEME_NAME;
+    const isEmeraldStandard = themeSlug === STANDARD_THEME_SLUG;
+    const publishPalette = isEmeraldStandard
+      ? getStandardThemePalette()
+      : (design.customPalette as Record<string, string>) || getRamMandirThemePalette();
+    const publishFonts = isEmeraldStandard
+      ? getStandardThemeFonts()
+      : (design.customFonts as Record<string, string>) || getRamMandirThemeFonts();
 
     const snapshot = {
-      themeSlug: STANDARD_THEME_SLUG,
-      themeName: STANDARD_THEME_NAME,
+      themeSlug,
+      themeName,
       headline: design.headline,
       subheadline: design.subheadline,
       invitationMessage: design.invitationMessage,
       coupleOrHostNames: design.coupleOrHostNames,
       familyBlessings: design.familyBlessings,
-      customPalette: standardPalette,
-      customFonts: standardFonts,
+      customPalette: publishPalette,
+      customFonts: publishFonts,
       coverImageUrl: design.coverImageUrl,
       coverImageSettings: design.coverImageSettings,
       galleryImageUrls: design.galleryImageUrls,
@@ -930,8 +963,8 @@ export class InvitationsService {
           guestConfig.rsvp.collectDepartureDate || guestConfig.rsvp.collectDepartureTime,
       },
       design: {
-        themeSlug: STANDARD_THEME_SLUG,
-        themeName: STANDARD_THEME_NAME,
+        themeSlug: (snap?.themeSlug as string) || design.theme?.slug || STANDARD_THEME_SLUG,
+        themeName: (snap?.themeName as string) || design.theme?.name || STANDARD_THEME_NAME,
         headline: (snap?.headline as string) || design.headline,
         subheadline:
           snap && 'subheadline' in snap
@@ -940,8 +973,14 @@ export class InvitationsService {
         invitationMessage: (snap?.invitationMessage as string) || design.invitationMessage,
         coupleOrHostNames: (snap?.coupleOrHostNames as string) || design.coupleOrHostNames,
         familyBlessings: familyBlessingsVal,
-        customPalette: getStandardThemePalette(),
-        customFonts: getStandardThemeFonts(),
+        customPalette:
+          (snap?.customPalette as Record<string, string>) ||
+          (design.customPalette as Record<string, string>) ||
+          getStandardThemePalette(),
+        customFonts:
+          (snap?.customFonts as Record<string, string>) ||
+          (design.customFonts as Record<string, string>) ||
+          getStandardThemeFonts(),
         coverImageUrl: guestConfig.sections.showMainCover
           ? snap && 'coverImageUrl' in snap
             ? (snap.coverImageUrl as string | null)

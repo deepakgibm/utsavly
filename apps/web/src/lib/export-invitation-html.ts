@@ -5,6 +5,8 @@ import {
   getDefaultGuestExperienceConfig,
   normalizeCardBackgroundConfig,
   normalizeGuestExperienceConfig,
+  normalizeTemplateCustomConfig,
+  RAM_MANDIR_THEME_SLUG,
   STANDARD_EMERALD_IVORY_PALETTE,
 } from '@utsavly/shared';
 import type { InvitationRenderData } from '@/components/themes/InvitationRenderer';
@@ -64,7 +66,21 @@ export function generateStandaloneInvitationHtml(
       : getDefaultGuestExperienceConfig(data.event.eventType);
 
   const s = cfg.sections;
-  const p = STANDARD_EMERALD_IVORY_PALETTE;
+  const isRamMandir = data.design.themeSlug === RAM_MANDIR_THEME_SLUG;
+  const rmCfg = isRamMandir ? normalizeTemplateCustomConfig(data.design.templateConfig) : null;
+  const p = isRamMandir && rmCfg
+    ? {
+        primary: rmCfg.colors.buttonColor || '#D97732',
+        primaryDark: rmCfg.colors.coupleNameColor || '#A94F20',
+        primaryLight: rmCfg.colors.headingColor || '#7C2923',
+        accent: rmCfg.colors.borderColor || '#B58A42',
+        goldHighlight: rmCfg.colors.secondaryBackground || '#E9D5B0',
+        ivory: rmCfg.colors.primaryBackground || '#F9F3E7',
+        rose: rmCfg.colors.headingColor || '#7C2923',
+        text: rmCfg.colors.bodyTextColor || '#29221C',
+        mutedText: '#5F4B3C',
+      }
+    : STANDARD_EMERALD_IVORY_PALETTE;
   const couple = data.design.coupleOrHostNames || data.event.hostNames || data.event.title;
   const parts = couple.split(/\s+(?:&|weds|and)\s+/i).filter(Boolean);
   const first = data.event.honoreePrimaryName?.trim() || parts[0] || couple;
@@ -127,8 +143,8 @@ export function generateStandaloneInvitationHtml(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${esc(couple)} — Emerald &amp; Ivory Wedding Invitation</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<title>${esc(couple)} — ${isRamMandir ? 'Ram Mandir – Ayodhya' : 'Emerald &amp; Ivory'} Wedding Invitation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <style>
   :root{--em:${p.primary};--em-d:${p.primaryDark};--em-l:${p.primaryLight};--gold:${p.accent};--gold-hi:${p.goldHighlight};--ivory:${p.ivory};--rose:${p.rose};--ink:${p.text};--muted:${p.mutedText}}
   *{box-sizing:border-box;margin:0}
@@ -167,10 +183,12 @@ export function generateStandaloneInvitationHtml(
 <main>
   <section class="arch">
     <div>${crestSvg}</div>
-    <p class="eyebrow" style="margin-top:10px">${esc(data.design.subheadline || 'Together with our families')}</p>
+    ${isRamMandir && rmCfg?.content.showShloka && rmCfg.content.sanskritShloka ? `<p style="font-family:'Noto Serif Devanagari',serif;color:var(--em-l);font-size:14px;margin-top:10px">${esc(rmCfg.content.sanskritShloka)}</p>` : ''}
+    <p class="eyebrow" style="margin-top:10px">${esc(isRamMandir ? rmCfg?.content.openingBlurb || 'With the blessings of Shri Ram' : data.design.subheadline || 'Together with our families')}</p>
     <h1>${esc(first)}${second ? `<span class="amp">&amp;</span>${esc(second)}` : ''}</h1>
     ${data.design.familyBlessings ? `<p class="blessings">${esc(data.design.familyBlessings)}</p>` : ''}
     <p style="font-style:italic;font-family:'Cormorant Garamond',serif;font-size:20px">${esc(data.design.invitationMessage)}</p>
+    ${isRamMandir && rmCfg?.content.hindiInvitationText ? `<p style="font-family:'Noto Serif Devanagari',serif;margin-top:12px;font-size:15px">${esc(rmCfg.content.hindiInvitationText)}</p>` : ''}
   </section>
 
   <section class="date-card">

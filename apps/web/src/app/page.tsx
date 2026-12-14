@@ -16,9 +16,9 @@ import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
 const FEATURE_PILLARS = [
   {
     icon: Sparkles,
-    title: 'Emerald & Ivory Signature Design',
+    title: 'Temple Arch & Signature Crafts',
     description:
-      'One cohesive luxury invitation craft: Carrara marble ivory, deep emerald velvet, antique gold filigree arches, and customizable card backgrounds.',
+      'Choose Ram Mandir – Ayodhya inspired Nagara sandstone architecture & saffron elegance, or the classic Emerald & Ivory Marble & Gold edition.',
   },
   {
     icon: Users,
@@ -54,8 +54,14 @@ const FEATURE_PILLARS = [
 
 const THEME_PREVIEWS = [
   {
+    name: 'Ram Mandir – Ayodhya Royal Wedding',
+    category: 'Featured Wedding Theme',
+    image: '/images/themes/ram-mandir-ayodhya.svg',
+    palette: 'Primary Saffron (#D97732), Sandstone (#E9D5B0), Ivory (#F9F3E7) & Antique Gold (#B58A42)',
+  },
+  {
     name: 'Emerald & Ivory – Signature Marble & Gold',
-    category: 'Signature Edition',
+    category: 'Signature Classic',
     image: '/images/themes/royal-mughal-emerald.svg',
     palette: 'Primary Emerald (#084c3e), Antique Gold (#b8892f) & Carrara Ivory (#fbf7ee)',
   },
@@ -192,21 +198,21 @@ export default function HomePage() {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-700">
-                Signature Design Language
+                Curated Temple &amp; Heritage Themes
               </p>
               <h2 className="mt-2 font-serif text-3xl font-semibold text-maroon-900 sm:text-4xl">
-                Emerald &amp; Ivory — Crafted for timeless Indian weddings
+                Ram Mandir – Ayodhya &amp; Signature Designs
               </h2>
             </div>
             <Link
               href="/templates"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-maroon-800 hover:underline"
             >
-              Preview design system <ArrowRight className="h-4 w-4" />
+              Explore invitation templates <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
-          <div className="mt-8 grid gap-6">
+          <div className="mt-8 grid gap-6 md:grid-cols-2">
             {THEME_PREVIEWS.map((t) => (
               <div
                 key={t.name}

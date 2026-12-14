@@ -9,8 +9,11 @@ import { EventTypeSlug, PlanTier, PrismaClient } from '@prisma/client';
 import {
   DEFAULT_PLANNING_CATEGORIES,
   DEFAULT_WEDDING_FUNCTIONS,
+  RAM_MANDIR_THEME_META,
   STANDARD_THEME_SLUG,
   STANDARD_THEME_NAME,
+  getRamMandirThemePalette,
+  getRamMandirThemeFonts,
   getStandardThemePalette,
   getStandardThemeFonts,
 } from '@utsavly/shared';
@@ -167,32 +170,51 @@ async function main() {
     });
   }
 
-  const standardTheme = {
-    slug: STANDARD_THEME_SLUG,
-    name: STANDARD_THEME_NAME,
-    category: EventTypeSlug.WEDDING,
-    description:
-      'Signature Marble & Gold: deep emerald velvet, antique gold filigree arches, Carrara marble paper, jasmine & rose florals, and 3D keepsake box reveal.',
-    previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
-    isPremium: false,
-    isActive: true,
-    defaultPalette: getStandardThemePalette(),
-    defaultFonts: getStandardThemeFonts(),
-    layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
-  };
+  const themesToSeed = [
+    {
+      slug: RAM_MANDIR_THEME_META.slug,
+      name: RAM_MANDIR_THEME_META.name,
+      category: EventTypeSlug.WEDDING,
+      description:
+        'Inspired by Shri Ram Janmabhoomi Mandir, Ayodhya: Nagara shikhara arches, carved sandstone pillars, marigold & lotus motifs, saffron-ivory-gold palette, and optional Sanskrit shloka.',
+      previewImageUrl: RAM_MANDIR_THEME_META.previewImageUrl,
+      isPremium: false,
+      isActive: true,
+      defaultPalette: getRamMandirThemePalette(),
+      defaultFonts: getRamMandirThemeFonts(),
+      layoutConfig: { variant: 'ram-mandir-nagara-arch', motif: 'ayodhya-sandstone-saffron' },
+    },
+    {
+      slug: STANDARD_THEME_SLUG,
+      name: STANDARD_THEME_NAME,
+      category: EventTypeSlug.WEDDING,
+      description:
+        'Signature Marble & Gold: deep emerald velvet, antique gold filigree arches, Carrara marble paper, jasmine & rose florals, and 3D keepsake box reveal.',
+      previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+      isPremium: false,
+      isActive: true,
+      defaultPalette: getStandardThemePalette(),
+      defaultFonts: getStandardThemeFonts(),
+      layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+    },
+  ];
 
-  await prisma.invitationTheme.upsert({
-    where: { slug: standardTheme.slug },
-    update: standardTheme,
-    create: standardTheme,
-  });
+  for (const theme of themesToSeed) {
+    await prisma.invitationTheme.upsert({
+      where: { slug: theme.slug },
+      update: theme,
+      create: theme,
+    });
+  }
 
   await prisma.invitationTheme.updateMany({
-    where: { slug: { not: STANDARD_THEME_SLUG } },
+    where: { slug: { notIn: [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG] } },
     data: { isActive: false },
   });
 
-  console.log('Utsavly production reference seed completed (PlanConfig, EventTemplate, Emerald & Ivory Theme).');
+  console.log(
+    'Utsavly production reference seed completed (PlanConfig, EventTemplate, Ram Mandir & Emerald Ivory Themes).',
+  );
 }
 
 main()

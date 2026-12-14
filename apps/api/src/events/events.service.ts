@@ -19,12 +19,15 @@ import {
   getDefaultEnvelopeDesignConfig,
   getDefaultHinduWeddingCardConfig,
   getEffectiveGuestConfig,
+  getRamMandirThemeFonts,
+  getRamMandirThemePalette,
   getStandardThemeFonts,
   getStandardThemePalette,
   isValidEventSlug,
   isValidHttpUrl,
   normalizeCustomSlug,
   normalizeGuestExperienceConfig,
+  RAM_MANDIR_THEME_META,
   RESERVED_EVENT_SLUGS,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
@@ -159,28 +162,49 @@ export class EventsService {
       ? await this.prisma.eventTemplate.findUnique({ where: { id: dto.templateId } })
       : await this.prisma.eventTemplate.findFirst({ where: { eventType: dto.eventType, isActive: true } });
 
-    let theme = await this.prisma.invitationTheme.findUnique({
-      where: { slug: STANDARD_THEME_SLUG },
-    });
+    const isWedding = dto.eventType === EventTypeSlug.WEDDING;
+    const activeAllowedSlugs = [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG];
+    let theme = dto.themeId
+      ? await this.prisma.invitationTheme.findFirst({
+          where: { id: dto.themeId, isActive: true, slug: { in: activeAllowedSlugs } },
+        })
+      : null;
+
+    if (!theme) {
+      theme = await this.prisma.invitationTheme.findUnique({
+        where: { slug: isWedding ? STANDARD_THEME_SLUG : RAM_MANDIR_THEME_META.slug },
+      });
+    }
+    if (!theme) {
+      theme = await this.prisma.invitationTheme.findUnique({
+        where: { slug: RAM_MANDIR_THEME_META.slug },
+      });
+    }
     if (!theme) {
       theme = await this.prisma.invitationTheme.create({
         data: {
-          slug: STANDARD_THEME_SLUG,
-          name: STANDARD_THEME_NAME,
+          slug: RAM_MANDIR_THEME_META.slug,
+          name: RAM_MANDIR_THEME_META.name,
           category: EventTypeSlug.WEDDING,
           description:
-            'Signature Marble & Gold: deep emerald velvet, antique gold filigree, Carrara marble paper, jasmine & rose florals, and 3D keepsake reveal.',
-          previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+            'Inspired by Shri Ram Janmabhoomi Mandir, Ayodhya: Nagara shikhara arches, carved sandstone pillars, marigold & lotus motifs, saffron-ivory-gold palette, and optional Sanskrit shloka.',
+          previewImageUrl: RAM_MANDIR_THEME_META.previewImageUrl,
           isPremium: false,
           isActive: true,
-          defaultPalette: getStandardThemePalette(),
-          defaultFonts: getStandardThemeFonts(),
-          layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+          defaultPalette: getRamMandirThemePalette(),
+          defaultFonts: getRamMandirThemeFonts(),
+          layoutConfig: { variant: 'ram-mandir-nagara-arch', motif: 'ayodhya-sandstone-saffron' },
         },
       });
     }
-    const standardPalette = getStandardThemePalette();
-    const standardFonts = getStandardThemeFonts();
+    const defaultPalette =
+      theme.slug === STANDARD_THEME_SLUG
+        ? getStandardThemePalette()
+        : (theme.defaultPalette as Record<string, string>) || getRamMandirThemePalette();
+    const defaultFonts =
+      theme.slug === STANDARD_THEME_SLUG
+        ? getStandardThemeFonts()
+        : (theme.defaultFonts as Record<string, string>) || getRamMandirThemeFonts();
 
     const slug = await this.resolveUniqueEventSlug(dto.slug, {
       primaryName: dto.honoreePrimaryName,
@@ -198,7 +222,6 @@ export class EventsService {
       );
     }
 
-    const isWedding = dto.eventType === EventTypeSlug.WEDDING;
     const rawMainOrStart = dto.mainEventDate || dto.startDate;
     if (!rawMainOrStart) {
       throw new BadRequestException(
@@ -383,8 +406,8 @@ export class EventsService {
           coverImageUrl: isWedding
             ? null
             : dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
-          customPalette: standardPalette as Prisma.InputJsonValue,
-          customFonts: standardFonts as Prisma.InputJsonValue,
+          customPalette: defaultPalette as Prisma.InputJsonValue,
+          customFonts: defaultFonts as Prisma.InputJsonValue,
           ...(weddingDraftPayload
             ? { draftPayload: weddingDraftPayload as unknown as Prisma.InputJsonValue }
             : {}),

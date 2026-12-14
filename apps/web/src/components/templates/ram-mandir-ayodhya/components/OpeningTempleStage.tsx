@@ -205,6 +205,18 @@ export function OpeningTempleStage({
             )}
           </div>
 
+          {content.showShloka && content.sanskritShloka?.trim() && (
+            <p
+              className="mt-2 max-w-md text-xs font-medium leading-relaxed sm:text-sm"
+              style={{
+                fontFamily: '"Noto Serif Devanagari", Georgia, serif',
+                color: colors.coupleNameColor,
+              }}
+            >
+              {content.sanskritShloka}
+            </p>
+          )}
+
           <p
             className="mt-2 text-xs font-semibold uppercase tracking-[0.22em] sm:text-sm"
             style={{ color: colors.headingColor }}

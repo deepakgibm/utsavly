@@ -190,36 +190,64 @@ async function main() {
     });
   }
 
-  // 3. Seed Single Standard Signature Theme: Emerald & Ivory
-  const standardTheme = {
-    slug: 'emerald-ivory',
-    name: 'Emerald & Ivory',
-    category: EventTypeSlug.WEDDING,
-    description:
-      'Signature Marble & Gold: deep emerald velvet, antique gold filigree, Carrara marble paper, jasmine & rose florals, and 3D keepsake reveal.',
-    previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
-    isPremium: false,
-    isActive: true,
-    defaultPalette: {
-      background: '#fbf7ee',
-      surface: '#fffdf8',
-      primary: '#084c3e',
-      secondary: '#042c24',
-      accent: '#b8892f',
-      text: '#262521',
+  // 3. Seed Active Invitation Themes: Ram Mandir – Ayodhya (Featured) & Emerald & Ivory
+  const themes = [
+    {
+      slug: 'ram-mandir-ayodhya',
+      name: 'Ram Mandir – Ayodhya',
+      category: EventTypeSlug.WEDDING,
+      description:
+        'Inspired by Shri Ram Janmabhoomi Mandir, Ayodhya: Nagara shikhara arches, carved sandstone pillars, marigold & lotus motifs, saffron-ivory-gold palette, and optional Sanskrit shloka.',
+      previewImageUrl: '/images/themes/ram-mandir-ayodhya.svg',
+      isPremium: false,
+      isActive: true,
+      defaultPalette: {
+        background: '#F9F3E7',
+        surface: '#F1E5D0',
+        primary: '#D97732',
+        secondary: '#A94F20',
+        accent: '#B58A42',
+        text: '#29221C',
+      },
+      defaultFonts: {
+        heading: 'Cormorant Garamond',
+        display: 'Playfair Display',
+        body: 'Plus Jakarta Sans',
+      },
+      layoutConfig: { variant: 'ram-mandir-nagara-arch', motif: 'ayodhya-sandstone-saffron' },
     },
-    defaultFonts: { heading: 'Cormorant Garamond', display: 'Cinzel', body: 'Plus Jakarta Sans' },
-    layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
-  };
+    {
+      slug: 'emerald-ivory',
+      name: 'Emerald & Ivory',
+      category: EventTypeSlug.WEDDING,
+      description:
+        'Signature Marble & Gold: deep emerald velvet, antique gold filigree, Carrara marble paper, jasmine & rose florals, and 3D keepsake reveal.',
+      previewImageUrl: '/images/themes/royal-mughal-emerald.svg',
+      isPremium: false,
+      isActive: true,
+      defaultPalette: {
+        background: '#fbf7ee',
+        surface: '#fffdf8',
+        primary: '#084c3e',
+        secondary: '#042c24',
+        accent: '#b8892f',
+        text: '#262521',
+      },
+      defaultFonts: { heading: 'Cormorant Garamond', display: 'Cinzel', body: 'Plus Jakarta Sans' },
+      layoutConfig: { variant: 'emerald-ivory-arch', motif: 'signature-marble-gold' },
+    },
+  ];
 
-  await prisma.invitationTheme.upsert({
-    where: { slug: standardTheme.slug },
-    update: standardTheme,
-    create: standardTheme,
-  });
+  for (const theme of themes) {
+    await prisma.invitationTheme.upsert({
+      where: { slug: theme.slug },
+      update: theme,
+      create: theme,
+    });
+  }
 
   await prisma.invitationTheme.updateMany({
-    where: { slug: { not: 'emerald-ivory' } },
+    where: { slug: { notIn: ['ram-mandir-ayodhya', 'emerald-ivory'] } },
     data: { isActive: false },
   });
 

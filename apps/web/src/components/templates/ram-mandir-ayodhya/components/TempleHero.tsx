@@ -218,7 +218,6 @@ export function TempleHero({
                   settings={coverImageSettings}
                   accentColor={colors.borderColor}
                   surfaceColor={colors.sectionBackground}
-                  testId="ram-mandir-hero-photo"
                 />
               </div>
             ) : (
