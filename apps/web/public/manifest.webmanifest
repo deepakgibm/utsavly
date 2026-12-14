@@ -1,6 +1,6 @@
 {
-  "name": "Utsavly — Digital Invitations & Event Management",
-  "short_name": "Utsavly",
+  "name": "Hamara Utsav — Digital Invitations & Event Management",
+  "short_name": "Hamara Utsav",
   "description": "Every celebration, beautifully connected. Create digital invitations, manage guests, collect RSVPs, and coordinate events.",
   "start_url": "/",
   "display": "standalone",
@@ -9,10 +9,16 @@
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/icons/utsavly-icon.svg",
+      "src": "/icons/hamara-utsav-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/hamara-utsav-icon-dark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }

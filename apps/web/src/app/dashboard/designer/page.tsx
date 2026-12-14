@@ -5,20 +5,29 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CardBackgroundConfig,
   CelebrationsBgStyle,
+  CinematicHeroConfig,
   CoupleHandsMediaType,
   CoupleNameFormat,
   CoverImageLayout,
   CoverImageSettings,
   DEFAULT_COVER_IMAGE_SETTINGS,
+  EnvelopeDesignConfig,
   EventGuestExperienceConfig,
   formatEnvelopeCoupleNames,
   getDefaultCardBackgroundConfig,
+  getDefaultCinematicHeroConfig,
+  getDefaultEnvelopeDesignConfig,
   getDefaultGuestExperienceConfig,
+  getDefaultHinduWeddingCardConfig,
   getStandardThemePalette,
+  HinduWeddingCardConfig,
   HostDisplayType,
   normalizeCardBackgroundConfig,
+  normalizeCinematicHeroConfig,
   normalizeCoverImageSettings,
+  normalizeEnvelopeDesignConfig,
   normalizeGuestExperienceConfig,
+  normalizeHinduWeddingCardConfig,
   SacredCrestType,
   STANDARD_THEME_SLUG,
 } from '@utsavly/shared';
@@ -40,6 +49,9 @@ import {
 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { CardBackgroundEditor } from '@/components/designer/CardBackgroundEditor';
+import { CinematicHeroStudio } from '@/components/designer/CinematicHeroStudio';
+import { EnvelopeDesignerStudio } from '@/components/designer/EnvelopeDesignerStudio';
+import { HinduCardDesignerStudio } from '@/components/designer/HinduCardDesignerStudio';
 import { PhotoCropEditorModal } from '@/components/designer/PhotoCropEditorModal';
 import { CoverPhotoFrame } from '@/components/themes/CoverPhotoFrame';
 import {
@@ -77,7 +89,13 @@ interface DesignResponse {
   draftPayload?: {
     cardBackground?: Partial<CardBackgroundConfig> | null;
     cardBackgroundByTheme?: Record<string, Partial<CardBackgroundConfig>> | null;
+    hinduWeddingEnvelope?: Partial<EnvelopeDesignConfig> | null;
+    hinduWeddingCard?: Partial<HinduWeddingCardConfig> | null;
+    cinematicHero?: Partial<CinematicHeroConfig> | null;
   } | null;
+  envelopeConfig?: EnvelopeDesignConfig | null;
+  cardConfig?: HinduWeddingCardConfig | null;
+  heroConfig?: CinematicHeroConfig | null;
   theme: { id: string; slug: string; name: string; defaultPalette: Record<string, string> };
   event: {
     eventType: string;
@@ -90,10 +108,12 @@ interface DesignResponse {
     guestExperienceConfig?: Partial<EventGuestExperienceConfig> | null;
     startDate: string;
     mainEventDate?: string | null;
+    mainWeddingTime?: string | null;
     endDate: string;
     timezone: string;
     city?: string | null;
     primaryVenueName?: string | null;
+    venueAddress?: string | null;
     directionsUrl?: string | null;
     directionsLabel?: string | null;
     directionsNotes?: string | null;
@@ -157,11 +177,24 @@ export default function InvitationDesignerPage() {
     getDefaultCardBackgroundConfig(),
   );
   const [galleryImageUrls, setGalleryImageUrls] = useState<string[]>([]);
+  const [weddingStudioTab, setWeddingStudioTab] = useState<'card' | 'hero' | 'envelope' | 'preview'>('card');
+  const [envelopeConfig, setEnvelopeConfig] = useState<EnvelopeDesignConfig>(() =>
+    getDefaultEnvelopeDesignConfig(),
+  );
+  const [cardConfig, setCardConfig] = useState<HinduWeddingCardConfig>(() =>
+    getDefaultHinduWeddingCardConfig(),
+  );
+  const [heroConfig, setHeroConfig] = useState<CinematicHeroConfig>(() =>
+    getDefaultCinematicHeroConfig(),
+  );
   const [undoStack, setUndoStack] = useState<
     Array<{
       cardBackground: CardBackgroundConfig;
       textContrastColor?: string;
       visibleSections: Record<string, boolean>;
+      envelopeConfig: EnvelopeDesignConfig;
+      cardConfig: HinduWeddingCardConfig;
+      heroConfig: CinematicHeroConfig;
     }>
   >([]);
   const [redoStack, setRedoStack] = useState<
@@ -169,6 +202,9 @@ export default function InvitationDesignerPage() {
       cardBackground: CardBackgroundConfig;
       textContrastColor?: string;
       visibleSections: Record<string, boolean>;
+      envelopeConfig: EnvelopeDesignConfig;
+      cardConfig: HinduWeddingCardConfig;
+      heroConfig: CinematicHeroConfig;
     }>
   >([]);
 
@@ -176,15 +212,21 @@ export default function InvitationDesignerPage() {
     nextVis: Record<string, boolean>,
     nextCardBg: CardBackgroundConfig = cardBackground,
     nextTextContrast: string | undefined = textContrastColor,
+    nextEnv: EnvelopeDesignConfig = envelopeConfig,
+    nextCard: HinduWeddingCardConfig = cardConfig,
+    nextHero: CinematicHeroConfig = heroConfig,
   ) => {
     setUndoStack((prev) => [
       ...prev.slice(-24),
-      { cardBackground, textContrastColor, visibleSections },
+      { cardBackground, textContrastColor, visibleSections, envelopeConfig, cardConfig, heroConfig },
     ]);
     setRedoStack([]);
     setCardBackground(nextCardBg);
     setTextContrastColor(nextTextContrast);
     setVisibleSections(nextVis);
+    setEnvelopeConfig(nextEnv);
+    setCardConfig(nextCard);
+    setHeroConfig(nextHero);
   };
 
   const handleUndo = () => {
@@ -192,12 +234,15 @@ export default function InvitationDesignerPage() {
     const prevSnapshot = undoStack[undoStack.length - 1];
     setRedoStack((r) => [
       ...r,
-      { cardBackground, textContrastColor, visibleSections },
+      { cardBackground, textContrastColor, visibleSections, envelopeConfig, cardConfig, heroConfig },
     ]);
     setUndoStack((u) => u.slice(0, -1));
     setCardBackground(prevSnapshot.cardBackground);
     setTextContrastColor(prevSnapshot.textContrastColor);
     setVisibleSections(prevSnapshot.visibleSections);
+    setEnvelopeConfig(prevSnapshot.envelopeConfig);
+    setCardConfig(prevSnapshot.cardConfig);
+    setHeroConfig(prevSnapshot.heroConfig);
   };
 
   const handleRedo = () => {
@@ -205,12 +250,15 @@ export default function InvitationDesignerPage() {
     const nextSnapshot = redoStack[redoStack.length - 1];
     setUndoStack((u) => [
       ...u,
-      { cardBackground, textContrastColor, visibleSections },
+      { cardBackground, textContrastColor, visibleSections, envelopeConfig, cardConfig, heroConfig },
     ]);
     setRedoStack((r) => r.slice(0, -1));
     setCardBackground(nextSnapshot.cardBackground);
     setTextContrastColor(nextSnapshot.textContrastColor);
     setVisibleSections(nextSnapshot.visibleSections);
+    setEnvelopeConfig(nextSnapshot.envelopeConfig);
+    setCardConfig(nextSnapshot.cardConfig);
+    setHeroConfig(nextSnapshot.heroConfig);
   };
 
   const { data: design, refetch } = useQuery({
@@ -252,6 +300,40 @@ export default function InvitationDesignerPage() {
     );
     setCardBackground(restoredCardBg);
     setGalleryImageUrls(design.galleryImageUrls || []);
+    const seed = {
+      eventType: design.event?.eventType,
+      title: design.event?.title,
+      hostNames: design.event?.hostNames,
+      honoreePrimaryName: design.event?.honoreePrimaryName,
+      honoreeSecondaryName: design.event?.honoreeSecondaryName,
+      familyNames: design.event?.familyNames,
+      mainEventDate: design.event?.mainEventDate || design.event?.startDate,
+      primaryVenueName: design.event?.primaryVenueName,
+      city: design.event?.city,
+      directionsUrl: design.event?.directionsUrl,
+      guestContactPhone: design.event?.guestContactPhone,
+      venueAddress: design.event?.venueAddress || design.event?.venues?.[0]?.addressLine || null,
+      mainWeddingTime: design.event?.mainWeddingTime || null,
+      functions: (design.event?.functions || []).map((f) => ({ id: f.id, title: f.title })),
+    };
+    setEnvelopeConfig(
+      normalizeEnvelopeDesignConfig(
+        design.envelopeConfig || design.draftPayload?.hinduWeddingEnvelope || null,
+        seed,
+      ),
+    );
+    setCardConfig(
+      normalizeHinduWeddingCardConfig(
+        design.cardConfig || design.draftPayload?.hinduWeddingCard || null,
+        seed,
+      ),
+    );
+    setHeroConfig(
+      normalizeCinematicHeroConfig(
+        design.heroConfig || design.draftPayload?.cinematicHero || null,
+        seed,
+      ),
+    );
     setUndoStack([]);
     setRedoStack([]);
     setGuestConfig(
@@ -309,6 +391,13 @@ export default function InvitationDesignerPage() {
           galleryImageUrls,
           cardBackground,
           guestExperienceConfig: guestConfig,
+          ...(design?.event?.eventType === 'WEDDING'
+            ? {
+                envelopeConfig,
+                cardConfig: { ...cardConfig, enabled: true },
+                heroConfig,
+              }
+            : {}),
         }),
       });
       await refetch();
@@ -519,6 +608,13 @@ export default function InvitationDesignerPage() {
           galleryImageUrls,
           visibleSections,
           cardBackground,
+          ...(design?.event?.eventType === 'WEDDING'
+            ? {
+                envelopeConfig,
+                cardConfig: { ...cardConfig, enabled: true },
+                heroConfig,
+              }
+            : {}),
         },
         household: guestConfig.sections.showEnvelopeFamilyName
           ? {
@@ -629,6 +725,295 @@ export default function InvitationDesignerPage() {
         </div>
       )}
 
+      {design?.event?.eventType === 'WEDDING' ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ivory-300 bg-white px-4 py-3 shadow-xs">
+            <div className="inline-flex rounded-xl border border-ivory-300 bg-ivory-50 p-1">
+              <button
+                type="button"
+                onClick={() => setWeddingStudioTab('card')}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  weddingStudioTab === 'card'
+                    ? 'bg-maroon-800 text-white shadow-xs'
+                    : 'text-ink-700 hover:bg-white'
+                }`}
+              >
+                Hindu Wedding Card Designer
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeddingStudioTab('envelope')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  weddingStudioTab === 'envelope'
+                    ? 'bg-maroon-800 text-white shadow-xs'
+                    : 'text-ink-700 hover:bg-white'
+                }`}
+              >
+                <MailOpen className="h-3.5 w-3.5" /> Envelope Designer
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeddingStudioTab('hero')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  weddingStudioTab === 'hero'
+                    ? 'bg-maroon-800 text-white shadow-xs'
+                    : 'text-ink-700 hover:bg-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Royal Hero Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeddingStudioTab('preview')}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  weddingStudioTab === 'preview'
+                    ? 'bg-maroon-800 text-white shadow-xs'
+                    : 'text-ink-700 hover:bg-white'
+                }`}
+              >
+                Full Guest Preview
+              </button>
+            </div>
+            <p className="text-xs text-ink-600">
+              Main Wedding Date &amp; Venue are synced directly from Event Settings.
+            </p>
+          </div>
+
+          {weddingStudioTab === 'envelope' && (
+            <EnvelopeDesignerStudio
+              envelope={envelopeConfig}
+              onChange={(nextEnv) =>
+                pushHistory(visibleSections, cardBackground, textContrastColor, nextEnv, cardConfig)
+              }
+              coupleNames={coupleOrHostNames}
+              mainEventDate={design.event.mainEventDate || design.event.startDate}
+              timezone={design.event.timezone}
+              busy={busy}
+              onSaveDraft={handleSave}
+              onPublish={() => handlePublishToggle(true)}
+              onPreviewGuest={() => setWeddingStudioTab('preview')}
+              onUploadImage={async (file, purpose) => {
+                if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+                  throw new Error('Please upload JPG, PNG, or WebP.');
+                }
+                if (file.size > MAX_UPLOAD_BYTES) {
+                  throw new Error('Image exceeds 5 MB upload limit.');
+                }
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('eventId', activeEventId);
+                formData.append('purpose', purpose);
+                const configured = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+                const apiBase =
+                  typeof window !== 'undefined' &&
+                  window.location.hostname !== 'localhost' &&
+                  window.location.hostname !== '127.0.0.1' &&
+                  configured.includes('localhost')
+                    ? '/api/v1'
+                    : configured;
+                const { accessToken } = getStoredTokens();
+                const asset = await uploadWithProgress(`${apiBase}/media/upload`, formData, accessToken);
+                return asset.publicUrl;
+              }}
+            />
+          )}
+
+          {weddingStudioTab === 'hero' && (
+            <CinematicHeroStudio
+              hero={heroConfig}
+              onChange={(nextHero) =>
+                pushHistory(
+                  visibleSections,
+                  cardBackground,
+                  textContrastColor,
+                  envelopeConfig,
+                  cardConfig,
+                  nextHero,
+                )
+              }
+              eventCtx={{
+                title: design.event.title,
+                honoreePrimaryName: design.event.honoreePrimaryName,
+                honoreeSecondaryName: design.event.honoreeSecondaryName,
+                coupleOrHostNames,
+                mainEventDate: design.event.mainEventDate || design.event.startDate,
+                startDate: design.event.startDate,
+                mainWeddingTime: design.event.mainWeddingTime,
+                timezone: design.event.timezone,
+                primaryVenueName: design.event.primaryVenueName,
+                city: design.event.city,
+              }}
+              busy={busy}
+              onSaveDraft={handleSave}
+              onPublish={() => handlePublishToggle(true)}
+              onPreviewGuest={() => setWeddingStudioTab('preview')}
+              onUploadImage={async (file, purpose) => {
+                if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+                  throw new Error('Please upload JPG, PNG, or WebP.');
+                }
+                if (file.size > MAX_UPLOAD_BYTES) {
+                  throw new Error('Image exceeds 5 MB upload limit.');
+                }
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('eventId', activeEventId);
+                formData.append('purpose', purpose);
+                const configured = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+                const apiBase =
+                  typeof window !== 'undefined' &&
+                  window.location.hostname !== 'localhost' &&
+                  window.location.hostname !== '127.0.0.1' &&
+                  configured.includes('localhost')
+                    ? '/api/v1'
+                    : configured;
+                const { accessToken } = getStoredTokens();
+                const asset = await uploadWithProgress(`${apiBase}/media/upload`, formData, accessToken);
+                return asset.publicUrl;
+              }}
+            />
+          )}
+
+          {weddingStudioTab === 'card' && (
+            <HinduCardDesignerStudio
+              cardConfig={cardConfig}
+              onChange={(nextCard) =>
+                pushHistory(visibleSections, cardBackground, textContrastColor, envelopeConfig, nextCard)
+              }
+              heroConfig={heroConfig}
+              envelopeConfig={envelopeConfig}
+              familyNamesFallback={design.event.familyNames}
+              galleryImageUrls={galleryImageUrls}
+              onChangeHeroConfig={(nextHero) =>
+                pushHistory(
+                  visibleSections,
+                  cardBackground,
+                  textContrastColor,
+                  envelopeConfig,
+                  cardConfig,
+                  nextHero,
+                )
+              }
+              eventCtx={{
+                title: design.event.title,
+                honoreePrimaryName: design.event.honoreePrimaryName,
+                honoreeSecondaryName: design.event.honoreeSecondaryName,
+                mainEventDate: design.event.mainEventDate || design.event.startDate,
+                startDate: design.event.startDate,
+                mainWeddingTime: design.event.mainWeddingTime,
+                timezone: design.event.timezone,
+                primaryVenueName: design.event.primaryVenueName,
+                venueAddress:
+                  design.event.venueAddress || design.event.venues?.[0]?.addressLine || null,
+                city: design.event.city,
+                directionsUrl:
+                  design.event.directionsUrl || design.event.venues?.[0]?.googleMapsUrl || null,
+                directionsLabel: design.event.directionsLabel || 'Get Directions',
+                guestContactPhone: design.event.guestContactPhone,
+                functions: design.event.functions || [],
+              }}
+              onUploadImage={async (file, purpose) => {
+                if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+                  throw new Error('Please upload JPG, PNG, or WebP.');
+                }
+                if (file.size > MAX_UPLOAD_BYTES) {
+                  throw new Error('Image exceeds 5 MB upload limit.');
+                }
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('eventId', activeEventId);
+                formData.append('purpose', purpose);
+                const configured = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+                const apiBase =
+                  typeof window !== 'undefined' &&
+                  window.location.hostname !== 'localhost' &&
+                  window.location.hostname !== '127.0.0.1' &&
+                  configured.includes('localhost')
+                    ? '/api/v1'
+                    : configured;
+                const { accessToken } = getStoredTokens();
+                const asset = await uploadWithProgress(`${apiBase}/media/upload`, formData, accessToken);
+                return asset.publicUrl;
+              }}
+              onJumpToRsvpPreview={() => setWeddingStudioTab('preview')}
+            />
+          )}
+
+          {weddingStudioTab === 'preview' && previewData && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex rounded-xl border border-ivory-300 bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStage('envelope')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      previewStage === 'envelope' ? 'bg-gold-500 font-semibold text-ink-900' : 'text-ink-700'
+                    }`}
+                  >
+                    1. Closed Envelope
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewStage('invitation')}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      previewStage === 'invitation' ? 'bg-gold-500 font-semibold text-ink-900' : 'text-ink-700'
+                    }`}
+                  >
+                    2. Opened Wedding Card
+                  </button>
+                </div>
+                <div className="inline-flex rounded-xl border border-ivory-300 bg-white p-1">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('desktop')}
+                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      previewMode === 'desktop' ? 'bg-maroon-800 text-white' : 'text-ink-700'
+                    }`}
+                  >
+                    <Monitor className="h-3.5 w-3.5" /> Desktop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('mobile')}
+                    className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                      previewMode === 'mobile' ? 'bg-maroon-800 text-white' : 'text-ink-700'
+                    }`}
+                  >
+                    <Smartphone className="h-3.5 w-3.5" /> Mobile (390px)
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-center rounded-2xl border border-ivory-300 bg-ivory-200/70 p-4">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Invitation live preview"
+                  className={`overflow-y-auto rounded-2xl border border-ivory-300 bg-white shadow-2xl transition-all ${
+                    previewMode === 'mobile' ? 'h-[720px] w-[390px]' : 'max-h-[820px] w-full'
+                  }`}
+                >
+                  <InvitationRenderer
+                    data={{
+                      ...previewData,
+                      design: {
+                        ...previewData.design,
+                        envelopeConfig,
+                        cardConfig: { ...cardConfig, enabled: true },
+                        heroConfig,
+                      },
+                    }}
+                    compact={previewMode === 'mobile'}
+                    guestConfigOverride={guestConfig}
+                    forceEnvelopePreview={previewStage === 'envelope'}
+                    skipEnvelopeGate={previewStage === 'invitation'}
+                    introKey={`designer-hindu-${activeEventId}`}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
       <div className="grid gap-6 xl:grid-cols-12">
         {/* EDITOR PANEL */}
         <Card className="space-y-5 p-5 xl:col-span-5">
@@ -1279,6 +1664,7 @@ export default function InvitationDesignerPage() {
           </div>
         </div>
       </div>
+      )}
 
       {coverImageUrl && (
         <PhotoCropEditorModal

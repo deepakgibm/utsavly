@@ -1,5 +1,5 @@
-const CACHE_NAME = 'utsavly-shell-v1';
-const PRECACHE_URLS = ['/offline.html', '/manifest.webmanifest', '/icons/utsavly-icon.svg'];
+const CACHE_NAME = 'hamara-utsav-shell-v1';
+const PRECACHE_URLS = ['/offline.html', '/manifest.webmanifest', '/icons/hamara-utsav-icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -102,8 +102,8 @@ async function bootstrap() {
 
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Utsavly API')
-      .setDescription('Utsavly Digital Invitations & Event Management REST API v1')
+      .setTitle('Hamara Utsav API')
+      .setDescription('Hamara Utsav Digital Invitations & Event Management REST API v1')
       .setVersion('1.0.0')
       .addBearerAuth()
       .build();
@@ -113,7 +113,7 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT || 4000);
   await app.listen(port, '0.0.0.0');
-  console.log(`Utsavly API listening on 0.0.0.0:${port}/api/v1`);
+  console.log(`Hamara Utsav API listening on 0.0.0.0:${port}/api/v1`);
 }
 
 bootstrap();

@@ -373,8 +373,8 @@ export class AuthService {
     const appUrl = (this.config.get<string>('APP_URL') || 'http://localhost:3000').replace(/\/$/, '');
     await this.notifications.sendEmail({
       to: user.email,
-      subject: 'Reset your Utsavly password',
-      text: `Use this link within 30 minutes to reset your Utsavly password: ${appUrl}/login?resetToken=${rawToken}`,
+      subject: 'Reset your Hamara Utsav password',
+      text: `Use this link within 30 minutes to reset your Hamara Utsav password: ${appUrl}/login?resetToken=${rawToken}`,
       templateKey: 'password_reset',
     });
 

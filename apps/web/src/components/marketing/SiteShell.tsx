@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Download, Menu, Sparkles, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { APP_BRAND } from '@utsavly/shared';
+import { BrandLogo } from '@/components/BrandLogo';
 import { usePwaInstall } from '@/components/providers';
 import { Button } from '@/components/ui';
 
@@ -26,22 +28,8 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-ivory-300/80 bg-ivory-50/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 text-maroon-900">
-          <img
-            src="/icons/utsavly-icon.svg"
-            alt=""
-            width={36}
-            height={36}
-            className="h-9 w-9 rounded-xl shadow-sm"
-          />
-          <div>
-            <span className="font-serif text-2xl font-bold tracking-tight text-maroon-900">
-              Utsavly
-            </span>
-            <span className="hidden text-[11px] uppercase tracking-[0.2em] text-gold-700 sm:block">
-              Every celebration, connected
-            </span>
-          </div>
+        <Link href="/" className="flex items-center text-maroon-900">
+          <BrandLogo variant="horizontal" surface="light" showTagline />
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
@@ -164,10 +152,7 @@ export function SiteFooter() {
     <footer className="border-t border-ivory-300 bg-maroon-900 text-ivory-100">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <img src="/icons/utsavly-icon.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
-            <span className="font-serif text-2xl font-bold text-ivory-50">Utsavly</span>
-          </div>
+          <BrandLogo variant="compact" surface="dark" />
           <p className="mt-3 text-sm leading-relaxed text-ivory-200/80">
             Every celebration, beautifully connected. Modern Indian digital invitations, household RSVPs, and collaborative planning.
           </p>
@@ -196,7 +181,7 @@ export function SiteFooter() {
         <div>
           <h2 className="font-serif text-lg font-semibold text-gold-300">Company</h2>
           <ul className="mt-3 space-y-2 text-sm text-ivory-200/85">
-            <li><Link href="/about" className="hover:text-white">About Utsavly</Link></li>
+            <li><Link href="/about" className="hover:text-white">About {APP_BRAND.name}</Link></li>
             <li><Link href="/contact" className="hover:text-white">Contact Support</Link></li>
             <li><Link href="/login" className="hover:text-white">Host Sign In</Link></li>
             <li><Link href="/register" className="hover:text-white">Start Free</Link></li>
@@ -205,7 +190,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-maroon-800 px-4 py-5 text-center text-xs text-ivory-200/70">
-        © {new Date().getFullYear()} Utsavly. Every celebration, beautifully connected.
+        © {new Date().getFullYear()} {APP_BRAND.name}. {APP_BRAND.tagline}.
       </div>
     </footer>
   );

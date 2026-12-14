@@ -64,12 +64,12 @@ export function buildIcsContent(input: CalendarEventInput): string {
   const start = new Date(input.startIso);
   const end = resolveEndDate(input.startIso, input.endIso);
   const uidDomain = getConfiguredAppHost().split(':')[0] || 'hamarautsav.com';
-  const uid = `${start.getTime()}-utsavly@${uidDomain}`;
+  const uid = `${start.getTime()}-hamara-utsav@${uidDomain}`;
 
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Utsavly//Guest Invitation//EN',
+    'PRODID:-//Hamara Utsav//Guest Invitation//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
@@ -91,7 +91,7 @@ export function buildIcsContent(input: CalendarEventInput): string {
   return lines.join('\r\n');
 }
 
-export function downloadIcsInvite(input: CalendarEventInput, filename = 'utsavly-invitation.ics') {
+export function downloadIcsInvite(input: CalendarEventInput, filename = 'hamara-utsav-invitation.ics') {
   const ics = buildIcsContent(input);
   const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);

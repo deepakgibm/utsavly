@@ -482,9 +482,7 @@ export class RsvpService {
       const existingRsvp = await tx.rSVP.findUnique({ where: { householdId: household.id } });
 
       const travelOn = guestConfig.rsvp.collectTravelInfo;
-      const travelMode = guestConfig.rsvp.travelCollectionMode;
-      const collectTravelNote =
-        travelMode === 'arrival_date_note' || travelMode === 'detailed';
+      const collectTravelNote = guestConfig.rsvp.collectAdditionalTravelDetails;
       const hospOn = guestConfig.rsvp.collectHospitality;
 
       const arrivalUnconfirmed = isDeclined
@@ -534,31 +532,39 @@ export class RsvpService {
             ? null
             : existingRsvp?.departureTime ?? null;
 
+      const allowedModes = guestConfig.rsvp.allowedTransportModes ?? [];
+      const fallbackTotal = Math.max(1, adultsCount + childrenCount);
       const sanitizeModeDetails = (g: TravelGroupDto) => {
-        const allowDetails =
-          (g.transportMode === 'FLIGHT' && guestConfig.rsvp.collectFlightDetails) ||
-          (g.transportMode === 'TRAIN' && guestConfig.rsvp.collectTrainDetails) ||
-          (g.transportMode === 'BUS' && guestConfig.rsvp.collectBusDetails) ||
-          (g.transportMode === 'CAR' && guestConfig.rsvp.collectVehicleDetails) ||
-          g.transportMode === 'OTHER';
+        const transportMode = allowedModes.includes(g.transportMode)
+          ? g.transportMode
+          : allowedModes[0] || g.transportMode;
+        const allowModeFields =
+          (transportMode === 'FLIGHT' && guestConfig.rsvp.collectFlightDetails) ||
+          (transportMode === 'TRAIN' && guestConfig.rsvp.collectTrainDetails) ||
+          (transportMode === 'BUS' && guestConfig.rsvp.collectBusDetails) ||
+          (transportMode === 'CAR' && guestConfig.rsvp.collectVehicleDetails);
+        const allowOtherNotes =
+          transportMode === 'OTHER' && guestConfig.rsvp.collectAdditionalTravelDetails;
         return {
           id: g.id,
-          label: g.label?.trim() || undefined,
-          travellersCount: g.travellersCount,
+          label: guestConfig.rsvp.collectGroupName ? g.label?.trim() || undefined : undefined,
+          travellersCount: guestConfig.rsvp.collectTravellerCount
+            ? Math.max(1, Number(g.travellersCount) || 1)
+            : fallbackTotal,
           arrivalDate: guestConfig.rsvp.collectArrivalDate ? g.arrivalDate || undefined : undefined,
           arrivalTime: guestConfig.rsvp.collectArrivalTime ? g.arrivalTime?.trim() || undefined : undefined,
-          transportMode: g.transportMode,
-          departureCity: allowDetails ? g.departureCity?.trim() || undefined : undefined,
-          arrivalPoint: allowDetails ? g.arrivalPoint?.trim() || undefined : undefined,
-          carrierNumber: allowDetails ? g.carrierNumber?.trim() || undefined : undefined,
-          notes: allowDetails ? g.notes?.trim() || undefined : undefined,
+          transportMode,
+          departureCity: allowModeFields ? g.departureCity?.trim() || undefined : undefined,
+          arrivalPoint: allowModeFields ? g.arrivalPoint?.trim() || undefined : undefined,
+          carrierNumber: allowModeFields ? g.carrierNumber?.trim() || undefined : undefined,
+          notes: allowOtherNotes ? g.notes?.trim() || undefined : undefined,
         };
       };
 
       const sanitizedTravelGroups = isDeclined
         ? []
         : travelOn && guestConfig.rsvp.collectTransportMode
-          ? Array.isArray(dto.travelGroups)
+          ? allowedModes.length > 0 && Array.isArray(dto.travelGroups)
             ? dto.travelGroups
                 .slice(0, guestConfig.rsvp.allowMultipleTravelGroups ? 10 : 1)
                 .map(sanitizeModeDetails)

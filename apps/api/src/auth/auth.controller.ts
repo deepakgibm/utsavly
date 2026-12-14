@@ -22,7 +22,7 @@ export class AuthController {
 
   @Post('register')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
-  @ApiOperation({ summary: 'Register a new Utsavly host account' })
+  @ApiOperation({ summary: 'Register a new Hamara Utsav host account' })
   register(@Body() dto: RegisterDto, @Req() req: Request) {
     return this.authService.register(dto, req.ip);
   }

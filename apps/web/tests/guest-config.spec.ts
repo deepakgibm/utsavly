@@ -304,9 +304,10 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
     // Close preview and enable Partial Travel (Detailed + Flight only) + Pickup (Test B)
     await dialog.getByRole('button', { name: /Close/i }).click();
     await page.getByLabel(/Travel Collection Mode/i).selectOption('detailed');
-    await page.getByLabel(/5\. Collect Train Details/i).uncheck();
-    await page.getByLabel(/6\. Collect Bus Details/i).uncheck();
-    await page.getByLabel(/7\. Collect Vehicle/i).uncheck();
+    await page.getByLabel('Train', { exact: true }).uncheck();
+    await page.getByLabel('Bus', { exact: true }).uncheck();
+    await page.getByLabel('Personal Car', { exact: true }).uncheck();
+    await page.getByLabel('Other', { exact: true }).uncheck();
     await page.getByLabel(/Collect Hospitality Requirements/i).check();
     await page.getByLabel(/5\. Ask if Return Drop is Required/i).check();
     await page.getByRole('button', { name: /Save Event Configuration/i }).click();
@@ -526,9 +527,9 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
 
     // Test H check: Simplified Arrival Date + Optional Note visible; Flight/Train/Transport hidden
     await expect(dialog.getByText(/When are you planning to arrive\?/i)).toBeVisible();
-    await expect(dialog.getByLabel(/Expected Arrival Date/i)).toBeVisible();
-    await expect(dialog.getByLabel(/Additional arrival \/ travel note/i)).toBeVisible();
-    await expect(dialog.getByText(/Transport Mode/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/^Arrival Date$/i)).toBeVisible();
+    await expect(dialog.getByLabel(/Additional travel details/i)).toBeVisible();
+    await expect(dialog.getByText(/Mode of Transport/i)).toHaveCount(0);
     await expect(dialog.getByRole('button', { name: 'Flight', exact: true })).toHaveCount(0);
 
     // Close preview, paste Google Maps URL, save, and verify Get Directions link appears
@@ -543,5 +544,92 @@ test.describe('Dynamic Guest Configuration & Capacity Removal', () => {
     const dirLink = dialog.getByRole('link', { name: /Get Directions/i }).first();
     await expect(dirLink).toBeVisible();
     await expect(dirLink).toHaveAttribute('href', 'https://maps.google.com/?q=Royal+Palace+Udaipur');
+  });
+});
+
+test.describe('RSVP Travel Configuration & Single Arrangement Scenarios', () => {
+  test('Scenarios 1-7: Respects host-enabled travel fields without unwanted Travel Group UI', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await setupDashboardMocks(page);
+
+    await page.goto('/dashboard/settings', { waitUntil: 'networkidle' });
+    const dialog = page.getByRole('dialog', { name: /Preview Invitation as Guest/i });
+
+    // Scenario 1: Travel disabled -> entire Travel section hidden
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/Travel & Arrival Details/i)).toHaveCount(0);
+    await expect(dialog.getByText(/Mode of Transport/i)).toHaveCount(0);
+    await dialog.getByRole('button', { name: /Close/i }).click();
+
+    // Scenario 2: Only transport mode enabled (no arrival date, no time, no group fields, no details)
+    await page.getByLabel(/Travel Collection Mode/i).selectOption('detailed');
+    await page.getByLabel(/1\. Collect Expected Arrival Date/i).uncheck();
+    await page.getByLabel(/2\. Collect Approximate Arrival Time/i).uncheck();
+    await page.getByLabel(/4\. Collect Flight Details/i).uncheck();
+    await page.getByLabel(/5\. Collect Train Details/i).uncheck();
+    await page.getByLabel(/6\. Collect Bus Details/i).uncheck();
+    await page.getByLabel(/7\. Collect Vehicle \/ Car Details/i).uncheck();
+
+    // Verify Scenario 7 defaults: group/extra details checkboxes are unchecked by default
+    await expect(page.getByLabel(/8\. Collect Additional Travel Details/i)).not.toBeChecked();
+    await expect(page.getByLabel(/9\. Allow Multiple Travel Groups/i)).not.toBeChecked();
+    await expect(page.getByLabel(/10\. Collect Travel Group Name/i)).not.toBeChecked();
+    await expect(page.getByLabel(/11\. Collect Separate Number of Travellers/i)).not.toBeChecked();
+
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await expect(dialog.getByText('Mode of Transport', { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel(/^Arrival Date$/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Approximate Arrival Time/i)).toHaveCount(0);
+    await expect(dialog.getByText(/Travel Group 1/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Group name \/ members/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Number of travellers/i)).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /Add Another Travel Group/i })).toHaveCount(0);
+
+    // Scenario 4: Other selected while Additional Travel Details is disabled -> no Describe travel arrangements
+    await dialog.getByRole('button', { name: 'Other', exact: true }).click();
+    await expect(dialog.getByLabel(/Describe travel arrangements/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Additional travel details/i)).toHaveCount(0);
+    await dialog.getByRole('button', { name: /Close/i }).click();
+
+    // Scenario 3: Mode of transport + Arrival Date + Arrival Time ONLY
+    await page.getByLabel(/1\. Collect Expected Arrival Date/i).check();
+    await page.getByLabel(/2\. Collect Approximate Arrival Time/i).check();
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await expect(dialog.getByLabel(/^Arrival Date$/i)).toBeVisible();
+    await expect(dialog.getByLabel(/^Approximate Arrival Time$/i)).toBeVisible();
+    await expect(dialog.getByText('Mode of Transport', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/Group arrival date/i)).toHaveCount(0);
+    await expect(dialog.getByText(/Travel Group 1/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Group name \/ members/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Number of travellers/i)).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /Add Another Travel Group/i })).toHaveCount(0);
+    await expect(dialog.getByLabel(/Additional travel details/i)).toHaveCount(0);
+
+    // Scenario 5: Enable Additional Travel Details -> Describe travel arrangements & note appear
+    await dialog.getByRole('button', { name: /Close/i }).click();
+    await page.getByLabel(/8\. Collect Additional Travel Details/i).check();
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await dialog.getByRole('button', { name: 'Other', exact: true }).click();
+    await expect(dialog.getByLabel(/Describe travel arrangements/i)).toBeVisible();
+    await expect(dialog.getByLabel(/Additional travel details/i)).toBeVisible();
+
+    // Scenario 6: Enable Multiple Travel Groups (with Group Name & Traveller Count OFF, then ON)
+    await dialog.getByRole('button', { name: /Close/i }).click();
+    await page.getByLabel(/9\. Allow Multiple Travel Groups/i).check();
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await expect(dialog.getByText('Travel Group 1', { exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: /Add Another Travel Group/i })).toBeVisible();
+    await expect(dialog.getByLabel(/Group name \/ members/i)).toHaveCount(0);
+    await expect(dialog.getByLabel(/Number of travellers/i)).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: /Close/i }).click();
+    await page.getByLabel(/10\. Collect Travel Group Name/i).check();
+    await page.getByLabel(/11\. Collect Separate Number of Travellers/i).check();
+    await page.getByRole('button', { name: /Preview as Guest/i }).first().click();
+    await expect(dialog.getByLabel(/Group name \/ members/i)).toBeVisible();
+    await expect(dialog.getByLabel(/Number of travellers/i)).toBeVisible();
   });
 });

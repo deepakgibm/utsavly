@@ -106,7 +106,7 @@ export class CollaboratorsService {
       eventId,
       to: email,
       subject: `Collaborator Invite: ${event.title}`,
-      text: `${user.fullName} invited you to collaborate on ${event.title} on Utsavly.`,
+      text: `${user.fullName} invited you to collaborate on ${event.title} on Hamara Utsav.`,
       templateKey: 'collaborator_invite',
     });
 

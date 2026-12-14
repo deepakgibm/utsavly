@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import {
   DEFAULT_WEDDING_FUNCTIONS,
   EventTypeSlug,
+  HINDU_WEDDING_TEMPLATES,
+  isValidHttpUrl,
   normalizeCustomSlug,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SUBTITLE,
@@ -49,6 +51,14 @@ export default function NewEventWizardPage() {
   const defaultStart = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   const defaultEnd = new Date(Date.now() + 33 * 86400000).toISOString().slice(0, 10);
 
+  const defaultMainWeddingDate = new Date(Date.now() + 32 * 86400000).toISOString().slice(0, 10);
+  const shiftDateIso = (baseIso: string, deltaDays: number) => {
+    const base = new Date(`${baseIso}T12:00:00`);
+    if (Number.isNaN(base.getTime())) return baseIso;
+    base.setDate(base.getDate() + deltaDays);
+    return base.toISOString().slice(0, 10);
+  };
+
   const [eventType, setEventType] = useState<EventTypeSlug>(EventTypeSlug.WEDDING);
   const [title, setTitle] = useState('');
   const [customSlug, setCustomSlug] = useState('');
@@ -60,28 +70,34 @@ export default function NewEventWizardPage() {
   const [description, setDescription] = useState('');
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(defaultEnd);
+  const [mainEventDate, setMainEventDate] = useState(defaultMainWeddingDate);
+  const [mainWeddingTime, setMainWeddingTime] = useState('');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [city, setCity] = useState('');
   const [primaryVenueName, setPrimaryVenueName] = useState('');
+  const [venueAddress, setVenueAddress] = useState('');
+  const [directionsUrl, setDirectionsUrl] = useState('');
   const [coverImageUrl, setCoverImageUrl] = useState('');
 
-  const [functions, setFunctions] = useState<WizardFunctionRow[]>(() =>
+  const buildWeddingFunctionRows = (weddingDateIso: string, venue: string) =>
     DEFAULT_WEDDING_FUNCTIONS.map((fn) => {
-      const d = new Date(Date.now() + (30 + fn.offsetDays) * 86400000)
-        .toISOString()
-        .slice(0, 10);
+      // Offset around the Main Wedding Date (Shubh Vivah) without ever deriving Main Wedding Date from functions
+      const relDays = fn.offsetDays - 2;
       return {
         title: fn.title,
         description: fn.description,
-        functionDate: d,
+        functionDate: shiftDateIso(weddingDateIso, relDays),
         startTime: fn.startTime,
         endTime: fn.endTime,
-        venueName: '',
+        venueName: venue,
         address: '',
         googleMapsUrl: '',
         dressCode: fn.dressCode,
       };
-    }),
+    });
+
+  const [functions, setFunctions] = useState<WizardFunctionRow[]>(() =>
+    buildWeddingFunctionRows(defaultMainWeddingDate, ''),
   );
 
   const [rsvpEnabled, setRsvpEnabled] = useState(true);
@@ -91,22 +107,12 @@ export default function NewEventWizardPage() {
   const [attendeeNamesOptional, setAttendeeNamesOptional] = useState(true);
   const [maybeResponseEnabled, setMaybeResponseEnabled] = useState(true);
 
+  const isWedding = eventType === EventTypeSlug.WEDDING;
+
   const handleSelectEventType = (val: EventTypeSlug) => {
     setEventType(val);
     if (val === EventTypeSlug.WEDDING) {
-      setFunctions(
-        DEFAULT_WEDDING_FUNCTIONS.map((fn) => ({
-          title: fn.title,
-          description: fn.description,
-          functionDate: startDate,
-          startTime: fn.startTime,
-          endTime: fn.endTime,
-          venueName: primaryVenueName,
-          address: '',
-          googleMapsUrl: '',
-          dressCode: fn.dressCode,
-        })),
-      );
+      setFunctions(buildWeddingFunctionRows(mainEventDate, primaryVenueName));
     } else {
       setFunctions([
         {
@@ -126,51 +132,112 @@ export default function NewEventWizardPage() {
 
   const handleSaveDraft = async () => {
     setError(null);
-    if (!title.trim() || !hostNames.trim()) {
+    if (isWedding) {
+      if (!title.trim()) {
+        setError('Please enter Event Title / Couple Names.');
+        setStep(2);
+        return;
+      }
+      if (!mainEventDate) {
+        setError('Main Wedding Date is required.');
+        setStep(2);
+        return;
+      }
+      if (directionsUrl.trim() && !isValidHttpUrl(directionsUrl)) {
+        setError('Please enter a valid Google Maps URL starting with http:// or https://.');
+        setStep(2);
+        return;
+      }
+    } else if (!title.trim() || !hostNames.trim()) {
       setError('Please enter Event Title and Host Names.');
       setStep(2);
       return;
     }
 
+    const derivedMarriageHosts =
+      honoreePrimaryName.trim() && honoreeSecondaryName.trim()
+        ? `${honoreePrimaryName.trim()} & ${honoreeSecondaryName.trim()} Families`
+        : title.trim();
+
     setSubmitting(true);
     try {
+      const payload = isWedding
+        ? {
+            eventType,
+            title,
+            slug: customSlug.trim() || undefined,
+            hostNames: derivedMarriageHosts,
+            honoreePrimaryName: honoreePrimaryName || undefined,
+            honoreeSecondaryName: honoreeSecondaryName || undefined,
+            mainEventDate: new Date(`${mainEventDate}T12:00:00`).toISOString(),
+            mainWeddingTime: mainWeddingTime.trim() || undefined,
+            city: city || undefined,
+            primaryVenueName: primaryVenueName || undefined,
+            venueAddress: venueAddress.trim() || undefined,
+            directionsUrl: directionsUrl.trim() || undefined,
+            rsvpEnabled,
+            rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
+            defaultMaxGuests,
+            allowAdultsChildren,
+            attendeeNamesOptional,
+            maybeResponseEnabled,
+            functions: functions
+              .filter((f) => f.title.trim())
+              .map((f) => ({
+                title: f.title,
+                description: f.description || undefined,
+                functionDate: new Date(
+                  `${f.functionDate || mainEventDate}T${f.startTime || '12:00'}:00`,
+                ).toISOString(),
+                startTime: f.startTime || '18:00',
+                endTime: f.endTime || undefined,
+                venueName: f.venueName || primaryVenueName || undefined,
+                address: f.address || venueAddress || undefined,
+                googleMapsUrl: f.googleMapsUrl || directionsUrl || undefined,
+                dressCode: f.dressCode || undefined,
+              })),
+          }
+        : {
+            eventType,
+            title,
+            slug: customSlug.trim() || undefined,
+            hostNames,
+            honoreePrimaryName: honoreePrimaryName || undefined,
+            honoreeSecondaryName: honoreeSecondaryName || undefined,
+            familyNames: familyNames || undefined,
+            description: description || undefined,
+            startDate: new Date(`${startDate}T09:00:00`).toISOString(),
+            endDate: new Date(`${endDate}T23:00:00`).toISOString(),
+            timezone,
+            city: city || undefined,
+            primaryVenueName: primaryVenueName || undefined,
+            coverImageUrl: coverImageUrl || undefined,
+            rsvpEnabled,
+            rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
+            defaultMaxGuests,
+            allowAdultsChildren,
+            attendeeNamesOptional,
+            maybeResponseEnabled,
+            functions: functions
+              .filter((f) => f.title.trim())
+              .map((f) => ({
+                title: f.title,
+                description: f.description || undefined,
+                functionDate: new Date(
+                  `${f.functionDate || startDate}T${f.startTime || '12:00'}:00`,
+                ).toISOString(),
+                startTime: f.startTime || '18:00',
+                endTime: f.endTime || undefined,
+                venueName: f.venueName || primaryVenueName || undefined,
+                address: f.address || undefined,
+                googleMapsUrl: f.googleMapsUrl || undefined,
+                dressCode: f.dressCode || undefined,
+              })),
+          };
+
       const created = await apiFetch<{ id: string }>('/events', {
         method: 'POST',
-        body: JSON.stringify({
-          eventType,
-          title,
-          slug: customSlug.trim() || undefined,
-          hostNames,
-          honoreePrimaryName: honoreePrimaryName || undefined,
-          honoreeSecondaryName: honoreeSecondaryName || undefined,
-          familyNames: familyNames || undefined,
-          description: description || undefined,
-          startDate: new Date(`${startDate}T09:00:00`).toISOString(),
-          endDate: new Date(`${endDate}T23:00:00`).toISOString(),
-          timezone,
-          city: city || undefined,
-          primaryVenueName: primaryVenueName || undefined,
-          coverImageUrl: coverImageUrl || undefined,
-          rsvpEnabled,
-          rsvpDeadline: rsvpDeadline ? new Date(`${rsvpDeadline}T23:59:00`).toISOString() : undefined,
-          defaultMaxGuests,
-          allowAdultsChildren,
-          attendeeNamesOptional,
-          maybeResponseEnabled,
-          functions: functions
-            .filter((f) => f.title.trim())
-            .map((f) => ({
-              title: f.title,
-              description: f.description || undefined,
-              functionDate: new Date(`${f.functionDate || startDate}T${f.startTime || '12:00'}:00`).toISOString(),
-              startTime: f.startTime || '18:00',
-              endTime: f.endTime || undefined,
-              venueName: f.venueName || primaryVenueName || undefined,
-              address: f.address || undefined,
-              googleMapsUrl: f.googleMapsUrl || undefined,
-              dressCode: f.dressCode || undefined,
-            })),
-        }),
+        body: JSON.stringify(payload),
       });
       refetchEvents();
       setActiveEventId(created.id);
@@ -263,13 +330,18 @@ export default function NewEventWizardPage() {
         {step === 2 && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
-              Basic Event Details
+              {isWedding ? 'Wedding Details & Main Venue' : 'Basic Event Details'}
             </h2>
+            {isWedding && (
+              <p className="text-xs text-ink-600">
+                Enter your couple names, mandatory Main Wedding Date, and venue details. Family lineages, sacred blessings, and card artwork are customized next inside the Hindu Wedding Card &amp; Envelope Designer.
+              </p>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
-                label="Event title"
+                label={isWedding ? 'Wedding Title' : 'Event title'}
                 required
-                placeholder="e.g., Aarav & Meera Wedding"
+                placeholder={isWedding ? 'e.g., Aarav & Meera Wedding' : 'e.g., Silver Jubilee Celebration'}
                 value={title}
                 onChange={(e) => {
                   const nextTitle = e.target.value;
@@ -285,16 +357,18 @@ export default function NewEventWizardPage() {
                   }
                 }}
               />
+              {!isWedding && (
+                <Input
+                  label="Host names"
+                  required
+                  placeholder="e.g., Kapoor & Mehta Families"
+                  value={hostNames}
+                  onChange={(e) => setHostNames(e.target.value)}
+                />
+              )}
               <Input
-                label="Host names"
-                required
-                placeholder="e.g., Kapoor & Mehta Families"
-                value={hostNames}
-                onChange={(e) => setHostNames(e.target.value)}
-              />
-              <Input
-                label={eventType === 'WEDDING' ? 'Bride / Groom Name 1' : 'Honoree Name'}
-                placeholder="e.g., Yash"
+                label={isWedding ? 'Groom Name (First Name)' : 'Honoree Name'}
+                placeholder={isWedding ? 'e.g., Aarav' : 'Honoree'}
                 value={honoreePrimaryName}
                 onChange={(e) => {
                   const nextPrimary = e.target.value;
@@ -310,10 +384,10 @@ export default function NewEventWizardPage() {
                   }
                 }}
               />
-              {eventType === 'WEDDING' && (
+              {isWedding && (
                 <Input
-                  label="Bride / Groom Name 2"
-                  placeholder="e.g., Anjali"
+                  label="Bride Name (First Name)"
+                  placeholder="e.g., Meera"
                   value={honoreeSecondaryName}
                   onChange={(e) => {
                     const nextSecondary = e.target.value;
@@ -346,55 +420,109 @@ export default function NewEventWizardPage() {
                   }
                 />
               </div>
-              <Input
-                label="Start date"
-                type="date"
-                required
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-              <Input
-                label="End date"
-                type="date"
-                required
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-              <Input
-                label="City"
-                placeholder="Jaipur"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-              />
-              <Input
-                label="Primary venue"
-                placeholder="Heritage Courtyard"
-                value={primaryVenueName}
-                onChange={(e) => setPrimaryVenueName(e.target.value)}
-              />
-              <Input
-                label="Timezone (IANA)"
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-              />
-              <Input
-                label="Cover image URL (optional)"
-                placeholder="/images/hero-indian-wedding.jpg"
-                value={coverImageUrl}
-                onChange={(e) => setCoverImageUrl(e.target.value)}
-              />
+
+              {isWedding ? (
+                <>
+                  <Input
+                    label="Main Wedding Date"
+                    type="date"
+                    required
+                    value={mainEventDate}
+                    onChange={(e) => setMainEventDate(e.target.value)}
+                  />
+                  <Input
+                    label="Main Wedding / Pheras Time (optional)"
+                    placeholder="e.g., 7:30 PM (Godhuli Vela)"
+                    value={mainWeddingTime}
+                    onChange={(e) => setMainWeddingTime(e.target.value)}
+                  />
+                  <Input
+                    label="Venue Name"
+                    placeholder="e.g., Rambagh Palace Lawns"
+                    value={primaryVenueName}
+                    onChange={(e) => setPrimaryVenueName(e.target.value)}
+                  />
+                  <Input
+                    label="City"
+                    placeholder="e.g., Jaipur"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                  />
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Venue Address"
+                      placeholder="Full street address & landmark"
+                      value={venueAddress}
+                      onChange={(e) => setVenueAddress(e.target.value)}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Input
+                      label="Google Maps URL (optional)"
+                      type="url"
+                      placeholder="https://maps.google.com/?q=..."
+                      value={directionsUrl}
+                      onChange={(e) => setDirectionsUrl(e.target.value)}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Input
+                    label="Start date"
+                    type="date"
+                    required
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                  <Input
+                    label="End date"
+                    type="date"
+                    required
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                  <Input
+                    label="City"
+                    placeholder="Jaipur"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                  />
+                  <Input
+                    label="Primary venue"
+                    placeholder="Heritage Courtyard"
+                    value={primaryVenueName}
+                    onChange={(e) => setPrimaryVenueName(e.target.value)}
+                  />
+                  <Input
+                    label="Timezone (IANA)"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                  />
+                  <Input
+                    label="Cover image URL (optional)"
+                    placeholder="/images/hero-indian-wedding.jpg"
+                    value={coverImageUrl}
+                    onChange={(e) => setCoverImageUrl(e.target.value)}
+                  />
+                </>
+              )}
             </div>
-            <Input
-              label="Family names / blessings line"
-              placeholder="Smt. Sunita & Shri Rajesh Kapoor"
-              value={familyNames}
-              onChange={(e) => setFamilyNames(e.target.value)}
-            />
-            <Textarea
-              label="Event description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
+            {!isWedding && (
+              <>
+                <Input
+                  label="Family names / blessings line"
+                  placeholder="Smt. Sunita & Shri Rajesh Kapoor"
+                  value={familyNames}
+                  onChange={(e) => setFamilyNames(e.target.value)}
+                />
+                <Textarea
+                  label="Event description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </>
+            )}
           </div>
         )}
 
@@ -413,12 +541,12 @@ export default function NewEventWizardPage() {
                     {
                       title: '',
                       description: '',
-                      functionDate: startDate,
+                      functionDate: isWedding ? mainEventDate : startDate,
                       startTime: '18:00',
                       endTime: '22:00',
                       venueName: primaryVenueName,
-                      address: '',
-                      googleMapsUrl: '',
+                      address: isWedding ? venueAddress : '',
+                      googleMapsUrl: isWedding ? directionsUrl : '',
                       dressCode: '',
                     },
                   ])
@@ -531,29 +659,73 @@ export default function NewEventWizardPage() {
         {step === 4 && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
-              Signature Design System
+              {isWedding
+                ? 'Hindu Wedding Card & Envelope Designer'
+                : 'Signature Design System'}
             </h2>
-            <p className="text-sm text-ink-600">
-              Every celebration includes our unified {STANDARD_THEME_NAME} ({STANDARD_THEME_SUBTITLE}) invitation experience. You can customize crests, florals, keepsake ornaments, and card backgrounds next in the Designer.
-            </p>
-            <div className="overflow-hidden rounded-2xl border-2 border-[#084c3e] bg-white shadow-sm sm:flex">
-              <img
-                src="/images/themes/royal-mughal-emerald.svg"
-                alt="Emerald & Ivory signature invitation preview"
-                className="h-40 w-full object-cover sm:w-56"
-              />
-              <div className="p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
-                  Included Standard Design
+            {isWedding ? (
+              <>
+                <p className="text-sm text-ink-600">
+                  After saving your wedding details, the 3-panel Studio opens with two separate design workspaces: an independent <strong>Envelope Designer</strong> (front, back, flap, Ganesh crest, wax seal) and the <strong>Hindu Wedding Card Designer</strong> with {HINDU_WEDDING_TEMPLATES.length} cultural templates and all 12 traditional content blocks.
                 </p>
-                <p className="mt-1 font-serif text-xl font-semibold text-[#084c3e]">
-                  {STANDARD_THEME_NAME} – {STANDARD_THEME_SUBTITLE}
+                <div className="grid gap-3 sm:grid-cols-4">
+                  {HINDU_WEDDING_TEMPLATES.map((tpl) => (
+                    <div
+                      key={tpl.id}
+                      className="rounded-xl border p-3 shadow-xs"
+                      style={{
+                        backgroundColor: tpl.palette.background,
+                        borderColor: tpl.palette.border,
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: tpl.palette.primary }}
+                        />
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: tpl.palette.accent }}
+                        />
+                      </div>
+                      <p
+                        className="mt-2 font-serif text-sm font-semibold"
+                        style={{ color: tpl.palette.primary }}
+                      >
+                        {tpl.name}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-snug text-ink-600">
+                        {tpl.category}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-ink-600">
+                  Every celebration includes our unified {STANDARD_THEME_NAME} ({STANDARD_THEME_SUBTITLE}) invitation experience. You can customize crests, florals, keepsake ornaments, and card backgrounds next in the Designer.
                 </p>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
-                  Carrara ivory marble, deep emerald velvet (#084c3e), antique gold (#b8892f), 3D keepsake box reveal, pull-scroll date, and interactive festivities deck.
-                </p>
-              </div>
-            </div>
+                <div className="overflow-hidden rounded-2xl border-2 border-[#084c3e] bg-white shadow-sm sm:flex">
+                  <img
+                    src="/images/themes/royal-mughal-emerald.svg"
+                    alt="Emerald & Ivory signature invitation preview"
+                    className="h-40 w-full object-cover sm:w-56"
+                  />
+                  <div className="p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
+                      Included Standard Design
+                    </p>
+                    <p className="mt-1 font-serif text-xl font-semibold text-[#084c3e]">
+                      {STANDARD_THEME_NAME} – {STANDARD_THEME_SUBTITLE}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-600">
+                      Carrara ivory marble, deep emerald velvet (#084c3e), antique gold (#b8892f), 3D keepsake box reveal, pull-scroll date, and interactive festivities deck.
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -634,13 +806,23 @@ export default function NewEventWizardPage() {
                 <dd className="font-semibold text-maroon-900">{title || '—'}</dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-500">Hosts</dt>
-                <dd className="font-semibold text-maroon-900">{hostNames || '—'}</dd>
+                <dt className="text-xs text-ink-500">
+                  {isWedding ? 'Couple Names' : 'Hosts'}
+                </dt>
+                <dd className="font-semibold text-maroon-900">
+                  {isWedding
+                    ? [honoreePrimaryName, honoreeSecondaryName].filter(Boolean).join(' & ') || title || '—'
+                    : hostNames || '—'}
+                </dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-500">Dates &amp; Location</dt>
+                <dt className="text-xs text-ink-500">
+                  {isWedding ? 'Main Wedding Date & Venue' : 'Dates & Location'}
+                </dt>
                 <dd className="font-semibold text-maroon-900">
-                  {startDate} to {endDate} • {city || 'City TBD'}
+                  {isWedding
+                    ? `${mainEventDate}${mainWeddingTime ? ` (${mainWeddingTime})` : ''} • ${[primaryVenueName, city].filter(Boolean).join(', ') || 'Venue TBD'}`
+                    : `${startDate} to ${endDate} • ${city || 'City TBD'}`}
                 </dd>
               </div>
               <div>

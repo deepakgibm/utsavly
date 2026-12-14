@@ -9,10 +9,6 @@ import {
   normalizeGuestExperienceConfig,
   ReorderableSectionKey,
 } from '@utsavly/shared';
-import {
-  AmbientMusicControl,
-  useAmbientCelebrationAudio,
-} from '@/components/guest/AmbientMusicControl';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
 import type { InvitationRendererProps } from '@/components/themes/InvitationRenderer';
 import { ClosingFooter } from './components/ClosingFooter';
@@ -48,12 +44,6 @@ export function RamMandirAyodhyaTemplate({
 }: InvitationRendererProps) {
   const { event, design, household, functions, venues, announcements, gifts } = data;
   const config = resolveEffectiveRamMandirConfig(data);
-
-  const audio = useAmbientCelebrationAudio({
-    preset: config.audio.preset,
-    trackUrl: config.audio.trackUrl,
-    volume: config.audio.volume,
-  });
 
   const effectiveGuestCfg: EventGuestExperienceConfig = getEffectiveGuestConfig(
     guestConfigOverride
@@ -128,9 +118,6 @@ export function RamMandirAyodhyaTemplate({
       window.localStorage.setItem(`utsavly_intro_seen_${introKey}`, '1');
     } catch {
       // Ignore storage errors
-    }
-    if (config.audio.enabled && config.audio.autoplayOnOpen && !audio.isPlaying) {
-      void audio.start();
     }
     setEntered(true);
   };
@@ -538,21 +525,6 @@ export function RamMandirAyodhyaTemplate({
             />
           )}
         </>
-      )}
-
-      {showBody && !compact && config.audio.enabled && (
-        <AmbientMusicControl
-          isPlaying={audio.isPlaying}
-          isMuted={audio.isMuted}
-          volume={audio.volume}
-          onToggle={audio.toggle}
-          onToggleMute={audio.toggleMute}
-          onVolumeChange={audio.setVolume}
-          trackTitle={config.audio.trackTitle}
-          primaryColor={config.colors.headingColor}
-          accentColor={config.colors.borderColor}
-          showExtendedControls
-        />
       )}
     </div>
   );

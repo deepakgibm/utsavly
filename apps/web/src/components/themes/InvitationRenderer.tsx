@@ -3,11 +3,14 @@
 import React from 'react';
 import {
   CardBackgroundConfig,
+  CinematicHeroConfig,
   CoverImageSettings,
+  EnvelopeDesignConfig,
   EventGuestExperienceConfig,
   formatEventDate,
   getDefaultGuestExperienceConfig,
   getEffectiveGuestConfig,
+  HinduWeddingCardConfig,
   isValidHttpUrl,
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
@@ -27,10 +30,6 @@ import {
   Phone,
   Sparkles,
 } from 'lucide-react';
-import {
-  AmbientMusicControl,
-  useAmbientCelebrationAudio,
-} from '@/components/guest/AmbientMusicControl';
 import { DressCodeSection } from '@/components/guest/DressCodeSection';
 import { FunctionScheduleSection } from '@/components/guest/FunctionScheduleSection';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
@@ -39,6 +38,7 @@ import { InvitationOpeningStage } from '@/components/guest/InvitationOpeningStag
 import { MemoriesGallerySection } from '@/components/guest/MemoriesGallerySection';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
 import { EmeraldIvoryTemplate } from '@/components/templates/royal-mughal-emerald';
+import { HinduWeddingGuestView } from '@/components/wedding/HinduWeddingGuestView';
 import { CardBackgroundLayer } from './CardBackgroundLayer';
 import { CoverPhotoFrame } from './CoverPhotoFrame';
 
@@ -96,10 +96,12 @@ export interface InvitationRenderData {
     description?: string | null;
     startDate: string;
     mainEventDate?: string | null;
+    mainWeddingTime?: string | null;
     endDate: string;
     timezone: string;
     city?: string | null;
     primaryVenueName?: string | null;
+    venueAddress?: string | null;
     directionsUrl?: string | null;
     directionsLabel?: string | null;
     directionsNotes?: string | null;
@@ -133,6 +135,9 @@ export interface InvitationRenderData {
     visibleSections?: Record<string, boolean>;
     templateConfig?: Partial<TemplateCustomConfig> | null;
     cardBackground?: Partial<CardBackgroundConfig> | null;
+    envelopeConfig?: Partial<EnvelopeDesignConfig> | null;
+    cardConfig?: Partial<HinduWeddingCardConfig> | null;
+    heroConfig?: Partial<CinematicHeroConfig> | null;
   };
   household?: {
     householdName: string;
@@ -199,6 +204,9 @@ export interface InvitationRendererProps {
 }
 
 export function InvitationRenderer(props: InvitationRendererProps) {
+  if (props.data?.design?.cardConfig?.enabled) {
+    return <HinduWeddingGuestView {...props} />;
+  }
   return <EmeraldIvoryTemplate {...props} />;
 }
 
@@ -215,7 +223,6 @@ function CoreInvitationRenderer({
   skipEnvelopeGate = false,
 }: InvitationRendererProps) {
   const { event, design, household, functions, venues, announcements, gifts } = data;
-  const audio = useAmbientCelebrationAudio();
 
   const effectiveConfig = getEffectiveGuestConfig(
     guestConfigOverride
@@ -444,9 +451,6 @@ function CoreInvitationRenderer({
           accentColor={palette.accent}
           surfaceColor={palette.surface}
           textColor={palette.text}
-          onStartMusic={() => {
-            void audio.start();
-          }}
         />
       )}
 
@@ -1033,21 +1037,11 @@ function CoreInvitationRenderer({
           )}
 
           <p className="mt-5 text-xs opacity-60">
-            Crafted with Utsavly — Every celebration, beautifully connected.
+            Crafted with Hamara Utsav — Every celebration, beautifully connected.
           </p>
         </footer>
       </div>
         </>
-      )}
-
-      {/* FLOATING AMBIENT MUSIC CONTROLLER */}
-      {showInvitationBody && !compact && (
-        <AmbientMusicControl
-          isPlaying={audio.isPlaying}
-          onToggle={audio.toggle}
-          primaryColor={palette.primary}
-          accentColor={palette.accent}
-        />
       )}
     </div>
   );

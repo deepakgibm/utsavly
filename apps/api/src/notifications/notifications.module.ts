@@ -41,7 +41,7 @@ export class NotificationsService {
   }
 
   async sendEmail(input: SendEmailInput) {
-    const from = this.config.get<string>('EMAIL_FROM') || 'Utsavly <noreply@utsavly.local>';
+    const from = this.config.get<string>('EMAIL_FROM') || 'Hamara Utsav <noreply@hamarautsav.com>';
     const provider = this.transporter ? 'smtp' : 'console';
 
     let status: NotificationStatus = NotificationStatus.NOT_CONFIGURED;

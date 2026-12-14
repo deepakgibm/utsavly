@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Utsavly Web Application E2E', () => {
-  test('Public marketing pages render cleanly with Utsavly branding', async ({ page }) => {
+test.describe('Hamara Utsav Web Application E2E', () => {
+  test('Public marketing pages render cleanly with Hamara Utsav branding', async ({ page }) => {
     await page.goto('/');
+    await expect(page).toHaveTitle(/Hamara Utsav/i);
+    await expect(page.getByRole('banner').getByText('Hamara Utsav')).toBeVisible();
     await expect(
       page.getByRole('heading', {
         name: /Your celebrations deserve more than an invitation/i,

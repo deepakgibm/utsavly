@@ -26,8 +26,11 @@ import {
   getStandardThemeFonts,
   getStandardThemePalette,
   normalizeCardBackgroundConfig,
+  normalizeCinematicHeroConfig,
   normalizeCoverImageSettings,
+  normalizeEnvelopeDesignConfig,
   normalizeGuestExperienceConfig,
+  normalizeHinduWeddingCardConfig,
   normalizeTemplateCustomConfig,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
@@ -220,6 +223,18 @@ class UpdateInvitationDesignDto {
   @IsObject()
   @IsOptional()
   cardBackground?: Record<string, unknown> | null;
+
+  @IsObject()
+  @IsOptional()
+  envelopeConfig?: Record<string, unknown> | null;
+
+  @IsObject()
+  @IsOptional()
+  cardConfig?: Record<string, unknown> | null;
+
+  @IsObject()
+  @IsOptional()
+  heroConfig?: Record<string, unknown> | null;
 }
 
 @Injectable()
@@ -265,10 +280,62 @@ export class InvitationsService {
     if (!design) throw new NotFoundException('Invitation design not found');
     const standardPalette = getStandardThemePalette();
     const standardFonts = getStandardThemeFonts();
+    const draftObj =
+      design.draftPayload && typeof design.draftPayload === 'object'
+        ? (design.draftPayload as Record<string, unknown>)
+        : {};
+    const eventMeta =
+      design.event.metadata && typeof design.event.metadata === 'object'
+        ? (design.event.metadata as Record<string, unknown>)
+        : {};
+    const venueAddress =
+      typeof eventMeta.venueAddress === 'string' && eventMeta.venueAddress.trim()
+        ? eventMeta.venueAddress
+        : design.event.venues?.[0]?.addressLine || null;
+    const mainWeddingTime =
+      typeof eventMeta.mainWeddingTime === 'string' && eventMeta.mainWeddingTime.trim()
+        ? eventMeta.mainWeddingTime
+        : null;
+    const designerSeed = {
+      eventType: design.event.eventType,
+      title: design.event.title,
+      hostNames: design.event.hostNames,
+      honoreePrimaryName: design.event.honoreePrimaryName,
+      honoreeSecondaryName: design.event.honoreeSecondaryName,
+      familyNames: design.event.familyNames,
+      mainEventDate: (design.event.mainEventDate || design.event.startDate)?.toISOString?.() || null,
+      primaryVenueName: design.event.primaryVenueName,
+      city: design.event.city,
+      directionsUrl: design.event.directionsUrl,
+      guestContactPhone: design.event.guestContactPhone,
+      venueAddress,
+      mainWeddingTime,
+      functions: (design.event.functions || []).map((f) => ({ id: f.id, title: f.title })),
+    };
+    const envelopeConfig = normalizeEnvelopeDesignConfig(
+      (draftObj.hinduWeddingEnvelope as Record<string, unknown> | undefined) || null,
+      designerSeed,
+    );
+    const cardConfig = normalizeHinduWeddingCardConfig(
+      (draftObj.hinduWeddingCard as Record<string, unknown> | undefined) || null,
+      designerSeed,
+    );
+    const heroConfig = normalizeCinematicHeroConfig(
+      (draftObj.cinematicHero as Record<string, unknown> | undefined) || null,
+      designerSeed,
+    );
     return {
       ...design,
       customPalette: standardPalette,
       customFonts: standardFonts,
+      envelopeConfig,
+      cardConfig,
+      heroConfig,
+      event: {
+        ...design.event,
+        venueAddress,
+        mainWeddingTime,
+      },
       theme: {
         ...design.theme,
         slug: STANDARD_THEME_SLUG,
@@ -321,6 +388,15 @@ export class InvitationsService {
     if (dto.cardBackground !== undefined && dto.cardBackground !== null) {
       assertPersistentUrlsDeep(dto.cardBackground, 'cardBackground');
     }
+    if (dto.envelopeConfig !== undefined && dto.envelopeConfig !== null) {
+      assertPersistentUrlsDeep(dto.envelopeConfig, 'envelopeConfig');
+    }
+    if (dto.cardConfig !== undefined && dto.cardConfig !== null) {
+      assertPersistentUrlsDeep(dto.cardConfig, 'cardConfig');
+    }
+    if (dto.heroConfig !== undefined && dto.heroConfig !== null) {
+      assertPersistentUrlsDeep(dto.heroConfig, 'heroConfig');
+    }
     const nextTemplateConfig =
       dto.templateConfig !== undefined
         ? normalizeTemplateCustomConfig(dto.templateConfig)
@@ -331,6 +407,24 @@ export class InvitationsService {
           ? null
           : normalizeCardBackgroundConfig(dto.cardBackground)
         : undefined;
+    const nextEnvelopeConfig =
+      dto.envelopeConfig !== undefined
+        ? dto.envelopeConfig === null
+          ? null
+          : normalizeEnvelopeDesignConfig(dto.envelopeConfig)
+        : undefined;
+    const nextCardConfig =
+      dto.cardConfig !== undefined
+        ? dto.cardConfig === null
+          ? null
+          : normalizeHinduWeddingCardConfig(dto.cardConfig)
+        : undefined;
+    const nextHeroConfig =
+      dto.heroConfig !== undefined
+        ? dto.heroConfig === null
+          ? null
+          : normalizeCinematicHeroConfig(dto.heroConfig)
+        : undefined;
     const existingDraft =
       existing.draftPayload && typeof existing.draftPayload === 'object'
         ? (existing.draftPayload as Record<string, unknown>)
@@ -339,7 +433,12 @@ export class InvitationsService {
       existingDraft.cardBackgroundByTheme && typeof existingDraft.cardBackgroundByTheme === 'object'
         ? (existingDraft.cardBackgroundByTheme as Record<string, unknown>)
         : {};
-    const hasDraftUpdates = nextTemplateConfig !== undefined || nextCardBackground !== undefined;
+    const hasDraftUpdates =
+      nextTemplateConfig !== undefined ||
+      nextCardBackground !== undefined ||
+      nextEnvelopeConfig !== undefined ||
+      nextCardConfig !== undefined ||
+      nextHeroConfig !== undefined;
     const nextDraftPayload = hasDraftUpdates
       ? {
           ...existingDraft,
@@ -353,6 +452,9 @@ export class InvitationsService {
                 },
               }
             : {}),
+          ...(nextEnvelopeConfig !== undefined ? { hinduWeddingEnvelope: nextEnvelopeConfig } : {}),
+          ...(nextCardConfig !== undefined ? { hinduWeddingCard: nextCardConfig } : {}),
+          ...(nextHeroConfig !== undefined ? { cinematicHero: nextHeroConfig } : {}),
         }
       : undefined;
 
@@ -448,6 +550,9 @@ export class InvitationsService {
       visibleSections: design.visibleSections,
       templateConfig: existingDraft?.templateConfig ?? null,
       cardBackground: existingDraft?.cardBackground ?? null,
+      hinduWeddingEnvelope: existingDraft?.hinduWeddingEnvelope ?? null,
+      hinduWeddingCard: existingDraft?.hinduWeddingCard ?? null,
+      cinematicHero: existingDraft?.cinematicHero ?? null,
     };
 
     const [updatedDesign] = await this.prisma.$transaction([
@@ -746,6 +851,35 @@ export class InvitationsService {
         : design.familyBlessings
       : null;
 
+    const eventMeta =
+      event.metadata && typeof event.metadata === 'object'
+        ? (event.metadata as Record<string, unknown>)
+        : {};
+    const venueAddress =
+      typeof eventMeta.venueAddress === 'string' && eventMeta.venueAddress.trim()
+        ? eventMeta.venueAddress
+        : event.venues?.[0]?.addressLine || null;
+    const mainWeddingTime =
+      typeof eventMeta.mainWeddingTime === 'string' && eventMeta.mainWeddingTime.trim()
+        ? eventMeta.mainWeddingTime
+        : null;
+    const draftObj =
+      design.draftPayload && typeof design.draftPayload === 'object'
+        ? (design.draftPayload as Record<string, unknown>)
+        : {};
+    const rawEnvelope =
+      (snap && 'hinduWeddingEnvelope' in snap ? snap.hinduWeddingEnvelope : undefined) ??
+      draftObj.hinduWeddingEnvelope ??
+      null;
+    const rawCard =
+      (snap && 'hinduWeddingCard' in snap ? snap.hinduWeddingCard : undefined) ??
+      draftObj.hinduWeddingCard ??
+      null;
+    const rawHero =
+      (snap && 'cinematicHero' in snap ? snap.cinematicHero : undefined) ??
+      draftObj.cinematicHero ??
+      null;
+
     return {
       guestConfig,
       event: {
@@ -761,10 +895,12 @@ export class InvitationsService {
         description: guestConfig.sections.showCoupleStory ? event.description : null,
         startDate: event.startDate,
         mainEventDate: event.mainEventDate || event.startDate,
+        mainWeddingTime,
         endDate: event.endDate,
         timezone: event.timezone,
         city: event.city,
         primaryVenueName: event.primaryVenueName,
+        venueAddress,
         directionsUrl: guestConfig.sections.showVenue ? event.directionsUrl || null : null,
         directionsLabel: guestConfig.sections.showVenue ? event.directionsLabel || 'Get Directions' : null,
         directionsNotes: guestConfig.sections.showVenue ? event.directionsNotes || null : null,
@@ -826,6 +962,9 @@ export class InvitationsService {
         cardBackground:
           (snap && 'cardBackground' in snap ? snap.cardBackground : undefined) ??
           ((design.draftPayload as Record<string, unknown> | null)?.cardBackground ?? null),
+        envelopeConfig: rawEnvelope ? normalizeEnvelopeDesignConfig(rawEnvelope as Record<string, unknown>) : null,
+        cardConfig: rawCard ? normalizeHinduWeddingCardConfig(rawCard as Record<string, unknown>) : null,
+        heroConfig: rawHero ? normalizeCinematicHeroConfig(rawHero as Record<string, unknown>) : null,
       },
       household: household
         ? {

@@ -11,6 +11,7 @@ import {
   getDefaultGuestExperienceConfig,
   HostDisplayType,
   TravelCollectionMode,
+  TravelMode,
 } from '@utsavly/shared';
 import {
   BedDouble,
@@ -117,20 +118,35 @@ const SECTION_ITEMS: Array<{
   { key: 'showContactInformation', label: 'Contact Information', hint: 'Guest helpline phone & email in footer' },
 ];
 
+type BooleanRsvpKey = {
+  [K in keyof EventRsvpConfig]: EventRsvpConfig[K] extends boolean ? K : never;
+}[keyof EventRsvpConfig];
+
+const TRANSPORT_MODE_OPTIONS: Array<{ mode: TravelMode; label: string }> = [
+  { mode: 'FLIGHT', label: 'Flight' },
+  { mode: 'TRAIN', label: 'Train' },
+  { mode: 'BUS', label: 'Bus' },
+  { mode: 'CAR', label: 'Personal Car' },
+  { mode: 'OTHER', label: 'Other' },
+];
+
 const TRAVEL_SUB_ITEMS: Array<{
-  key: keyof EventRsvpConfig;
+  key: BooleanRsvpKey;
   label: string;
 }> = [
   { key: 'collectArrivalDate', label: '1. Collect Expected Arrival Date' },
   { key: 'collectArrivalTime', label: '2. Collect Approximate Arrival Time' },
-  { key: 'collectTransportMode', label: '3. Collect Travel Mode (Flight / Train / Bus / Car)' },
+  { key: 'collectTransportMode', label: '3. Collect Mode of Transport' },
   { key: 'collectFlightDetails', label: '4. Collect Flight Details' },
   { key: 'collectTrainDetails', label: '5. Collect Train Details' },
   { key: 'collectBusDetails', label: '6. Collect Bus Details' },
   { key: 'collectVehicleDetails', label: '7. Collect Vehicle / Car Details' },
-  { key: 'allowMultipleTravelGroups', label: '8. Allow Multiple Travel Groups per Household' },
-  { key: 'collectDepartureDate', label: '9. Collect Expected Departure Date' },
-  { key: 'collectDepartureTime', label: '10. Collect Expected Departure Time' },
+  { key: 'collectAdditionalTravelDetails', label: '8. Collect Additional Travel Details & Other Note' },
+  { key: 'allowMultipleTravelGroups', label: '9. Allow Multiple Travel Groups per Household' },
+  { key: 'collectGroupName', label: '10. Collect Travel Group Name / Members' },
+  { key: 'collectTravellerCount', label: '11. Collect Separate Number of Travellers' },
+  { key: 'collectDepartureDate', label: '12. Collect Expected Departure Date' },
+  { key: 'collectDepartureTime', label: '13. Collect Expected Departure Time' },
 ];
 
 const HOSPITALITY_SUB_ITEMS: Array<{
@@ -647,6 +663,31 @@ export function GuestExperienceConfigPanel({
         </div>
 
         <div className="mt-4 space-y-4">
+          <ToggleRow
+            id="rsvp-collectTravelInfo"
+            label="Enable Travel Section in RSVP"
+            description="Show travel logistics in the guest RSVP form (off hides the Travel section completely)."
+            checked={config.rsvp.collectTravelInfo && config.rsvp.travelCollectionMode !== 'none'}
+            onChange={(val) => {
+              const nextMode: TravelCollectionMode = val
+                ? config.rsvp.travelCollectionMode === 'none'
+                  ? 'detailed'
+                  : config.rsvp.travelCollectionMode
+                : 'none';
+              onChange({
+                sections: {
+                  ...config.sections,
+                  showTravel: val ? config.sections.showTravel : false,
+                },
+                rsvp: {
+                  ...config.rsvp,
+                  travelCollectionMode: nextMode,
+                  collectTravelInfo: val,
+                },
+              });
+            }}
+          />
+
           <div>
             <label htmlFor="rsvp-travelCollectionMode" className="text-sm font-medium text-ink-900">
               Travel Collection Mode
@@ -673,30 +714,86 @@ export function GuestExperienceConfigPanel({
               <option value="none">1. No Travel Information (Hidden)</option>
               <option value="arrival_date_only">2. Arrival Date Only</option>
               <option value="arrival_date_note">3. Arrival Date + Additional Note</option>
-              <option value="detailed">4. Detailed Travel Information (Flights, Trains, Groups)</option>
+              <option value="detailed">4. Detailed Travel Information (Configurable Fields)</option>
             </select>
           </div>
 
           {config.rsvp.travelCollectionMode === 'detailed' ? (
-            <div className="grid gap-2.5 border-l-2 border-gold-400 pl-4 sm:grid-cols-2">
-              {TRAVEL_SUB_ITEMS.map((item) => {
-                const disabledByTransport =
-                  !config.rsvp.collectTransportMode &&
-                  (item.key === 'collectFlightDetails' ||
-                    item.key === 'collectTrainDetails' ||
-                    item.key === 'collectBusDetails' ||
-                    item.key === 'collectVehicleDetails');
-                return (
-                  <ToggleRow
-                    key={item.key}
-                    id={`rsvp-${item.key}`}
-                    label={item.label}
-                    checked={Boolean(config.rsvp[item.key])}
-                    disabled={disabledByTransport}
-                    onChange={(val) => updateRsvp(item.key, val)}
-                  />
-                );
-              })}
+            <div className="space-y-4 border-l-2 border-gold-400 pl-4">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {TRAVEL_SUB_ITEMS.map((item) => {
+                  const disabledByTransport =
+                    !config.rsvp.collectTransportMode &&
+                    (item.key === 'collectFlightDetails' ||
+                      item.key === 'collectTrainDetails' ||
+                      item.key === 'collectBusDetails' ||
+                      item.key === 'collectVehicleDetails');
+                  return (
+                    <ToggleRow
+                      key={item.key}
+                      id={`rsvp-${item.key}`}
+                      label={item.label}
+                      checked={Boolean(config.rsvp[item.key])}
+                      disabled={disabledByTransport}
+                      onChange={(val) => updateRsvp(item.key, val)}
+                    />
+                  );
+                })}
+              </div>
+
+              {config.rsvp.collectTransportMode && (
+                <div className="rounded-xl border border-ivory-200 bg-ivory-50/70 p-3.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-maroon-800">
+                    Enabled Transport Modes
+                  </p>
+                  <p className="mt-0.5 text-xs text-ink-600">
+                    Only selected transport modes appear in the guest RSVP form. Carrier numbers &amp; airport/station fields are only shown if enabled above.
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {TRANSPORT_MODE_OPTIONS.map((opt) => {
+                      const activeModes = config.rsvp.allowedTransportModes ?? [
+                        'FLIGHT',
+                        'TRAIN',
+                        'BUS',
+                        'CAR',
+                        'OTHER',
+                      ];
+                      const checked = activeModes.includes(opt.mode);
+                      return (
+                        <label
+                          key={opt.mode}
+                          className={`inline-flex min-h-[36px] cursor-pointer items-center gap-2 rounded-lg border px-3 py-1 text-xs font-medium transition-colors ${
+                            checked
+                              ? 'border-maroon-800 bg-maroon-50 text-maroon-900'
+                              : 'border-ivory-300 bg-white text-ink-600'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? Array.from(new Set([...activeModes, opt.mode]))
+                                : activeModes.filter((m) => m !== opt.mode);
+                              updateRsvp('allowedTransportModes', next);
+                            }}
+                            className="h-3.5 w-3.5 accent-maroon-800"
+                          />
+                          <span>{opt.label}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs text-ink-600">
+                Pickup assistance is managed under <strong>C. Hospitality Configuration</strong> (&ldquo;Ask if Pickup is Required&rdquo; — currently{' '}
+                {config.rsvp.collectHospitality && config.rsvp.collectPickupRequired
+                  ? 'enabled'
+                  : 'disabled'}
+                ).
+              </p>
             </div>
           ) : config.rsvp.travelCollectionMode === 'arrival_date_only' ? (
             <p className="rounded-xl bg-ivory-100 px-3.5 py-2.5 text-xs text-ink-700">

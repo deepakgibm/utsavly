@@ -166,7 +166,7 @@ export const SUBSCRIPTION_PLAN_CATALOG: Record<SubscriptionPlanCode, Subscriptio
     planCode: 'FREE',
     tier: PlanTier.FREE,
     displayName: 'Free',
-    description: 'Ideal for intimate celebrations and getting started with Utsavly.',
+    description: 'Ideal for intimate celebrations and getting started with Hamara Utsav.',
     priceInr: 0,
     priceDisplay: '₹0',
     billingType: 'FREE',
@@ -507,10 +507,14 @@ export interface EventRsvpConfig {
   collectArrivalDate: boolean;
   collectArrivalTime: boolean;
   collectTransportMode: boolean;
+  allowedTransportModes: TravelMode[];
   collectFlightDetails: boolean;
   collectTrainDetails: boolean;
   collectBusDetails: boolean;
   collectVehicleDetails: boolean;
+  collectAdditionalTravelDetails: boolean;
+  collectGroupName: boolean;
+  collectTravellerCount: boolean;
   allowMultipleTravelGroups: boolean;
   collectDepartureDate: boolean;
   collectDepartureTime: boolean;
@@ -588,11 +592,15 @@ export function getDefaultGuestExperienceConfig(
       collectArrivalDate: true,
       collectArrivalTime: true,
       collectTransportMode: true,
-      collectFlightDetails: true,
-      collectTrainDetails: true,
-      collectBusDetails: true,
-      collectVehicleDetails: true,
-      allowMultipleTravelGroups: true,
+      allowedTransportModes: ['FLIGHT', 'TRAIN', 'BUS', 'CAR', 'OTHER'],
+      collectFlightDetails: false,
+      collectTrainDetails: false,
+      collectBusDetails: false,
+      collectVehicleDetails: false,
+      collectAdditionalTravelDetails: false,
+      collectGroupName: false,
+      collectTravellerCount: false,
+      allowMultipleTravelGroups: false,
       collectDepartureDate: false,
       collectDepartureTime: false,
       collectHospitality: false,
@@ -746,6 +754,17 @@ export function normalizeGuestExperienceConfig(
   const travelCollectionMode: TravelCollectionMode =
     explicitTravelMode ?? (inferredCollectTravel ? 'detailed' : 'none');
 
+  const ALL_TRAVEL_MODES: TravelMode[] = ['FLIGHT', 'TRAIN', 'BUS', 'CAR', 'OTHER'];
+  const allowedTransportModes: TravelMode[] = Array.isArray(r.allowedTransportModes)
+    ? Array.from(
+        new Set(
+          r.allowedTransportModes.filter((m): m is TravelMode =>
+            ALL_TRAVEL_MODES.includes(m as TravelMode),
+          ),
+        ),
+      )
+    : defaults.rsvp.allowedTransportModes;
+
   const rsvp: EventRsvpConfig = {
     collectAttendance: true,
     showDeclineOption: bool(r.showDeclineOption, defaults.rsvp.showDeclineOption),
@@ -757,10 +776,17 @@ export function normalizeGuestExperienceConfig(
     collectArrivalDate: bool(r.collectArrivalDate, defaults.rsvp.collectArrivalDate),
     collectArrivalTime: bool(r.collectArrivalTime, defaults.rsvp.collectArrivalTime),
     collectTransportMode: bool(r.collectTransportMode, defaults.rsvp.collectTransportMode),
+    allowedTransportModes,
     collectFlightDetails: bool(r.collectFlightDetails, defaults.rsvp.collectFlightDetails),
     collectTrainDetails: bool(r.collectTrainDetails, defaults.rsvp.collectTrainDetails),
     collectBusDetails: bool(r.collectBusDetails, defaults.rsvp.collectBusDetails),
     collectVehicleDetails: bool(r.collectVehicleDetails, defaults.rsvp.collectVehicleDetails),
+    collectAdditionalTravelDetails: bool(
+      r.collectAdditionalTravelDetails,
+      defaults.rsvp.collectAdditionalTravelDetails,
+    ),
+    collectGroupName: bool(r.collectGroupName, defaults.rsvp.collectGroupName),
+    collectTravellerCount: bool(r.collectTravellerCount, defaults.rsvp.collectTravellerCount),
     allowMultipleTravelGroups: bool(r.allowMultipleTravelGroups, defaults.rsvp.allowMultipleTravelGroups),
     collectDepartureDate: bool(r.collectDepartureDate, defaults.rsvp.collectDepartureDate),
     collectDepartureTime: bool(r.collectDepartureTime, defaults.rsvp.collectDepartureTime),
@@ -808,11 +834,21 @@ export function getEffectiveGuestConfig(
           cfg.rsvp.collectArrivalDate),
       collectArrivalTime: isDetailedTravel && cfg.rsvp.collectArrivalTime,
       collectTransportMode: transportOn,
+      allowedTransportModes: transportOn ? cfg.rsvp.allowedTransportModes : [],
       collectFlightDetails: transportOn && cfg.rsvp.collectFlightDetails,
       collectTrainDetails: transportOn && cfg.rsvp.collectTrainDetails,
       collectBusDetails: transportOn && cfg.rsvp.collectBusDetails,
       collectVehicleDetails: transportOn && cfg.rsvp.collectVehicleDetails,
+      collectAdditionalTravelDetails:
+        travelOn &&
+        (mode === 'arrival_date_note' ||
+          (isDetailedTravel && cfg.rsvp.collectAdditionalTravelDetails)),
       allowMultipleTravelGroups: isDetailedTravel && cfg.rsvp.allowMultipleTravelGroups,
+      collectGroupName:
+        isDetailedTravel && cfg.rsvp.allowMultipleTravelGroups
+          ? cfg.rsvp.collectGroupName
+          : isDetailedTravel && cfg.rsvp.collectGroupName,
+      collectTravellerCount: isDetailedTravel && cfg.rsvp.collectTravellerCount,
       collectDepartureDate: isDetailedTravel && cfg.rsvp.collectDepartureDate,
       collectDepartureTime: isDetailedTravel && cfg.rsvp.collectDepartureTime,
       collectAccommodation: hospOn && cfg.rsvp.collectAccommodation,
@@ -1092,4 +1128,8 @@ export function formatEventDate(iso?: string | null, timeZone = 'Asia/Kolkata'):
 export * from './standard-theme';
 export * from './template-config';
 export * from './card-background';
+export * from './hindu-wedding-designer';
+export * from './envelope-studio';
+export * from './cinematic-hero';
+export * from './brand';
 

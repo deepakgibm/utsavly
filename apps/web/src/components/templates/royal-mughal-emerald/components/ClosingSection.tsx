@@ -125,7 +125,7 @@ export function ClosingSection({
           className="mt-5 text-xs"
           style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.mutedInk }}
         >
-          Crafted with Utsavly — Emerald &amp; Ivory Signature Edition.
+          Crafted with Hamara Utsav — Emerald &amp; Ivory Signature Edition.
         </p>
       </div>
     </footer>

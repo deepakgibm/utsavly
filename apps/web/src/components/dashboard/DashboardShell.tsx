@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { APP_BRAND } from '@utsavly/shared';
+import { BrandLogo } from '@/components/BrandLogo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -122,8 +124,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (authLoading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-ivory-100">
-        <p className="font-serif text-xl text-maroon-800">Loading your Utsavly workspace...</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-ivory-100 px-4 text-center">
+        <BrandLogo variant="icon" surface="light" />
+        <p className="font-serif text-xl text-maroon-800">Loading your {APP_BRAND.name} workspace...</p>
       </div>
     );
   }
@@ -133,9 +136,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-4">
       <div>
-        <Link href="/" className="flex items-center gap-2.5 px-2 py-1.5">
-          <img src="/icons/utsavly-icon.svg" alt="" width={32} height={32} className="h-8 w-8 rounded-lg" />
-          <span className="font-serif text-2xl font-bold text-maroon-900">Utsavly</span>
+        <Link href="/" className="flex items-center px-2 py-1.5">
+          <BrandLogo variant="compact" surface="light" />
         </Link>
 
         {/* Event Switcher */}
@@ -302,7 +304,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <span className="truncate font-serif text-xl font-bold text-maroon-900">
-              {activeEvent ? activeEvent.title : 'Utsavly'}
+              {activeEvent ? activeEvent.title : APP_BRAND.name}
             </span>
             <Link
               href="/dashboard/events/new"

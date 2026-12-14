@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { APP_BRAND } from '@utsavly/shared';
 import './globals.css';
 import { Providers } from '@/components/providers';
 import { getServerMetadataOrigin } from '@/lib/app-url';
@@ -6,25 +7,35 @@ import { getServerMetadataOrigin } from '@/lib/app-url';
 export const metadata: Metadata = {
   metadataBase: new URL(getServerMetadataOrigin()),
   title: {
-    default: 'Utsavly — Every celebration, beautifully connected',
-    template: '%s | Utsavly',
+    default: APP_BRAND.fullTitle,
+    template: `%s | ${APP_BRAND.name}`,
   },
-  description:
-    'Create elegant digital invitations, manage your guest households, collect RSVPs, and coordinate every celebration in one place.',
+  description: APP_BRAND.description,
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icons/utsavly-icon.svg',
-    apple: '/icons/utsavly-icon.svg',
+    icon: [
+      { url: APP_BRAND.assets.icon, type: 'image/svg+xml' },
+      { url: APP_BRAND.assets.iconDark, type: 'image/svg+xml', media: '(prefers-color-scheme: dark)' },
+    ],
+    shortcut: APP_BRAND.assets.icon,
+    apple: APP_BRAND.assets.icon,
+  },
+  openGraph: {
+    title: APP_BRAND.fullTitle,
+    description: APP_BRAND.description,
+    siteName: APP_BRAND.name,
+    type: 'website',
+    images: [{ url: APP_BRAND.assets.icon, alt: APP_BRAND.name }],
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Utsavly',
+    title: APP_BRAND.name,
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#084c3e',
+  themeColor: APP_BRAND.colors.primary,
   width: 'device-width',
   initialScale: 1,
 };

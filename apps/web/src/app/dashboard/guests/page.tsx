@@ -176,7 +176,7 @@ export default function GuestsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'utsavly-guests.csv';
+    a.download = 'hamara-utsav-guests.csv';
     a.click();
     URL.revokeObjectURL(url);
   };

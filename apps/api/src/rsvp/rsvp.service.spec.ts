@@ -246,6 +246,29 @@ describe('RsvpService unit tests', () => {
         collectAccommodation: true,
         collectPickupDrop: true,
         collectDepartureDetails: true,
+        guestExperienceConfig: {
+          rsvp: {
+            collectTravelInfo: true,
+            travelCollectionMode: 'detailed',
+            collectArrivalDate: true,
+            collectArrivalTime: true,
+            collectTransportMode: true,
+            allowedTransportModes: ['FLIGHT', 'TRAIN', 'BUS', 'CAR', 'OTHER'],
+            collectFlightDetails: true,
+            collectTrainDetails: true,
+            collectBusDetails: true,
+            collectVehicleDetails: true,
+            allowMultipleTravelGroups: true,
+            collectGroupName: true,
+            collectTravellerCount: true,
+            collectHospitality: true,
+            collectAccommodation: true,
+            collectPickupRequired: true,
+            collectSpecialRequests: true,
+            collectDepartureDate: true,
+            collectDepartureTime: true,
+          },
+        },
         invitationDesign: { isPublished: true },
         owner: { email: 'host@example.com' },
       },
@@ -538,6 +561,91 @@ describe('RsvpService unit tests', () => {
           travelNote: 'Arriving late evening by road',
           travelGroups: existingGroups,
           arrivalTime: '14:30',
+        }),
+      }),
+    );
+  });
+
+  it('strips disabled group fields and extra travel groups when simplified travel mode is active', async () => {
+    const { service, prisma } = makeService();
+    prisma.guestHousehold.findUnique.mockResolvedValue({
+      id: 'hh-1',
+      householdName: 'Sharma Family',
+      deletedAt: null,
+      tokenRevokedAt: null,
+      tokenExpiresAt: null,
+      event: {
+        id: 'ev-1',
+        title: 'Wedding',
+        eventType: 'WEDDING',
+        status: EventStatus.PUBLISHED,
+        deletedAt: null,
+        rsvpEnabled: true,
+        allowAdultsChildren: true,
+        attendeeNamesOptional: true,
+        maybeResponseEnabled: true,
+        guestExperienceConfig: {
+          sections: { showTravel: true },
+          rsvp: {
+            collectTravelInfo: true,
+            travelCollectionMode: 'detailed',
+            collectArrivalDate: true,
+            collectArrivalTime: true,
+            collectTransportMode: true,
+            allowedTransportModes: ['FLIGHT', 'OTHER'],
+            collectFlightDetails: false,
+            collectAdditionalTravelDetails: false,
+            collectGroupName: false,
+            collectTravellerCount: false,
+            allowMultipleTravelGroups: false,
+          },
+        },
+        invitationDesign: { isPublished: true },
+        owner: { email: 'host@example.com' },
+      },
+    });
+    prisma.rSVP.upsert.mockResolvedValue({
+      id: 'rsvp-1',
+      status: RsvpStatus.ACCEPTED,
+      adultsCount: 3,
+      childrenCount: 1,
+    });
+
+    await service.submitGuestRsvp('valid-token', {
+      status: RsvpStatus.ACCEPTED,
+      adultsCount: 3,
+      childrenCount: 1,
+      travelNote: 'Should be ignored because disabled',
+      travelGroups: [
+        {
+          id: 'grp-1',
+          label: 'Stale Group Name',
+          travellersCount: 99,
+          transportMode: 'OTHER',
+          notes: 'Should be ignored too',
+        },
+        {
+          id: 'grp-2',
+          label: 'Extra Group',
+          travellersCount: 2,
+          transportMode: 'FLIGHT',
+        },
+      ],
+    });
+
+    expect(prisma.rSVP.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          travelNote: null,
+          travelGroups: [
+            expect.objectContaining({
+              id: 'grp-1',
+              label: undefined,
+              travellersCount: 4,
+              transportMode: 'OTHER',
+              notes: undefined,
+            }),
+          ],
         }),
       }),
     );

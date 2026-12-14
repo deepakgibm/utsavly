@@ -141,11 +141,11 @@ export class CreateEventDto {
   @MaxLength(200)
   subtitle?: string;
 
-  @ApiProperty({ example: 'Sharma & Patel Families' })
+  @ApiPropertyOptional({ example: 'Sharma & Patel Families' })
   @IsString()
-  @MinLength(2)
+  @IsOptional()
   @MaxLength(160)
-  hostNames!: string;
+  hostNames?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -171,18 +171,32 @@ export class CreateEventDto {
   @MaxLength(2000)
   description?: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
   @IsDateString()
-  startDate!: string;
+  @IsOptional()
+  startDate?: string;
 
   @ApiPropertyOptional()
   @IsDateString()
   @IsOptional()
   mainEventDate?: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
   @IsDateString()
-  endDate!: string;
+  @IsOptional()
+  endDate?: string;
+
+  @ApiPropertyOptional({ example: '7:30 PM (Godhuli Vela)' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(60)
+  mainWeddingTime?: string;
+
+  @ApiPropertyOptional({ example: 'JLN Marg, Rambagh Circle, Jaipur' })
+  @IsString()
+  @IsOptional()
+  @MaxLength(300)
+  venueAddress?: string;
 
   @ApiPropertyOptional({ default: 'Asia/Kolkata' })
   @IsString()
@@ -371,6 +385,16 @@ export class UpdateEventDto {
   @MaxLength(160)
   @IsOptional()
   primaryVenueName?: string;
+
+  @IsString()
+  @MaxLength(300)
+  @IsOptional()
+  venueAddress?: string;
+
+  @IsString()
+  @MaxLength(60)
+  @IsOptional()
+  mainWeddingTime?: string;
 
   @IsString()
   @MaxLength(600)

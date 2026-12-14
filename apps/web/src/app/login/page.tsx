@@ -221,7 +221,7 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-6 text-center text-sm text-ink-700">
-            New to Utsavly?{' '}
+            New to Hamara Utsav?{' '}
             <Link href="/register" className="font-semibold text-maroon-800 hover:underline">
               Create your free account
             </Link>

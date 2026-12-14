@@ -10,7 +10,6 @@ import {
   getEffectiveGuestConfig,
   normalizeGuestExperienceConfig,
 } from '@utsavly/shared';
-import { useAmbientCelebrationAudio } from '@/components/guest/AmbientMusicControl';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
 import type { InvitationRenderData } from '@/components/themes/InvitationRenderer';
@@ -18,7 +17,6 @@ import { ClosingSection } from './components/ClosingSection';
 import { GrandReception } from './components/GrandReception';
 import { InvitationCover } from './components/InvitationCover';
 import { Location } from './components/Location';
-import { MusicController } from './components/MusicController';
 import { OpeningExperience } from './components/OpeningExperience';
 import { OurStory } from './components/OurStory';
 import { SaveTheDate } from './components/SaveTheDate';
@@ -56,7 +54,6 @@ export function RoyalMughalEmeraldTemplate({
   skipEnvelopeGate?: boolean;
 }) {
   const { event, design, household, functions, venues, announcements, gifts } = data;
-  const audio = useAmbientCelebrationAudio();
 
   const effectiveConfig = getEffectiveGuestConfig(
     guestConfigOverride
@@ -491,10 +488,6 @@ export function RoyalMughalEmeraldTemplate({
             />
           </div>
         </>
-      )}
-
-      {showInvitationBody && !compact && (
-        <MusicController isPlaying={audio.isPlaying} onToggle={audio.toggle} />
       )}
     </div>
   );

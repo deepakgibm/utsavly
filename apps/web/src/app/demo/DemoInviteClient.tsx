@@ -43,7 +43,7 @@ const DEMO_BASE_DATA: InvitationRenderData = {
     travelNotes:
       'Complimentary airport & railway station transfers operate from Maharana Pratap Airport (UDR) and Udaipur City Station (UDZ) on 16–18 January.\n\nShare your arrival details in the RSVP section below so our hospitality desk can reserve your room and pickup.',
     guestContactPhone: '+91 98100 00000',
-    guestContactEmail: 'hospitality@utsavly.demo',
+    guestContactEmail: 'hospitality@hamarautsav.demo',
   },
   design: {
     themeSlug: STANDARD_THEME_SLUG,
@@ -384,6 +384,9 @@ export function DemoInviteClient() {
       onSubmit={handleDemoSubmit}
       primaryColor={DEMO_BASE_DATA.design.customPalette?.primary}
       accentColor={DEMO_BASE_DATA.design.customPalette?.accent}
+      surfaceColor={DEMO_BASE_DATA.design.customPalette?.surface}
+      backgroundColor={DEMO_BASE_DATA.design.customPalette?.background}
+      textColor={DEMO_BASE_DATA.design.customPalette?.text}
     />
   );
 
@@ -394,7 +397,7 @@ export function DemoInviteClient() {
           href="/"
           className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-maroon-800 hover:underline"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Utsavly
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to Hamara Utsav
         </Link>
         <div className="inline-flex items-center gap-2 text-ink-600">
           <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />

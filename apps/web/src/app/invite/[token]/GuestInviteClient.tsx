@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import type { EventGuestExperienceConfig } from '@utsavly/shared';
+import { normalizeHinduWeddingCardConfig } from '@utsavly/shared';
 import {
   GuestRsvpFlow,
   GuestRsvpState,
@@ -138,6 +139,17 @@ export function GuestInviteClient({
           }
         };
 
+  const weddingCardCfg =
+    data.event.eventType === 'WEDDING' || data.design.cardConfig
+      ? normalizeHinduWeddingCardConfig(data.design.cardConfig)
+      : null;
+  const rsvpPrimary = weddingCardCfg?.palette?.primary || data.design.customPalette?.primary;
+  const rsvpAccent = weddingCardCfg?.palette?.accent || data.design.customPalette?.accent;
+  const rsvpSurface = weddingCardCfg?.palette?.surface || data.design.customPalette?.surface;
+  const rsvpBackground = weddingCardCfg?.palette?.background || data.design.customPalette?.background;
+  const rsvpBorder = weddingCardCfg?.palette?.border;
+  const rsvpText = weddingCardCfg?.palette?.text || data.design.customPalette?.text;
+
   const rsvpCard = data.event.rsvpEnabled ? (
     <GuestRsvpFlow
       eventType={data.event.eventType}
@@ -162,8 +174,13 @@ export function GuestInviteClient({
       functions={data.functions}
       rsvp={data.rsvp}
       onSubmit={handleRsvpSubmit}
-      primaryColor={data.design.customPalette?.primary}
-      accentColor={data.design.customPalette?.accent}
+      primaryColor={rsvpPrimary}
+      accentColor={rsvpAccent}
+      surfaceColor={rsvpSurface}
+      backgroundColor={rsvpBackground}
+      borderColor={rsvpBorder}
+      textColor={rsvpText}
+      rsvpVisualConfig={weddingCardCfg?.rsvpSection}
     />
   ) : undefined;
 

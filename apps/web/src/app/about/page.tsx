@@ -17,10 +17,10 @@ export default function AboutPage() {
             In Indian families, a celebration is rarely a single evening—it is a tapestry of rituals, relatives travelling across cities, heartfelt WhatsApp messages, dietary care, and shared family planning.
           </p>
           <p>
-            Utsavly was designed to unite the warmth of bespoke wedding stationery with the clarity of a modern SaaS workspace—without forcing your grandparents or busy friends to install apps or remember passwords.
+            Hamara Utsav was designed to unite the warmth of bespoke wedding stationery with the clarity of a modern SaaS workspace—without forcing your grandparents or busy friends to install apps or remember passwords.
           </p>
           <p>
-            Whether you are planning a five-function destination wedding, a milestone 50th anniversary, a child’s birthday, or a housewarming puja, Utsavly keeps every detail connected in one serene workspace.
+            Whether you are planning a five-function destination wedding, a milestone 50th anniversary, a child’s birthday, or a housewarming puja, Hamara Utsav keeps every detail connected in one serene workspace.
           </p>
         </div>
         <div className="mt-10">
@@ -28,7 +28,7 @@ export default function AboutPage() {
             href="/register"
             className="inline-flex min-h-[46px] items-center rounded-xl bg-maroon-800 px-6 py-3 text-sm font-semibold text-white hover:bg-maroon-700"
           >
-            Start Planning with Utsavly
+            Start Planning with Hamara Utsav
           </Link>
         </div>
       </main>

@@ -36,7 +36,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: 'Invitation | Utsavly',
+      title: 'Invitation | Hamara Utsav',
       robots: { index: false, follow: false },
     };
   }
@@ -77,7 +77,7 @@ export default async function GuestInvitePage({
             href="/"
             className="mt-6 inline-flex min-h-[44px] items-center rounded-xl bg-maroon-800 px-5 py-2.5 text-sm font-medium text-white hover:bg-maroon-700"
           >
-            Visit Utsavly
+            Visit Hamara Utsav
           </Link>
         </div>
       </main>

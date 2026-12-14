@@ -7,7 +7,6 @@ import {
   ArrowUp,
   Image as ImageIcon,
   Layers,
-  Music,
   Palette,
   Plus,
   RotateCcw,
@@ -65,7 +64,7 @@ const EDITOR_TABS: Array<{ id: EditorTabId; label: string }> = [
   { id: 'travel', label: '12. Travel & Stay' },
   { id: 'countdown-venue', label: '13–14. Countdown & Venue' },
   { id: 'animations', label: '15. Animations' },
-  { id: 'audio-footer', label: '16. Music & Footer' },
+  { id: 'audio-footer', label: '16. Footer & Blessing' },
 ];
 
 const COLOR_PRESETS: Array<{
@@ -1686,119 +1685,10 @@ export function VisualSectionEditor({
         </div>
       )}
 
-      {/* 16. Music & Audio + Footer */}
+      {/* 16. Footer & Blessing */}
       {activeTab === 'audio-footer' && (
         <div className="space-y-3 rounded-xl border border-ivory-300 bg-white p-3.5 text-xs">
-          <p className="flex items-center gap-1.5 font-semibold text-maroon-900">
-            <Music className="h-3.5 w-3.5" /> Background Music &amp; Audio
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex items-center gap-2 rounded-lg border border-ivory-200 px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={config.audio.enabled}
-                onChange={(e) =>
-                  onChange({
-                    ...config,
-                    audio: { ...config.audio, enabled: e.target.checked },
-                  })
-                }
-                className="h-4 w-4 accent-maroon-800"
-              />
-              <span>Show Music Control</span>
-            </label>
-            <label className="flex items-center gap-2 rounded-lg border border-ivory-200 px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={config.audio.autoplayOnOpen}
-                onChange={(e) =>
-                  onChange({
-                    ...config,
-                    audio: { ...config.audio, autoplayOnOpen: e.target.checked },
-                  })
-                }
-                className="h-4 w-4 accent-maroon-800"
-              />
-              <span>Autoplay on Enter</span>
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <select
-              aria-label="Audio preset"
-              value={config.audio.preset}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  audio: {
-                    ...config.audio,
-                    preset: e.target.value as TemplateCustomConfig['audio']['preset'],
-                  },
-                })
-              }
-              className="rounded-lg border border-ivory-300 px-2 py-1.5"
-            >
-              <option value="temple-chime">Sacred Temple Chimes</option>
-              <option value="shehnai-chime">Festive Shehnai Chimes</option>
-              <option value="custom">Custom Audio Track</option>
-            </select>
-            <label className="flex items-center gap-2">
-              <span>Vol ({config.audio.volume}%)</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={config.audio.volume}
-                onChange={(e) =>
-                  onChange({
-                    ...config,
-                    audio: { ...config.audio, volume: Number(e.target.value) },
-                  })
-                }
-                className="w-full"
-              />
-            </label>
-          </div>
-          <div className="flex items-center gap-2">
-            <Input
-              label="Custom Audio URL (MP3/M4A/OGG)"
-              value={config.audio.trackUrl}
-              onChange={(e) =>
-                onChange({
-                  ...config,
-                  audio: { ...config.audio, trackUrl: e.target.value, preset: 'custom' },
-                })
-              }
-              placeholder="/uploads/... or https://..."
-            />
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ivory-300 bg-ivory-50 px-3 py-1.5 font-medium hover:bg-ivory-100">
-            <Upload className="h-3.5 w-3.5" />
-            <span>{uploadBusy === 'invitation_audio' ? 'Uploading Audio…' : 'Upload Audio File'}</span>
-            <input
-              type="file"
-              accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav"
-              className="hidden"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                if (!file) return;
-                const url = await uploadAsset(file, 'invitation_audio', true);
-                if (url) {
-                  onChange({
-                    ...config,
-                    audio: {
-                      ...config.audio,
-                      trackUrl: url,
-                      trackTitle: file.name,
-                      preset: 'custom',
-                    },
-                  });
-                }
-              }}
-            />
-          </label>
-
-          <div className="space-y-2 border-t border-ivory-200 pt-3">
+          <div className="space-y-2">
             <Textarea
               label="Footer Closing Blessing Message"
               value={config.content.closingMessage}

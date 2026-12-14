@@ -76,7 +76,7 @@ const DEMO_TESTIMONIALS = [
   },
   {
     quote:
-      'We used Utsavly for our parents’ 25th Anniversary and our son’s 5th birthday. Switching between events in one workspace is seamless.',
+      'We used Hamara Utsav for our parents’ 25th Anniversary and our son’s 5th birthday. Switching between events in one workspace is seamless.',
     author: 'Rohan & Kavya (Demo Showcase)',
     event: 'Multi-Event Hosts',
   },
@@ -89,14 +89,14 @@ const FAQS = [
   },
   {
     q: 'Can I manage celebrations other than weddings?',
-    a: 'Yes. Utsavly supports weddings, birthdays, anniversaries, engagements, baby showers, housewarmings, corporate galas, and custom reunions.',
+    a: 'Yes. Hamara Utsav supports weddings, birthdays, anniversaries, engagements, baby showers, housewarmings, corporate galas, and custom reunions.',
   },
   {
     q: 'How do household attendee limits work?',
     a: 'You set a maximum guest allowance per household (e.g., 3 guests for the Sharma Family). Our backend validates submissions so totals stay accurate.',
   },
   {
-    q: 'Is Utsavly safe for private guest phone numbers and planning notes?',
+    q: 'Is Hamara Utsav safe for private guest phone numbers and planning notes?',
     a: 'Yes. Public guest links only return published details for that household. Phone numbers, other guests, and planning checklists are strictly private.',
   },
 ];

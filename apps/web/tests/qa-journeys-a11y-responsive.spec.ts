@@ -120,7 +120,8 @@ test.describe('Responsive Matrix, Accessibility (WCAG 2.2 AA), Mobile Journey & 
     const manifestRes = await request.get('/manifest.webmanifest');
     expect(manifestRes.status()).toBe(200);
     const manifest = await manifestRes.json();
-    expect(manifest.name).toContain('Utsavly');
+    expect(manifest.name).toContain('Hamara Utsav');
+    expect(manifest.short_name).toBe('Hamara Utsav');
     expect(manifest.display).toBe('standalone');
 
     const swRes = await request.get('/sw.js');

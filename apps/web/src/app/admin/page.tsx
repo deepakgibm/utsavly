@@ -122,7 +122,7 @@ export default function AdminDashboardPage() {
             </span>
           </div>
           <h1 className="mt-1 font-serif text-4xl font-semibold text-maroon-900">
-            Utsavly Admin Console
+            Hamara Utsav Admin Console
           </h1>
         </div>
         <Link

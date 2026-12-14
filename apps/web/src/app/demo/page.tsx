@@ -4,7 +4,7 @@ import { DemoInviteClient } from './DemoInviteClient';
 export const metadata: Metadata = {
   title: 'Yash and Anjali — Interactive Wedding Invitation Showcase',
   description:
-    'Interactive Utsavly Guest Experience featuring Lord Ganesh blessings, 3D wedding envelope reveal, full-screen hero, multi-function schedule, venue directions, and travel-integrated RSVP.',
+    'Interactive Hamara Utsav Guest Experience featuring Lord Ganesh blessings, 3D wedding envelope reveal, full-screen hero, multi-function schedule, venue directions, and travel-integrated RSVP.',
   openGraph: {
     title: 'Yash and Anjali — Wedding Invitation (Sample Showcase)',
     description:

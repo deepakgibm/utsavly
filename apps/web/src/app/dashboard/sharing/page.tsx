@@ -90,7 +90,7 @@ export default function SharingPage() {
   const handleNativeShare = async () => {
     if (!shareData || !navigator.share) return;
     await navigator.share({
-      title: activeEvent?.title || 'Utsavly Invitation',
+      title: activeEvent?.title || 'Hamara Utsav Invitation',
       text: shareData.whatsappMessage,
       url: shareData.inviteUrl,
     });

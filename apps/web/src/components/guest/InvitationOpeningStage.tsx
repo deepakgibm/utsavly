@@ -6,7 +6,7 @@ import {
   CoupleNameFormat,
   formatEnvelopeCoupleNames,
 } from '@utsavly/shared';
-import { ChevronDown, MailOpen, Music, Sparkles } from 'lucide-react';
+import { ChevronDown, MailOpen, Sparkles } from 'lucide-react';
 import { CoupleHandsJoiningAnimation } from './CoupleHandsJoiningAnimation';
 
 const PETAL_POSITIONS = [
@@ -470,7 +470,6 @@ export function InvitationOpeningStage({
                     <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-black/25 px-4 py-1 text-xs font-semibold tracking-wide text-ivory-50">
                       <MailOpen className="h-3.5 w-3.5" style={{ color: '#F6DFB0' }} />
                       {isOpeningAnim ? 'Opening Invitation...' : 'Tap to Open Your Invitation'}
-                      <Music className="h-3 w-3 opacity-85" />
                     </span>
                   </div>
                 </div>

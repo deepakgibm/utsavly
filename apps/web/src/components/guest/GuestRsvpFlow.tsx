@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import type {
   EventGuestExperienceConfig,
+  RsvpVisualSectionConfig,
   TravelGroupItem,
   TravelMode,
 } from '@utsavly/shared';
@@ -177,6 +178,11 @@ export function GuestRsvpFlow({
   onSubmit,
   primaryColor,
   accentColor,
+  surfaceColor,
+  backgroundColor,
+  borderColor,
+  textColor,
+  rsvpVisualConfig,
 }: {
   eventType?: string;
   eventTitle: string;
@@ -207,6 +213,11 @@ export function GuestRsvpFlow({
   onSubmit: (payload: GuestRsvpSubmitInput) => Promise<void>;
   primaryColor?: string;
   accentColor?: string;
+  surfaceColor?: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  textColor?: string;
+  rsvpVisualConfig?: Partial<RsvpVisualSectionConfig>;
 }) {
   const safeHousehold = household || {
     householdName: 'Your Family',
@@ -351,13 +362,9 @@ export function GuestRsvpFlow({
 
   const allowedTransportOptions = useMemo(
     () =>
-      TRANSPORT_OPTIONS.filter((opt) => {
-        if (opt.mode === 'FLIGHT') return effectiveRsvpCfg.collectFlightDetails;
-        if (opt.mode === 'TRAIN') return effectiveRsvpCfg.collectTrainDetails;
-        if (opt.mode === 'BUS') return effectiveRsvpCfg.collectBusDetails;
-        if (opt.mode === 'CAR') return effectiveRsvpCfg.collectVehicleDetails;
-        return true;
-      }),
+      TRANSPORT_OPTIONS.filter((opt) =>
+        effectiveRsvpCfg.allowedTransportModes.includes(opt.mode),
+      ),
     [effectiveRsvpCfg],
   );
 
@@ -453,9 +460,9 @@ export function GuestRsvpFlow({
     const effectiveTravelMode =
       effectiveRsvpCfg.travelCollectionMode ||
       (effectiveRsvpCfg.collectTravelInfo ? 'detailed' : 'none');
-    const isDetailedTravel = effectiveTravelMode === 'detailed';
-    const collectTravelNote =
-      effectiveTravelMode === 'arrival_date_note' || effectiveTravelMode === 'detailed';
+    const travelOn = effectiveRsvpCfg.collectTravelInfo && effectiveTravelMode !== 'none';
+    const isDetailedTravel = travelOn && effectiveTravelMode === 'detailed';
+    const collectTravelNote = travelOn && effectiveRsvpCfg.collectAdditionalTravelDetails;
 
     if (status === 'DECLINED' && !effectiveRsvpCfg.showDeclineOption) {
       setError('Decline option is not enabled for this invitation.');
@@ -463,26 +470,66 @@ export function GuestRsvpFlow({
     }
 
     const effectiveArrivalUnconfirmed =
-      status === 'DECLINED' || !effectiveRsvpCfg.collectTravelInfo || !effectiveRsvpCfg.collectArrivalDate
+      status === 'DECLINED' || !travelOn || !effectiveRsvpCfg.collectArrivalDate
         ? false
         : arrivalUnconfirmed || !arrivalDate;
 
     const preparedGroups =
-      status !== 'DECLINED' && isDetailedTravel
+      status !== 'DECLINED' &&
+      isDetailedTravel &&
+      effectiveRsvpCfg.collectTransportMode &&
+      allowedTransportOptions.length > 0
         ? (effectiveRsvpCfg.allowMultipleTravelGroups
             ? travelGroups
             : travelGroups.slice(0, 1)
-          ).map((g) => ({
-            ...g,
-            arrivalDate:
-              effectiveRsvpCfg.collectArrivalDate
-                ? g.arrivalDate || (!effectiveArrivalUnconfirmed ? arrivalDate : undefined) || undefined
-                : undefined,
-            arrivalTime:
-              effectiveRsvpCfg.collectArrivalTime
-                ? g.arrivalTime || (!effectiveArrivalUnconfirmed ? arrivalTime : undefined) || undefined
-                : undefined,
-          }))
+          ).map((g, idx) => {
+            const effectiveMode = allowedTransportOptions.some((o) => o.mode === g.transportMode)
+              ? g.transportMode
+              : allowedTransportOptions[0]?.mode || 'OTHER';
+            const allowModeFields =
+              (effectiveMode === 'FLIGHT' && effectiveRsvpCfg.collectFlightDetails) ||
+              (effectiveMode === 'TRAIN' && effectiveRsvpCfg.collectTrainDetails) ||
+              (effectiveMode === 'BUS' && effectiveRsvpCfg.collectBusDetails) ||
+              (effectiveMode === 'CAR' && effectiveRsvpCfg.collectVehicleDetails);
+            const allowOtherNotes =
+              effectiveMode === 'OTHER' && effectiveRsvpCfg.collectAdditionalTravelDetails;
+
+            const effectiveGroupDate = effectiveRsvpCfg.collectArrivalDate
+              ? (effectiveRsvpCfg.allowMultipleTravelGroups
+                  ? g.arrivalDate || (!effectiveArrivalUnconfirmed ? arrivalDate : undefined)
+                  : !effectiveArrivalUnconfirmed
+                    ? arrivalDate
+                    : undefined) || undefined
+              : undefined;
+            const effectiveGroupTime = effectiveRsvpCfg.collectArrivalTime
+              ? (effectiveRsvpCfg.allowMultipleTravelGroups
+                  ? g.arrivalTime || (!effectiveArrivalUnconfirmed ? arrivalTime : undefined)
+                  : !effectiveArrivalUnconfirmed
+                    ? arrivalTime
+                    : undefined) || undefined
+              : undefined;
+
+            return {
+              id: g.id || `grp-${idx + 1}`,
+              ...(effectiveRsvpCfg.collectGroupName && g.label?.trim()
+                ? { label: g.label.trim() }
+                : {}),
+              travellersCount: effectiveRsvpCfg.collectTravellerCount
+                ? Math.max(1, g.travellersCount || 1)
+                : Math.max(1, totalRequested),
+              ...(effectiveGroupDate ? { arrivalDate: effectiveGroupDate } : {}),
+              ...(effectiveGroupTime ? { arrivalTime: effectiveGroupTime } : {}),
+              transportMode: effectiveMode,
+              ...(allowModeFields
+                ? {
+                    departureCity: g.departureCity?.trim() || undefined,
+                    arrivalPoint: g.arrivalPoint?.trim() || undefined,
+                    carrierNumber: g.carrierNumber?.trim() || undefined,
+                  }
+                : {}),
+              ...(allowOtherNotes ? { notes: g.notes?.trim() || undefined } : {}),
+            };
+          })
         : undefined;
 
     setBusy(true);
@@ -638,6 +685,26 @@ export function GuestRsvpFlow({
 
   const activePrimary = primaryColor || '#5C1124';
   const activeAccent = accentColor || '#C69749';
+  const surfaceStyle = rsvpVisualConfig?.surfaceStyle || 'match-invitation';
+  const resolvedSurface =
+    surfaceStyle === 'parchment-gold'
+      ? '#FFFDF7'
+      : surfaceStyle === 'ivory-royal'
+        ? '#FFFFFF'
+        : surfaceStyle === 'blush-rose'
+          ? '#FFF9FA'
+          : surfaceColor || '#FFFDF8';
+  const resolvedBg =
+    surfaceStyle === 'parchment-gold'
+      ? '#F7EAD0'
+      : surfaceStyle === 'ivory-royal'
+        ? '#FAF3E6'
+        : surfaceStyle === 'blush-rose'
+          ? '#FDF0F2'
+          : backgroundColor || '#FBF4E7';
+  const resolvedBorder = borderColor || activeAccent;
+  const resolvedText = textColor || '#2B1618';
+  const showOrnamentalBorder = rsvpVisualConfig?.showOrnamentalBorder ?? true;
 
   const attendingFnSummary = functions
     .filter((fn) => fnSelections[fn.id]?.attending)
@@ -645,28 +712,97 @@ export function GuestRsvpFlow({
 
   return (
     <div
-      className="rounded-3xl border border-ivory-300 bg-white p-5 shadow-soft sm:p-8"
-      style={{ borderColor: `${activeAccent}66` }}
+      data-testid="rsvp-invitation-card"
+      className="relative overflow-hidden rounded-3xl border-2 p-6 shadow-2xl sm:p-10"
+      style={{
+        background: `linear-gradient(180deg, ${resolvedSurface}f4 0%, ${resolvedBg}f0 100%)`,
+        borderColor: `${resolvedBorder}cc`,
+        color: resolvedText,
+        boxShadow: '0 22px 54px rgba(42, 22, 10, 0.16)',
+      }}
     >
-      <div className="text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-600">
-          We would love to celebrate with you!
+      {showOrnamentalBorder && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-2.5 rounded-2xl border border-dashed sm:inset-3.5"
+            style={{ borderColor: `${activeAccent}77` }}
+          />
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-4 left-4 opacity-70"
+          >
+            <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
+            <circle cx="8" cy="8" r="2" fill={activeAccent} />
+          </svg>
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute top-4 right-4 rotate-90 opacity-70"
+          >
+            <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
+            <circle cx="8" cy="8" r="2" fill={activeAccent} />
+          </svg>
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-4 left-4 -rotate-90 opacity-70"
+          >
+            <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
+            <circle cx="8" cy="8" r="2" fill={activeAccent} />
+          </svg>
+          <svg
+            width="28"
+            height="28"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+            className="pointer-events-none absolute right-4 bottom-4 rotate-180 opacity-70"
+          >
+            <path d="M3 29V9C3 5.7 5.7 3 9 3H29" stroke={activeAccent} strokeWidth="1.5" />
+            <circle cx="8" cy="8" r="2" fill={activeAccent} />
+          </svg>
+        </>
+      )}
+
+      <div className="relative z-10 text-center">
+        <p
+          className="text-xs font-semibold uppercase tracking-[0.22em]"
+          style={{ color: activePrimary }}
+        >
+          {rsvpVisualConfig?.eyebrow?.trim() || 'We would love to celebrate with you!'}
         </p>
         <h2
-          className="mt-1 font-serif text-3xl font-semibold sm:text-4xl"
+          className="mt-1.5 font-serif text-3xl font-bold sm:text-4xl"
           style={{ color: activePrimary }}
         >
           {household
             ? `RSVP for ${household.householdName}`
             : guestFamilyName.trim()
               ? `RSVP for ${guestFamilyName.trim()}`
-              : 'RSVP & Celebration Plan'}
+              : rsvpVisualConfig?.heading?.trim() || 'RSVP & Celebration Plan'}
         </h2>
-        <p className="mx-auto mt-1.5 max-w-xl text-sm text-ink-600">
-          Let us know your plans so we can make your celebration warm and memorable.
+        <div aria-hidden="true" className="mx-auto my-3 flex w-36 items-center gap-2">
+          <span className="h-px flex-1" style={{ backgroundColor: `${activeAccent}88` }} />
+          <span className="h-2 w-2 rotate-45" style={{ backgroundColor: activePrimary }} />
+          <span className="h-px flex-1" style={{ backgroundColor: `${activeAccent}88` }} />
+        </div>
+        <p className="mx-auto max-w-xl text-sm opacity-85">
+          {rsvpVisualConfig?.subheading?.trim() ||
+            'Let us know your plans so we can make your celebration warm and memorable.'}
         </p>
         {rsvpDeadline && (
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1.5 text-xs font-medium opacity-75">
             Kindly respond by{' '}
             {new Date(rsvpDeadline).toLocaleDateString('en-IN', {
               day: 'numeric',
@@ -681,24 +817,29 @@ export function GuestRsvpFlow({
       {rsvp && rsvp.status !== 'PENDING' && (
         <div
           role="status"
-          className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50/90 p-5 text-emerald-950"
+          className="relative z-10 mt-6 rounded-2xl border p-5 shadow-2xs"
+          style={{
+            borderColor: `${activeAccent}99`,
+            backgroundColor: `${activeAccent}16`,
+            color: resolvedText,
+          }}
         >
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" />
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" style={{ color: activePrimary }} />
             <div className="flex-1">
-              <p className="font-serif text-xl font-semibold text-emerald-900">
+              <p className="font-serif text-xl font-semibold" style={{ color: activePrimary }}>
                 {rsvp.status === 'DECLINED'
                   ? `Thank you, ${guestFamilyName || safeHousehold.householdName}.`
                   : `Thank you, ${guestFamilyName || safeHousehold.householdName}!`}
               </p>
-              <p className="mt-1 text-sm text-emerald-900">
+              <p className="mt-1 text-sm opacity-90">
                 {rsvp.status === 'DECLINED'
                   ? 'We will miss you and appreciate your warm wishes.'
                   : 'We are delighted that you will be celebrating with us. We look forward to welcoming you.'}
                 {justSubmitted && ' Your RSVP has been saved.'}
                 {isDemoPreview && ' (Demonstration preview — not stored in database.)'}
               </p>
-              <p className="mt-2 text-sm font-medium text-emerald-950">
+              <p className="mt-2 text-sm font-medium">
                 Current response: <strong>{rsvp.status}</strong>
                 {rsvp.status !== 'DECLINED' &&
                   ` (${rsvp.adultsCount} adults, ${rsvp.childrenCount} children)`}
@@ -709,14 +850,16 @@ export function GuestRsvpFlow({
                   href={buildGoogleCalendarUrl(calendarEvent)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-90"
+                  style={{ backgroundColor: activePrimary }}
                 >
                   <CalendarPlus className="h-3.5 w-3.5" /> Add to Google Calendar
                 </a>
                 <button
                   type="button"
                   onClick={() => downloadIcsInvite(calendarEvent)}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-700/40 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border bg-white/90 px-4 py-2 text-xs font-semibold transition hover:bg-white"
+                  style={{ borderColor: `${activeAccent}99`, color: activePrimary }}
                 >
                   <Download className="h-3.5 w-3.5" /> Download Calendar (.ics)
                 </button>
@@ -724,7 +867,8 @@ export function GuestRsvpFlow({
                   <button
                     type="button"
                     onClick={() => setShowEditor((prev) => !prev)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-700/30 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border bg-white/90 px-4 py-2 text-xs font-semibold transition hover:bg-white"
+                    style={{ borderColor: `${activeAccent}88`, color: activePrimary }}
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                     {showEditor ? 'Hide RSVP Form' : 'Update RSVP'}
@@ -737,13 +881,16 @@ export function GuestRsvpFlow({
       )}
 
       {!canSubmitRsvp ? (
-        <div className="mt-5 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <Info className="h-4 w-4 shrink-0" />
+        <div
+          className="relative z-10 mt-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm"
+          style={{ borderColor: `${activeAccent}77`, backgroundColor: `${activeAccent}15` }}
+        >
+          <Info className="h-4 w-4 shrink-0" style={{ color: activePrimary }} />
           <span>RSVP submissions are currently closed. Please contact the host directly.</span>
         </div>
       ) : (
         showEditor && (
-          <form onSubmit={handleFormSubmit} className="mt-6 space-y-6">
+          <form onSubmit={handleFormSubmit} className="relative z-10 mt-6 space-y-6">
             {allowGuestIdentityEntry && !household && (
               <div className="grid gap-3 rounded-2xl border border-ivory-200 bg-ivory-50/70 p-4 sm:grid-cols-2">
                 <Input
@@ -1045,7 +1192,7 @@ export function GuestRsvpFlow({
                         effectiveRsvpCfg.travelCollectionMode === 'arrival_date_note'
                           ? 'When are you planning to arrive?'
                           : effectiveRsvpCfg.collectArrivalDate || effectiveRsvpCfg.collectArrivalTime
-                            ? 'When will your family arrive?'
+                            ? 'Travel & Arrival Details'
                             : 'Travel Details'}
                       </h3>
                       <p className="mt-0.5 text-xs text-ink-600">
@@ -1072,7 +1219,7 @@ export function GuestRsvpFlow({
                             {effectiveRsvpCfg.collectArrivalDate && (
                               <div className="flex flex-col gap-1">
                                 <label htmlFor="rsvp-arrival-date" className="text-xs font-semibold text-ink-800">
-                                  Expected Arrival Date
+                                  Arrival Date
                                 </label>
                                 <input
                                   id="rsvp-arrival-date"
@@ -1087,7 +1234,7 @@ export function GuestRsvpFlow({
                               effectiveRsvpCfg.collectArrivalTime && (
                               <div className="flex flex-col gap-1">
                                 <label htmlFor="rsvp-arrival-time" className="text-xs font-semibold text-ink-800">
-                                  Approximate Arrival Time (optional)
+                                  Approximate Arrival Time
                                 </label>
                                 <input
                                   id="rsvp-arrival-time"
@@ -1103,33 +1250,29 @@ export function GuestRsvpFlow({
                       </>
                     )}
 
-                    {(effectiveRsvpCfg.travelCollectionMode === 'arrival_date_note' ||
-                      effectiveRsvpCfg.travelCollectionMode === 'detailed') && (
-                      <Textarea
-                        id="rsvp-travel-note"
-                        label="Additional arrival / travel note (optional)"
-                        value={travelNote}
-                        onChange={(e) => setTravelNote(e.target.value)}
-                        placeholder="Let us know anything we should know about your arrival."
-                      />
-                    )}
-
-                    {/* D & E. TRAVEL DETAILS & MULTIPLE TRAVEL GROUPS (DETAILED MODE ONLY) */}
+                    {/* D & E. TRAVEL DETAILS & OPTIONAL MULTIPLE TRAVEL GROUPS (DETAILED MODE ONLY) */}
                     {effectiveRsvpCfg.travelCollectionMode === 'detailed' &&
-                      effectiveRsvpCfg.collectTransportMode && (
-                      <div className="border-t border-ivory-300 pt-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h4 className="text-sm font-semibold text-ink-900">
-                              How will you be travelling?
-                            </h4>
-                            <p className="text-xs text-ink-600">
-                              {effectiveRsvpCfg.allowMultipleTravelGroups
-                                ? 'Add separate travel groups if family members arrive on different flights or trains.'
-                                : 'Share your mode of transport so we can plan local welcomes.'}
-                            </p>
-                          </div>
-                          {effectiveRsvpCfg.allowMultipleTravelGroups && (
+                      (effectiveRsvpCfg.collectTransportMode ||
+                        effectiveRsvpCfg.collectGroupName ||
+                        effectiveRsvpCfg.collectTravellerCount ||
+                        effectiveRsvpCfg.allowMultipleTravelGroups) && (
+                      <div
+                        className={
+                          effectiveRsvpCfg.collectArrivalDate || effectiveRsvpCfg.collectArrivalTime
+                            ? 'border-t border-ivory-300 pt-4'
+                            : ''
+                        }
+                      >
+                        {effectiveRsvpCfg.allowMultipleTravelGroups && (
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h4 className="text-sm font-semibold text-ink-900">
+                                How will you be travelling?
+                              </h4>
+                              <p className="text-xs text-ink-600">
+                                Add separate travel groups if family members arrive on different flights or trains.
+                              </p>
+                            </div>
                             <button
                               type="button"
                               onClick={addTravelGroup}
@@ -1137,10 +1280,10 @@ export function GuestRsvpFlow({
                             >
                               <Plus className="h-3.5 w-3.5" /> Add Another Travel Group
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
 
-                        <div className="mt-3 space-y-4">
+                        <div className="space-y-4">
                           {(effectiveRsvpCfg.allowMultipleTravelGroups
                             ? travelGroups
                             : travelGroups.slice(0, 1)
@@ -1150,219 +1293,284 @@ export function GuestRsvpFlow({
                             )
                               ? grp.transportMode
                               : allowedTransportOptions[0]?.mode || 'OTHER';
-                            return (
+                            const showModeFields =
+                              effectiveRsvpCfg.collectTransportMode &&
+                              ((effectiveMode === 'FLIGHT' && effectiveRsvpCfg.collectFlightDetails) ||
+                                (effectiveMode === 'TRAIN' && effectiveRsvpCfg.collectTrainDetails) ||
+                                (effectiveMode === 'BUS' && effectiveRsvpCfg.collectBusDetails) ||
+                                (effectiveMode === 'CAR' && effectiveRsvpCfg.collectVehicleDetails) ||
+                                (effectiveMode === 'OTHER' && effectiveRsvpCfg.collectAdditionalTravelDetails));
+
+                            const content = (
+                              <>
+                                {effectiveRsvpCfg.allowMultipleTravelGroups && (
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-maroon-800">
+                                      Travel Group {idx + 1}
+                                    </span>
+                                    {travelGroups.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => removeTravelGroup(idx)}
+                                        className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline"
+                                      >
+                                        <Trash2 className="h-3.5 w-3.5" /> Remove
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                                {(effectiveRsvpCfg.collectGroupName || effectiveRsvpCfg.collectTravellerCount) && (
+                                  <div
+                                    className={`${effectiveRsvpCfg.allowMultipleTravelGroups ? 'mt-3 ' : ''}grid gap-3 sm:grid-cols-2`}
+                                  >
+                                    {effectiveRsvpCfg.collectGroupName && (
+                                      <Input
+                                        label="Group name / members (optional)"
+                                        value={grp.label || ''}
+                                        onChange={(e) => updateGroup(idx, { label: e.target.value })}
+                                        placeholder="e.g., Parents, Brother"
+                                      />
+                                    )}
+                                    {effectiveRsvpCfg.collectTravellerCount && (
+                                      <div className="flex flex-col gap-1">
+                                        <label
+                                          htmlFor={`grp-count-${grp.id}`}
+                                          className="text-sm font-medium text-ink-900"
+                                        >
+                                          Number of travellers
+                                        </label>
+                                        <input
+                                          id={`grp-count-${grp.id}`}
+                                          type="number"
+                                          min={1}
+                                          max={50}
+                                          value={grp.travellersCount}
+                                          onChange={(e) =>
+                                            updateGroup(idx, {
+                                              travellersCount: Math.max(1, Number(e.target.value) || 1),
+                                            })
+                                          }
+                                          className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
+                                        />
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Mode selector */}
+                                {effectiveRsvpCfg.collectTransportMode &&
+                                  allowedTransportOptions.length > 0 && (
+                                  <div
+                                    className={
+                                      effectiveRsvpCfg.allowMultipleTravelGroups ||
+                                      effectiveRsvpCfg.collectGroupName ||
+                                      effectiveRsvpCfg.collectTravellerCount
+                                        ? 'mt-3'
+                                        : ''
+                                    }
+                                  >
+                                    <p className="text-xs font-semibold text-ink-800">Mode of Transport</p>
+                                    <div className="mt-1.5 flex flex-wrap gap-2">
+                                      {allowedTransportOptions.map((opt) => {
+                                        const active = effectiveMode === opt.mode;
+                                        return (
+                                          <button
+                                            key={opt.mode}
+                                            type="button"
+                                            onClick={() => updateGroup(idx, { transportMode: opt.mode })}
+                                            aria-pressed={active}
+                                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                              active
+                                                ? 'text-white'
+                                                : 'border-ivory-300 bg-white text-ink-800 hover:bg-ivory-200'
+                                            }`}
+                                            style={
+                                              active
+                                                ? { backgroundColor: activePrimary, borderColor: activePrimary }
+                                                : undefined
+                                            }
+                                          >
+                                            {opt.icon}
+                                            {opt.label}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Dynamic Mode Fields + Multi-group per-group arrival */}
+                                {(showModeFields ||
+                                  (effectiveRsvpCfg.allowMultipleTravelGroups &&
+                                    (effectiveRsvpCfg.collectArrivalDate || effectiveRsvpCfg.collectArrivalTime))) && (
+                                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                    {effectiveRsvpCfg.collectTransportMode &&
+                                      effectiveMode === 'FLIGHT' &&
+                                      effectiveRsvpCfg.collectFlightDetails && (
+                                        <>
+                                          <Input
+                                            label="Departure city"
+                                            value={grp.departureCity || ''}
+                                            onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
+                                            placeholder="Mumbai"
+                                          />
+                                          <Input
+                                            label="Arrival airport"
+                                            value={grp.arrivalPoint || ''}
+                                            onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
+                                            placeholder="Udaipur Airport (UDR)"
+                                          />
+                                          <Input
+                                            label="Flight number (optional)"
+                                            value={grp.carrierNumber || ''}
+                                            onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
+                                            placeholder="6E-214"
+                                          />
+                                        </>
+                                      )}
+
+                                    {effectiveRsvpCfg.collectTransportMode &&
+                                      effectiveMode === 'TRAIN' &&
+                                      effectiveRsvpCfg.collectTrainDetails && (
+                                        <>
+                                          <Input
+                                            label="Boarding station"
+                                            value={grp.departureCity || ''}
+                                            onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
+                                            placeholder="New Delhi (NDLS)"
+                                          />
+                                          <Input
+                                            label="Arrival station"
+                                            value={grp.arrivalPoint || ''}
+                                            onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
+                                            placeholder="Udaipur City (UDZ)"
+                                          />
+                                          <Input
+                                            label="Train number (optional)"
+                                            value={grp.carrierNumber || ''}
+                                            onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
+                                            placeholder="12963 Mewar Express"
+                                          />
+                                        </>
+                                      )}
+
+                                    {effectiveRsvpCfg.collectTransportMode &&
+                                      effectiveMode === 'BUS' &&
+                                      effectiveRsvpCfg.collectBusDetails && (
+                                        <>
+                                          <Input
+                                            label="Departure city"
+                                            value={grp.departureCity || ''}
+                                            onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
+                                            placeholder="Jaipur"
+                                          />
+                                          <Input
+                                            label="Arrival location"
+                                            value={grp.arrivalPoint || ''}
+                                            onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
+                                            placeholder="Udaipur Central"
+                                          />
+                                          <Input
+                                            label="Bus details (optional)"
+                                            value={grp.carrierNumber || ''}
+                                            onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
+                                            placeholder="Morning Volvo Coach"
+                                          />
+                                        </>
+                                      )}
+
+                                    {effectiveRsvpCfg.collectTransportMode &&
+                                      effectiveMode === 'CAR' &&
+                                      effectiveRsvpCfg.collectVehicleDetails && (
+                                        <Input
+                                          label="Starting city"
+                                          value={grp.departureCity || ''}
+                                          onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
+                                          placeholder="Ahmedabad"
+                                        />
+                                      )}
+
+                                    {effectiveRsvpCfg.collectTransportMode &&
+                                      effectiveMode === 'OTHER' &&
+                                      effectiveRsvpCfg.collectAdditionalTravelDetails && (
+                                        <div className="sm:col-span-2">
+                                          <Input
+                                            label="Describe travel arrangements"
+                                            value={grp.notes || ''}
+                                            onChange={(e) => updateGroup(idx, { notes: e.target.value })}
+                                            placeholder="Arriving with relatives by private cab"
+                                          />
+                                        </div>
+                                      )}
+
+                                    {effectiveRsvpCfg.allowMultipleTravelGroups &&
+                                      effectiveRsvpCfg.collectArrivalDate && (
+                                        <div className="flex flex-col gap-1">
+                                          <label
+                                            htmlFor={`grp-date-${grp.id}`}
+                                            className="text-sm font-medium text-ink-900"
+                                          >
+                                            Arrival Date
+                                          </label>
+                                          <input
+                                            id={`grp-date-${grp.id}`}
+                                            type="date"
+                                            value={grp.arrivalDate || arrivalDate}
+                                            onChange={(e) => updateGroup(idx, { arrivalDate: e.target.value })}
+                                            className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
+                                          />
+                                        </div>
+                                      )}
+
+                                    {effectiveRsvpCfg.allowMultipleTravelGroups &&
+                                      effectiveRsvpCfg.collectArrivalTime && (
+                                        <div className="flex flex-col gap-1">
+                                          <label
+                                            htmlFor={`grp-time-${grp.id}`}
+                                            className="text-sm font-medium text-ink-900"
+                                          >
+                                            Approximate Arrival Time
+                                          </label>
+                                          <input
+                                            id={`grp-time-${grp.id}`}
+                                            type="time"
+                                            value={grp.arrivalTime || arrivalTime}
+                                            onChange={(e) => updateGroup(idx, { arrivalTime: e.target.value })}
+                                            className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
+                                          />
+                                        </div>
+                                      )}
+                                  </div>
+                                )}
+                              </>
+                            );
+
+                            return effectiveRsvpCfg.allowMultipleTravelGroups ? (
                               <div
                                 key={grp.id}
                                 className="rounded-2xl border border-ivory-300 bg-white p-4 shadow-sm"
                               >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span className="text-xs font-semibold uppercase tracking-wider text-maroon-800">
-                                    Travel Group {idx + 1}
-                                  </span>
-                                  {effectiveRsvpCfg.allowMultipleTravelGroups && travelGroups.length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => removeTravelGroup(idx)}
-                                      className="inline-flex items-center gap-1 text-xs font-medium text-red-700 hover:underline"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" /> Remove
-                                    </button>
-                                  )}
-                                </div>
-
-                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                  <Input
-                                    label="Group name / members (optional)"
-                                    value={grp.label || ''}
-                                    onChange={(e) => updateGroup(idx, { label: e.target.value })}
-                                    placeholder="e.g., Parents, Brother"
-                                  />
-                                  <div className="flex flex-col gap-1">
-                                    <label
-                                      htmlFor={`grp-count-${grp.id}`}
-                                      className="text-sm font-medium text-ink-900"
-                                    >
-                                      Number of travellers
-                                    </label>
-                                    <input
-                                      id={`grp-count-${grp.id}`}
-                                      type="number"
-                                      min={1}
-                                      max={50}
-                                      value={grp.travellersCount}
-                                      onChange={(e) =>
-                                        updateGroup(idx, {
-                                          travellersCount: Math.max(1, Number(e.target.value) || 1),
-                                        })
-                                      }
-                                      className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
-                                    />
-                                  </div>
-                                </div>
-
-                                {/* Mode selector */}
-                                <div className="mt-3">
-                                  <p className="text-xs font-semibold text-ink-800">Transport Mode</p>
-                                  <div className="mt-1.5 flex flex-wrap gap-2">
-                                    {allowedTransportOptions.map((opt) => {
-                                      const active = effectiveMode === opt.mode;
-                                      return (
-                                        <button
-                                          key={opt.mode}
-                                          type="button"
-                                          onClick={() => updateGroup(idx, { transportMode: opt.mode })}
-                                          aria-pressed={active}
-                                          className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                            active
-                                              ? 'text-white'
-                                              : 'border-ivory-300 bg-ivory-50 text-ink-800 hover:bg-ivory-200'
-                                          }`}
-                                          style={
-                                            active
-                                              ? { backgroundColor: activePrimary, borderColor: activePrimary }
-                                              : undefined
-                                          }
-                                        >
-                                          {opt.icon}
-                                          {opt.label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-
-                                {/* Dynamic Mode Fields */}
-                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                  {effectiveMode === 'FLIGHT' && effectiveRsvpCfg.collectFlightDetails && (
-                                    <>
-                                      <Input
-                                        label="Departure city"
-                                        value={grp.departureCity || ''}
-                                        onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
-                                        placeholder="Mumbai"
-                                      />
-                                      <Input
-                                        label="Arrival airport"
-                                        value={grp.arrivalPoint || ''}
-                                        onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
-                                        placeholder="Udaipur Airport (UDR)"
-                                      />
-                                      <Input
-                                        label="Flight number (optional)"
-                                        value={grp.carrierNumber || ''}
-                                        onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
-                                        placeholder="6E-214"
-                                      />
-                                    </>
-                                  )}
-
-                                  {effectiveMode === 'TRAIN' && effectiveRsvpCfg.collectTrainDetails && (
-                                    <>
-                                      <Input
-                                        label="Boarding station"
-                                        value={grp.departureCity || ''}
-                                        onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
-                                        placeholder="New Delhi (NDLS)"
-                                      />
-                                      <Input
-                                        label="Arrival station"
-                                        value={grp.arrivalPoint || ''}
-                                        onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
-                                        placeholder="Udaipur City (UDZ)"
-                                      />
-                                      <Input
-                                        label="Train number (optional)"
-                                        value={grp.carrierNumber || ''}
-                                        onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
-                                        placeholder="12963 Mewar Express"
-                                      />
-                                    </>
-                                  )}
-
-                                  {effectiveMode === 'BUS' && effectiveRsvpCfg.collectBusDetails && (
-                                    <>
-                                      <Input
-                                        label="Departure city"
-                                        value={grp.departureCity || ''}
-                                        onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
-                                        placeholder="Jaipur"
-                                      />
-                                      <Input
-                                        label="Arrival location"
-                                        value={grp.arrivalPoint || ''}
-                                        onChange={(e) => updateGroup(idx, { arrivalPoint: e.target.value })}
-                                        placeholder="Udaipur Central"
-                                      />
-                                      <Input
-                                        label="Bus details (optional)"
-                                        value={grp.carrierNumber || ''}
-                                        onChange={(e) => updateGroup(idx, { carrierNumber: e.target.value })}
-                                        placeholder="Morning Volvo Coach"
-                                      />
-                                    </>
-                                  )}
-
-                                  {effectiveMode === 'CAR' && effectiveRsvpCfg.collectVehicleDetails && (
-                                    <Input
-                                      label="Starting city"
-                                      value={grp.departureCity || ''}
-                                      onChange={(e) => updateGroup(idx, { departureCity: e.target.value })}
-                                      placeholder="Ahmedabad"
-                                    />
-                                  )}
-
-                                  {effectiveMode === 'OTHER' && (
-                                    <div className="sm:col-span-2">
-                                      <Input
-                                        label="Describe travel arrangements"
-                                        value={grp.notes || ''}
-                                        onChange={(e) => updateGroup(idx, { notes: e.target.value })}
-                                        placeholder="Arriving with relatives by private cab"
-                                      />
-                                    </div>
-                                  )}
-
-                                  {effectiveRsvpCfg.collectArrivalDate && (
-                                    <div className="flex flex-col gap-1">
-                                      <label
-                                        htmlFor={`grp-date-${grp.id}`}
-                                        className="text-sm font-medium text-ink-900"
-                                      >
-                                        Group arrival date
-                                      </label>
-                                      <input
-                                        id={`grp-date-${grp.id}`}
-                                        type="date"
-                                        value={grp.arrivalDate || arrivalDate}
-                                        onChange={(e) => updateGroup(idx, { arrivalDate: e.target.value })}
-                                        className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
-                                      />
-                                    </div>
-                                  )}
-
-                                  {effectiveRsvpCfg.collectArrivalTime && (
-                                    <div className="flex flex-col gap-1">
-                                      <label
-                                        htmlFor={`grp-time-${grp.id}`}
-                                        className="text-sm font-medium text-ink-900"
-                                      >
-                                        Approximate arrival time
-                                      </label>
-                                      <input
-                                        id={`grp-time-${grp.id}`}
-                                        type="time"
-                                        value={grp.arrivalTime || arrivalTime}
-                                        onChange={(e) => updateGroup(idx, { arrivalTime: e.target.value })}
-                                        className="min-h-[44px] rounded-xl border border-ivory-300 bg-white px-3 py-2 text-sm"
-                                      />
-                                    </div>
-                                  )}
-                                </div>
+                                {content}
+                              </div>
+                            ) : (
+                              <div key={grp.id} className="space-y-3">
+                                {content}
                               </div>
                             );
                           })}
                         </div>
                       </div>
+                    )}
+
+                    {effectiveRsvpCfg.collectAdditionalTravelDetails && (
+                      <Textarea
+                        id="rsvp-travel-note"
+                        label="Additional travel details (optional)"
+                        value={travelNote}
+                        onChange={(e) => setTravelNote(e.target.value)}
+                        placeholder="Let us know anything we should know about your arrival."
+                      />
                     )}
                   </div>
                 )}
@@ -1646,21 +1854,40 @@ export function GuestRsvpFlow({
             {/* H. PRE-SUBMISSION SUMMARY ("Your Celebration Plan") */}
             {status !== 'DECLINED' && (
               <div
-                className="rounded-2xl border p-4 sm:p-5"
+                data-testid="celebration-plan-card"
+                className="relative overflow-hidden rounded-3xl border-2 p-5 shadow-md sm:p-6"
                 style={{
-                  backgroundColor: `${activeAccent}10`,
-                  borderColor: `${activeAccent}66`,
+                  background: `linear-gradient(180deg, rgba(255,253,248,0.95) 0%, ${resolvedBg}eb 100%)`,
+                  borderColor: `${activeAccent}99`,
                 }}
               >
-                <h3 className="font-serif text-xl font-semibold" style={{ color: activePrimary }}>
-                  Your Celebration Plan
-                </h3>
-                <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2 sm:text-sm">
-                  <div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-2 rounded-2xl border border-dashed"
+                  style={{ borderColor: `${activeAccent}55` }}
+                />
+                <div className="relative z-10 text-center">
+                  <p
+                    className="text-[10px] font-semibold uppercase tracking-[0.22em]"
+                    style={{ color: activePrimary }}
+                  >
+                    ॥ उत्सव योजना ॥
+                  </p>
+                  <h3 className="mt-0.5 font-serif text-2xl font-bold" style={{ color: activePrimary }}>
+                    {rsvpVisualConfig?.celebrationPlanHeading?.trim() || 'Your Celebration Plan'}
+                  </h3>
+                  <div aria-hidden="true" className="mx-auto my-2 flex w-28 items-center gap-1.5">
+                    <span className="h-px flex-1" style={{ backgroundColor: `${activeAccent}77` }} />
+                    <span className="h-1.5 w-1.5 rotate-45" style={{ backgroundColor: activePrimary }} />
+                    <span className="h-px flex-1" style={{ backgroundColor: `${activeAccent}77` }} />
+                  </div>
+                </div>
+                <dl className="relative z-10 mt-3 grid gap-2.5 text-xs sm:grid-cols-2 sm:text-sm">
+                  <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
                     <dt className="font-semibold text-ink-600">Household</dt>
                     <dd className="font-medium text-ink-900">{guestFamilyName || safeHousehold.householdName}</dd>
                   </div>
-                  <div>
+                  <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
                     <dt className="font-semibold text-ink-600">Total attendees</dt>
                     <dd className="font-medium text-ink-900">
                       {totalRequested} ({adultsCount} adults, {childrenCount} children)
@@ -1668,39 +1895,54 @@ export function GuestRsvpFlow({
                   </div>
                   {effectiveRsvpCfg.collectTravelInfo && (
                     <>
-                      {effectiveRsvpCfg.collectArrivalDate && (
-                        <div>
+                      {(effectiveRsvpCfg.collectArrivalDate ||
+                        (effectiveRsvpCfg.travelCollectionMode === 'detailed' &&
+                          effectiveRsvpCfg.collectArrivalTime)) && (
+                        <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
                           <dt className="font-semibold text-ink-600">Arrival</dt>
                           <dd className="font-medium text-ink-900">
-                            {arrivalUnconfirmed || !arrivalDate
-                              ? 'Not confirmed yet'
-                              : `${formatReadableDate(arrivalDate)}${effectiveRsvpCfg.collectArrivalTime && arrivalTime ? ` at ${arrivalTime}` : ''}`}
+                            {effectiveRsvpCfg.collectArrivalDate
+                              ? arrivalUnconfirmed || !arrivalDate
+                                ? 'Not confirmed yet'
+                                : `${formatReadableDate(arrivalDate)}${effectiveRsvpCfg.collectArrivalTime && arrivalTime ? ` at ${arrivalTime}` : ''}`
+                              : arrivalTime || 'Not specified'}
                           </dd>
                         </div>
                       )}
                       {effectiveRsvpCfg.travelCollectionMode === 'detailed' &&
-                        effectiveRsvpCfg.collectTransportMode && (
-                        <div>
-                          <dt className="font-semibold text-ink-600">Travel mode</dt>
+                        effectiveRsvpCfg.collectTransportMode &&
+                        allowedTransportOptions.length > 0 && (
+                        <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
+                          <dt className="font-semibold text-ink-600">Mode of transport</dt>
                           <dd className="font-medium text-ink-900">
-                            {travelGroups
-                              .map((g) => `${g.transportMode} (${g.travellersCount})`)
+                            {(effectiveRsvpCfg.allowMultipleTravelGroups
+                              ? travelGroups
+                              : travelGroups.slice(0, 1)
+                            )
+                              .map((g) => {
+                                const mode = allowedTransportOptions.some((o) => o.mode === g.transportMode)
+                                  ? g.transportMode
+                                  : allowedTransportOptions[0]?.mode || g.transportMode;
+                                return effectiveRsvpCfg.collectTravellerCount ||
+                                  effectiveRsvpCfg.allowMultipleTravelGroups
+                                  ? `${mode} (${g.travellersCount})`
+                                  : mode;
+                              })
                               .join(', ')}
                           </dd>
                         </div>
                       )}
-                      {(effectiveRsvpCfg.travelCollectionMode === 'arrival_date_note' ||
-                        effectiveRsvpCfg.travelCollectionMode === 'detailed') &&
+                      {effectiveRsvpCfg.collectAdditionalTravelDetails &&
                         travelNote.trim() && (
-                        <div className="sm:col-span-2">
-                          <dt className="font-semibold text-ink-600">Arrival note</dt>
+                        <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2 sm:col-span-2">
+                          <dt className="font-semibold text-ink-600">Additional travel details</dt>
                           <dd className="font-medium text-ink-900">{travelNote.trim()}</dd>
                         </div>
                       )}
                     </>
                   )}
                   {effectiveRsvpCfg.collectHospitality && effectiveRsvpCfg.collectAccommodation && (
-                    <div>
+                    <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
                       <dt className="font-semibold text-ink-600">Accommodation</dt>
                       <dd className="font-medium text-ink-900">
                         {needsAccommodation ? 'Required' : 'Not required'}
@@ -1709,7 +1951,7 @@ export function GuestRsvpFlow({
                   )}
                   {effectiveRsvpCfg.collectHospitality &&
                     (effectiveRsvpCfg.collectPickupRequired || effectiveRsvpCfg.collectDropRequired) && (
-                      <div>
+                      <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2">
                         <dt className="font-semibold text-ink-600">Pickup / Drop</dt>
                         <dd className="font-medium text-ink-900">
                           {needsPickup || needsDrop ? 'Requested' : 'Not needed'}
@@ -1717,7 +1959,7 @@ export function GuestRsvpFlow({
                       </div>
                     )}
                   {effectiveRsvpCfg.collectFunctionAttendance && attendingFnSummary.length > 0 && (
-                    <div className="sm:col-span-2">
+                    <div className="rounded-xl border border-amber-900/10 bg-white/75 px-3 py-2 sm:col-span-2">
                       <dt className="font-semibold text-ink-600">Functions attending</dt>
                       <dd className="font-medium text-ink-900">{attendingFnSummary.join(' • ')}</dd>
                     </div>
@@ -1732,10 +1974,18 @@ export function GuestRsvpFlow({
               </div>
             )}
 
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
-              <Sparkles className="h-4 w-4" />
+            <button
+              type="submit"
+              disabled={busy}
+              className="flex w-full items-center justify-center gap-2 rounded-full border px-6 py-3.5 text-sm font-semibold tracking-wider text-white uppercase shadow-lg transition hover:opacity-95 disabled:opacity-50"
+              style={{
+                backgroundColor: activePrimary,
+                borderColor: activeAccent,
+              }}
+            >
+              <Sparkles className="h-4 w-4 text-amber-200" />
               {busy ? 'Saving RSVP...' : 'Confirm RSVP'}
-            </Button>
+            </button>
           </form>
         )
       )}

@@ -30,7 +30,7 @@ export default function ContactPage() {
                 Message received
               </h2>
               <p className="mt-2 max-w-md text-sm text-ink-700">
-                Thank you for reaching out to Utsavly. Our celebration support team will respond shortly.
+                Thank you for reaching out to Hamara Utsav. Our celebration support team will respond shortly.
               </p>
               <Button className="mt-6" variant="outline" onClick={() => setSubmitted(false)}>
                 Send another inquiry

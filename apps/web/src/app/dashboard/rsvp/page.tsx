@@ -140,7 +140,7 @@ export default function RsvpManagementPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'utsavly-rsvps.csv';
+    a.download = 'hamara-utsav-rsvps.csv';
     a.click();
     URL.revokeObjectURL(url);
   };

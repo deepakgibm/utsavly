@@ -16,6 +16,8 @@ import {
 import {
   ALL_COLLABORATOR_PERMISSIONS,
   DEFAULT_PLANNING_CATEGORIES,
+  getDefaultEnvelopeDesignConfig,
+  getDefaultHinduWeddingCardConfig,
   getEffectiveGuestConfig,
   getStandardThemeFonts,
   getStandardThemePalette,
@@ -130,7 +132,7 @@ export class EventsService {
         valid: false,
         available: false,
         reason: RESERVED_EVENT_SLUGS.has(slug)
-          ? 'This name is reserved by Utsavly. Please try a different name.'
+          ? 'This name is reserved by Hamara Utsav. Please try a different name.'
           : 'Use 3–60 lowercase letters, numbers, or hyphens.',
       };
     }
@@ -196,11 +198,39 @@ export class EventsService {
       );
     }
 
+    const isWedding = dto.eventType === EventTypeSlug.WEDDING;
+    const rawMainOrStart = dto.mainEventDate || dto.startDate;
+    if (!rawMainOrStart) {
+      throw new BadRequestException(
+        isWedding ? 'Main Wedding Date is required.' : 'Event start date is required.',
+      );
+    }
+    if (!isWedding && (!dto.startDate || !dto.endDate)) {
+      throw new BadRequestException('Start date and end date are required for this event type.');
+    }
+    const resolvedHostNames =
+      dto.hostNames?.trim() ||
+      (isWedding && dto.honoreePrimaryName && dto.honoreeSecondaryName
+        ? `${dto.honoreePrimaryName.trim()} & ${dto.honoreeSecondaryName.trim()} Families`
+        : dto.title.trim());
+
     const created = await this.prisma.$transaction(async (tx) => {
-      const parsedStartDate = new Date(dto.startDate);
-      const parsedMainEventDate = dto.mainEventDate
-        ? new Date(dto.mainEventDate)
-        : parsedStartDate;
+      const parsedMainEventDate = new Date(rawMainOrStart);
+      const functionDatesMs = (dto.functions || [])
+        .map((fn) => new Date(fn.functionDate).getTime())
+        .filter((ms) => Number.isFinite(ms));
+      const allDatesMs = [parsedMainEventDate.getTime(), ...functionDatesMs];
+      const parsedStartDate = dto.startDate
+        ? new Date(dto.startDate)
+        : new Date(Math.min(...allDatesMs));
+      const parsedEndDate = dto.endDate
+        ? new Date(dto.endDate)
+        : new Date(Math.max(...allDatesMs));
+      const weddingMetadata: Record<string, string> = {
+        ...(dto.venueAddress?.trim() ? { venueAddress: dto.venueAddress.trim() } : {}),
+        ...(dto.mainWeddingTime?.trim() ? { mainWeddingTime: dto.mainWeddingTime.trim() } : {}),
+      };
+
       const event = await tx.event.create({
         data: {
           ownerId: user.id,
@@ -209,22 +239,25 @@ export class EventsService {
           slug,
           title: dto.title.trim(),
           subtitle: dto.subtitle?.trim() || null,
-          hostNames: dto.hostNames.trim(),
+          hostNames: resolvedHostNames,
           honoreePrimaryName: dto.honoreePrimaryName?.trim() || null,
           honoreeSecondaryName: dto.honoreeSecondaryName?.trim() || null,
-          familyNames: dto.familyNames?.trim() || null,
-          description: dto.description?.trim() || null,
+          familyNames: isWedding ? null : dto.familyNames?.trim() || null,
+          description: isWedding ? null : dto.description?.trim() || null,
           startDate: parsedStartDate,
           mainEventDate: parsedMainEventDate,
-          endDate: new Date(dto.endDate),
-          timezone: dto.timezone || 'Asia/Kolkata',
+          endDate: parsedEndDate,
+          timezone: isWedding ? 'Asia/Kolkata' : dto.timezone || 'Asia/Kolkata',
           city: dto.city?.trim() || null,
           primaryVenueName: dto.primaryVenueName?.trim() || null,
           directionsUrl: dto.directionsUrl?.trim() || null,
           directionsLabel: dto.directionsLabel?.trim() || 'Get Directions',
           directionsNotes: dto.directionsNotes?.trim() || null,
           parkingNotes: dto.parkingNotes?.trim() || null,
-          coverImageUrl: dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
+          coverImageUrl: isWedding
+            ? null
+            : dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
+          metadata: weddingMetadata as Prisma.InputJsonValue,
           status: EventStatus.DRAFT,
           rsvpEnabled: dto.rsvpEnabled ?? true,
           rsvpDeadline: dto.rsvpDeadline ? new Date(dto.rsvpDeadline) : null,
@@ -246,6 +279,18 @@ export class EventsService {
         },
       });
 
+      if (dto.primaryVenueName?.trim() || dto.venueAddress?.trim()) {
+        await tx.venue.create({
+          data: {
+            eventId: event.id,
+            name: dto.primaryVenueName?.trim() || 'Wedding Venue',
+            addressLine: dto.venueAddress?.trim() || dto.primaryVenueName?.trim() || '',
+            city: dto.city?.trim() || null,
+            googleMapsUrl: dto.directionsUrl?.trim() || null,
+          },
+        });
+      }
+
       await tx.eventMember.create({
         data: {
           eventId: event.id,
@@ -258,33 +303,11 @@ export class EventsService {
         },
       });
 
-      const coupleOrHost =
-        dto.eventType === EventTypeSlug.WEDDING && dto.honoreePrimaryName && dto.honoreeSecondaryName
-          ? `${dto.honoreePrimaryName} & ${dto.honoreeSecondaryName}`
-          : dto.honoreePrimaryName || dto.hostNames;
-
-      await tx.invitationDesign.create({
-        data: {
-          eventId: event.id,
-          themeId: theme.id,
-          isPublished: false,
-          headline: dto.title.trim(),
-          subheadline: dto.subtitle?.trim() || 'Cordially invites you',
-          coupleOrHostNames: coupleOrHost,
-          familyBlessings: dto.familyNames?.trim() || null,
-          invitationMessage:
-            dto.description?.trim() ||
-            'Join us as we celebrate this cherished milestone together with family and friends.',
-          coverImageUrl: dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
-          customPalette: standardPalette as Prisma.InputJsonValue,
-          customFonts: standardFonts as Prisma.InputJsonValue,
-        },
-      });
-
+      const createdFunctions: Array<{ id: string; title: string }> = [];
       if (dto.functions && dto.functions.length > 0) {
         for (let i = 0; i < dto.functions.length; i++) {
           const fn = dto.functions[i];
-          await tx.eventFunction.create({
+          const createdFn = await tx.eventFunction.create({
             data: {
               eventId: event.id,
               title: fn.title.trim(),
@@ -308,8 +331,65 @@ export class EventsService {
               sortOrder: i + 1,
             },
           });
+          createdFunctions.push({ id: createdFn.id, title: createdFn.title });
         }
       }
+
+      const coupleOrHost =
+        isWedding && dto.honoreePrimaryName && dto.honoreeSecondaryName
+          ? `${dto.honoreePrimaryName.trim()} & ${dto.honoreeSecondaryName.trim()}`
+          : dto.honoreePrimaryName?.trim() || resolvedHostNames;
+
+      const weddingDraftPayload = isWedding
+        ? {
+            hinduWeddingEnvelope: getDefaultEnvelopeDesignConfig({
+              eventType: dto.eventType,
+              title: dto.title.trim(),
+              hostNames: resolvedHostNames,
+              honoreePrimaryName: dto.honoreePrimaryName,
+              honoreeSecondaryName: dto.honoreeSecondaryName,
+              mainEventDate: parsedMainEventDate.toISOString(),
+            }),
+            hinduWeddingCard: getDefaultHinduWeddingCardConfig({
+              eventType: dto.eventType,
+              title: dto.title.trim(),
+              hostNames: resolvedHostNames,
+              honoreePrimaryName: dto.honoreePrimaryName,
+              honoreeSecondaryName: dto.honoreeSecondaryName,
+              mainEventDate: parsedMainEventDate.toISOString(),
+              primaryVenueName: dto.primaryVenueName,
+              city: dto.city,
+              directionsUrl: dto.directionsUrl,
+              venueAddress: dto.venueAddress,
+              mainWeddingTime: dto.mainWeddingTime,
+              functions: createdFunctions,
+            }),
+          }
+        : undefined;
+
+      await tx.invitationDesign.create({
+        data: {
+          eventId: event.id,
+          themeId: theme.id,
+          isPublished: false,
+          headline: dto.title.trim(),
+          subheadline: dto.subtitle?.trim() || 'With the Divine Blessings of Lord Ganesha',
+          coupleOrHostNames: coupleOrHost,
+          familyBlessings: isWedding ? null : dto.familyNames?.trim() || null,
+          invitationMessage: isWedding
+            ? 'With the blessings of our elders and the grace of the Almighty, we cordially invite you to join us in celebrating the auspicious wedding ceremony of our beloved children.'
+            : dto.description?.trim() ||
+              'Join us as we celebrate this cherished milestone together with family and friends.',
+          coverImageUrl: isWedding
+            ? null
+            : dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
+          customPalette: standardPalette as Prisma.InputJsonValue,
+          customFonts: standardFonts as Prisma.InputJsonValue,
+          ...(weddingDraftPayload
+            ? { draftPayload: weddingDraftPayload as unknown as Prisma.InputJsonValue }
+            : {}),
+        },
+      });
 
       const categoryList = Array.isArray(template?.defaultCategories)
         ? (template?.defaultCategories as string[])
@@ -357,8 +437,22 @@ export class EventsService {
       event.guestExperienceConfig as Record<string, unknown>,
       event.eventType,
     );
+    const meta =
+      event.metadata && typeof event.metadata === 'object'
+        ? (event.metadata as Record<string, unknown>)
+        : {};
+    const venueAddress =
+      typeof meta.venueAddress === 'string' && meta.venueAddress.trim()
+        ? meta.venueAddress
+        : event.venues?.[0]?.addressLine || null;
+    const mainWeddingTime =
+      typeof meta.mainWeddingTime === 'string' && meta.mainWeddingTime.trim()
+        ? meta.mainWeddingTime
+        : null;
     return {
       ...event,
+      venueAddress,
+      mainWeddingTime,
       guestExperienceConfig: normalizedGuestConfig,
     };
   }
@@ -372,11 +466,30 @@ export class EventsService {
         honoreePrimaryName: true,
         honoreeSecondaryName: true,
         title: true,
+        metadata: true,
       },
     });
     if (!existing) {
       throw new NotFoundException('Event not found');
     }
+
+    const existingMeta =
+      existing.metadata && typeof existing.metadata === 'object'
+        ? (existing.metadata as Record<string, unknown>)
+        : {};
+    const hasMetaUpdates =
+      dto.venueAddress !== undefined || dto.mainWeddingTime !== undefined;
+    const nextMeta = hasMetaUpdates
+      ? {
+          ...existingMeta,
+          ...(dto.venueAddress !== undefined
+            ? { venueAddress: dto.venueAddress?.trim() || null }
+            : {}),
+          ...(dto.mainWeddingTime !== undefined
+            ? { mainWeddingTime: dto.mainWeddingTime?.trim() || null }
+            : {}),
+        }
+      : undefined;
 
     const resolvedSlug =
       dto.slug !== undefined
@@ -429,6 +542,7 @@ export class EventsService {
         ...(dto.primaryVenueName !== undefined
           ? { primaryVenueName: dto.primaryVenueName?.trim() || null }
           : {}),
+        ...(nextMeta !== undefined ? { metadata: nextMeta as Prisma.InputJsonValue } : {}),
         ...(dto.directionsUrl !== undefined
           ? { directionsUrl: dto.directionsUrl?.trim() || null }
           : {}),

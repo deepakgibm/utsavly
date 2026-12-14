@@ -39,7 +39,7 @@ export default function HowItWorksPage() {
             Simple Guided Workflow
           </p>
           <h1 className="mt-2 font-serif text-4xl font-semibold text-maroon-900 sm:text-5xl">
-            How Utsavly brings every detail together
+            How Hamara Utsav brings every detail together
           </h1>
         </div>
 
