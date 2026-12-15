@@ -95,6 +95,7 @@ async function main() {
   const firebaseUidArg = parseArg('firebase-uid') || process.env.SUPER_ADMIN_FIREBASE_UID;
   const revoke = hasFlag('revoke');
   const providedPassword = process.env.SUPER_ADMIN_INITIAL_PASSWORD;
+  const providedPasswordHash = process.env.SUPER_ADMIN_PASSWORD_HASH;
   const pepper = process.env.INVITE_TOKEN_PEPPER || 'utsavly-dev-invite-token-pepper-32chars';
 
   const existing = await prisma.user.findUnique({ where: { email } });
@@ -122,11 +123,22 @@ async function main() {
     return;
   }
 
+  let explicitHash: string | null = null;
+  if (providedPasswordHash && providedPasswordHash.startsWith('$argon2')) {
+    explicitHash = providedPasswordHash;
+  } else if (providedPassword && providedPassword.length >= 8) {
+    explicitHash = await argon2.hash(providedPassword);
+  }
+
   let setupLink: string | null = null;
   let userId: string;
   let firebaseUid = existing?.firebaseUid || firebaseUidArg || null;
 
   if (existing) {
+    const nextAuthProvider =
+      explicitHash && existing.firebaseUid
+        ? 'LOCAL_AND_GOOGLE'
+        : existing.authProvider;
     const updated = await prisma.user.update({
       where: { id: existing.id },
       data: {
@@ -135,18 +147,18 @@ async function main() {
         accountStatus: 'ACTIVE',
         deletedAt: null,
         suspensionReason: null,
+        authProvider: nextAuthProvider,
+        ...(explicitHash ? { passwordHash: explicitHash, verificationToken: null } : {}),
         ...(firebaseUidArg && !existing.firebaseUid ? { firebaseUid: firebaseUidArg } : {}),
       },
     });
     userId = updated.id;
     firebaseUid = updated.firebaseUid;
   } else {
-    let passwordHash: string | null = null;
+    let passwordHash: string | null = explicitHash;
     let verificationToken: string | null = null;
 
-    if (providedPassword && providedPassword.length >= 12) {
-      passwordHash = await argon2.hash(providedPassword);
-    } else {
+    if (!passwordHash) {
       const rawSetupToken = crypto.randomBytes(24).toString('hex');
       const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
       verificationToken = `pwdreset:${expiresAt}:${hashTokenWithPepper(rawSetupToken, pepper)}`;
