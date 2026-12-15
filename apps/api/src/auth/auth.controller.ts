@@ -47,6 +47,26 @@ export class AuthController {
     );
   }
 
+  @Post('super-admin/login')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({ summary: 'Sign in exclusively as an authorised Super Admin' })
+  superAdminLogin(@Body() dto: LoginDto, @Req() req: Request) {
+    return this.authService.loginSuperAdmin(dto, req.ip, req.headers['user-agent']);
+  }
+
+  @Post('super-admin/firebase')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @ApiOperation({ summary: 'Sign in exclusively as an authorised Super Admin via Google/Firebase' })
+  superAdminFirebase(@Body() dto: FirebaseGoogleAuthDto, @Req() req: Request) {
+    return this.authService.loginSuperAdminWithFirebase(
+      dto.idToken,
+      req.ip,
+      req.headers['user-agent'],
+    );
+  }
+
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate refresh token and get new access token' })

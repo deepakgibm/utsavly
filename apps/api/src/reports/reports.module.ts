@@ -4,6 +4,9 @@ import { EventStatus, RsvpStatus, TaskStatus } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
+import { HostReportsController } from './host-reports.controller';
+import { HostReportsExporterService } from './host-reports-exporter.service';
+import { HostReportsService } from './host-reports.service';
 
 @Injectable()
 export class ReportsService {
@@ -115,7 +118,8 @@ export class ReportsController {
 }
 
 @Module({
-  controllers: [ReportsController],
-  providers: [ReportsService],
+  controllers: [ReportsController, HostReportsController],
+  providers: [ReportsService, HostReportsService, HostReportsExporterService],
+  exports: [HostReportsService],
 })
 export class ReportsModule {}

@@ -1237,5 +1237,6 @@ export class HostRsvpController {
 @Module({
   controllers: [PublicRsvpController, HostRsvpController],
   providers: [RsvpService],
+  exports: [RsvpService],
 })
 export class RsvpModule {}

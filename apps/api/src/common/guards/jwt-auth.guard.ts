@@ -61,6 +61,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
           throw new UnauthorizedException('Account is inactive or suspended');
         }
         req.user = user;
+        (req as unknown as { firebaseClaims?: unknown }).firebaseClaims = decoded;
         return true;
       }
       throw err instanceof UnauthorizedException

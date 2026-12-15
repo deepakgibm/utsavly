@@ -422,5 +422,6 @@ export class FunctionsController {
 @Module({
   controllers: [FunctionsController],
   providers: [FunctionsService],
+  exports: [FunctionsService],
 })
 export class FunctionsModule {}

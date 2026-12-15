@@ -18,6 +18,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts",
     "prisma:seed:reference": "ts-node prisma/seed-reference.ts",
+    "provision:super-admin": "ts-node prisma/provision-super-admin.ts",
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
@@ -38,6 +39,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "cookie-parser": "^1.4.7",
+    "exceljs": "^4.4.0",
     "firebase-admin": "^14.6.0",
     "helmet": "^8.0.0",
     "ioredis": "^5.4.2",
@@ -45,6 +47,7 @@
     "nodemailer": "^6.9.16",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
+    "pdfkit": "^0.15.2",
     "qrcode": "^1.5.4",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -60,6 +63,7 @@
     "@types/multer": "^1.4.12",
     "@types/nodemailer": "^6.4.17",
     "@types/passport-jwt": "^4.0.1",
+    "@types/pdfkit": "^0.17.7",
     "@types/qrcode": "^1.5.5",
     "@types/supertest": "^6.0.2",
     "jest": "^29.7.0",

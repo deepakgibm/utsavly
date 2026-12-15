@@ -16,7 +16,7 @@ export interface UserProfile {
   profileImage?: string | null;
   authProvider?: string;
   accountStatus?: string;
-  role: 'USER' | 'ADMIN';
+  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN';
   planTier: 'FREE' | 'PREMIUM' | 'PROFESSIONAL';
   subscriptionPlanCode?: 'FREE' | 'PREMIUM_ANNUAL' | 'PROFESSIONAL_ANNUAL' | 'SINGLE_EVENT_PASS';
   subscriptionStatus?: 'ACTIVE' | 'EXPIRED';

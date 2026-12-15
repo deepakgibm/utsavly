@@ -436,6 +436,129 @@ export class AuthService {
     return { reset: true };
   }
 
+  async loginSuperAdmin(
+    dto: LoginDto,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || !user.passwordHash || user.deletedAt) {
+      throw new ForbiddenException('Access denied. Authorised Super Admin credentials required.');
+    }
+
+    const valid = await argon2.verify(user.passwordHash, dto.password);
+    if (!valid) {
+      throw new ForbiddenException('Access denied. Authorised Super Admin credentials required.');
+    }
+
+    if (user.isSuspended || user.accountStatus !== 'ACTIVE') {
+      throw new ForbiddenException(user.suspensionReason || 'Administrator account is suspended or inactive');
+    }
+
+    if (user.role !== 'SUPER_ADMIN') {
+      await this.audit.log({
+        actorUserId: user.id,
+        action: 'SUPER_ADMIN_LOGIN_DENIED',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: { reason: 'INSUFFICIENT_ROLE', role: user.role },
+        ipAddress,
+      });
+      throw new ForbiddenException('Access denied. Your account is not authorised for the Super Admin Portal.');
+    }
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+    });
+
+    await this.audit.log({
+      actorUserId: user.id,
+      action: 'SUPER_ADMIN_LOGIN_SUCCESS',
+      entityType: 'User',
+      entityId: user.id,
+      ipAddress,
+    });
+
+    const tokens = await this.issueTokens(user.id, user.email, user.role, ipAddress, userAgent);
+    return {
+      user: this.serializeUser(user),
+      ...tokens,
+    };
+  }
+
+  async loginSuperAdminWithFirebase(
+    idToken: string,
+    ipAddress?: string,
+    userAgent?: string,
+  ) {
+    if (!this.firebaseAdmin.isConfigured()) {
+      throw new BadRequestException('Google Sign-In is not configured on the server.');
+    }
+    const decoded = await this.firebaseAdmin.verifyIdToken(idToken);
+    const email = decoded.email?.trim().toLowerCase();
+    const firebaseUid = decoded.uid;
+    if (!email || !firebaseUid) {
+      throw new UnauthorizedException('Unable to read verified email from Google token');
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        deletedAt: null,
+        OR: [{ firebaseUid }, { email }],
+      },
+    });
+
+    if (!user) {
+      throw new ForbiddenException('Access denied. No authorised Super Admin account matches this Google identity.');
+    }
+    if (user.isSuspended || user.accountStatus !== 'ACTIVE') {
+      throw new ForbiddenException(user.suspensionReason || 'Administrator account is suspended or inactive');
+    }
+    if (user.role !== 'SUPER_ADMIN') {
+      await this.audit.log({
+        actorUserId: user.id,
+        action: 'SUPER_ADMIN_LOGIN_DENIED',
+        entityType: 'User',
+        entityId: user.id,
+        metadata: { reason: 'INSUFFICIENT_ROLE_FIREBASE', role: user.role },
+        ipAddress,
+      });
+      throw new ForbiddenException('Access denied. Your account is not authorised for the Super Admin Portal.');
+    }
+
+    const requireClaim = process.env.SUPER_ADMIN_REQUIRE_FIREBASE_CLAIM === 'true';
+    const hasClaim =
+      (decoded as Record<string, unknown>).superAdmin === true ||
+      (decoded as Record<string, unknown>).role === 'SUPER_ADMIN';
+    if (requireClaim && !hasClaim) {
+      throw new ForbiddenException('Missing verified Super Admin Firebase claim.');
+    }
+
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        lastLoginAt: new Date(),
+        ...(!user.firebaseUid ? { firebaseUid } : {}),
+      },
+    });
+
+    await this.audit.log({
+      actorUserId: updated.id,
+      action: 'SUPER_ADMIN_FIREBASE_LOGIN_SUCCESS',
+      entityType: 'User',
+      entityId: updated.id,
+      ipAddress,
+    });
+
+    const tokens = await this.issueTokens(updated.id, updated.email, updated.role, ipAddress, userAgent);
+    return {
+      user: this.serializeUser(updated),
+      ...tokens,
+    };
+  }
+
   private async issueTokens(
     userId: string,
     email: string,
