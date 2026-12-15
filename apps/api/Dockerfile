@@ -37,7 +37,8 @@ RUN npm prune --omit=dev \
     node_modules/react-hook-form \
     node_modules/@hookform \
     node_modules/tailwind-merge \
-    node_modules/clsx
+    node_modules/clsx \
+  && mkdir -p /app/apps/api/node_modules
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
@@ -51,6 +52,7 @@ ENV NODE_ENV=production
 ENV PORT=4000
 
 COPY --chown=node:node --from=prod-deps /app/node_modules ./node_modules
+COPY --chown=node:node --from=prod-deps /app/apps/api/node_modules ./apps/api/node_modules
 COPY --chown=node:node --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --chown=node:node --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --chown=node:node --from=builder /app/packages/shared/package.json ./packages/shared/package.json
