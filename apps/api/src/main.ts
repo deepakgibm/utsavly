@@ -97,6 +97,10 @@ async function bootstrap() {
     // Serve validated local uploads (persisted via Docker volume in Stage 1 Compose)
     app.useStaticAssets(path.resolve(process.cwd(), 'uploads'), {
       prefix: '/uploads/',
+      setHeaders: (res: Response) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Disposition', 'inline');
+      },
     });
   }
 

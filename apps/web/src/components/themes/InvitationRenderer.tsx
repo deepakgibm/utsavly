@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  BackgroundMusicConfig,
   CardBackgroundConfig,
   CinematicHeroConfig,
   CoverImageSettings,
@@ -12,6 +13,7 @@ import {
   getEffectiveGuestConfig,
   HinduWeddingCardConfig,
   isValidHttpUrl,
+  normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
@@ -31,6 +33,7 @@ import {
   Phone,
   Sparkles,
 } from 'lucide-react';
+import { BackgroundMusicProvider, useInvitationMusic } from '@/components/guest/BackgroundMusicProvider';
 import { DressCodeSection } from '@/components/guest/DressCodeSection';
 import { FunctionScheduleSection } from '@/components/guest/FunctionScheduleSection';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
@@ -140,6 +143,7 @@ export interface InvitationRenderData {
     envelopeConfig?: Partial<EnvelopeDesignConfig> | null;
     cardConfig?: Partial<HinduWeddingCardConfig> | null;
     heroConfig?: Partial<CinematicHeroConfig> | null;
+    backgroundMusic?: Partial<BackgroundMusicConfig> | null;
   };
   household?: {
     householdName: string;
@@ -206,13 +210,53 @@ export interface InvitationRendererProps {
 }
 
 export function InvitationRenderer(props: InvitationRendererProps) {
-  if (props.data.design.themeSlug === RAM_MANDIR_THEME_SLUG) {
-    return <RamMandirAyodhyaTemplate {...props} />;
-  }
-  if (props.data?.design?.cardConfig?.enabled) {
-    return <HinduWeddingGuestView {...props} />;
-  }
-  return <EmeraldIvoryTemplate {...props} />;
+  const { data, compact = false, introKey = 'default', forceEnvelopePreview = false, skipEnvelopeGate = false } = props;
+  const activeEventKey = (data.event as { id?: string; slug?: string })?.id || (data.event as { slug?: string })?.slug || introKey;
+  const cardPalette = data.design?.cardConfig?.enabled ? data.design.cardConfig.palette : undefined;
+  const themePalette = data.design?.customPalette;
+  const primaryColor = cardPalette?.primary || themePalette?.primary || '#5C1124';
+  const accentColor = cardPalette?.accent || themePalette?.accent || '#C99846';
+  const surfaceColor = cardPalette?.surface || themePalette?.surface || '#FFFDF8';
+
+  // Legacy templateConfig.audio fallback if newer backgroundMusic has not been saved yet
+  const legacyAudio = data.design?.templateConfig?.audio;
+  const effectiveMusicConfig: Partial<BackgroundMusicConfig> | null | undefined =
+    data.design?.backgroundMusic
+      ? data.design.backgroundMusic
+      : legacyAudio?.enabled && legacyAudio.trackUrl
+        ? {
+            musicEnabled: true,
+            musicSource: 'external',
+            musicUrl: legacyAudio.trackUrl,
+            musicTitle: legacyAudio.trackTitle || 'Celebration Music',
+            musicVolume: legacyAudio.volume ?? 65,
+            musicLoop: true,
+            musicFadeIn: true,
+          }
+        : undefined;
+
+  const content =
+    props.data.design.themeSlug === RAM_MANDIR_THEME_SLUG ? (
+      <RamMandirAyodhyaTemplate {...props} />
+    ) : props.data?.design?.cardConfig?.enabled ? (
+      <HinduWeddingGuestView {...props} />
+    ) : (
+      <EmeraldIvoryTemplate {...props} />
+    );
+
+  return (
+    <BackgroundMusicProvider
+      eventKey={activeEventKey}
+      musicConfig={effectiveMusicConfig}
+      primaryColor={primaryColor}
+      accentColor={accentColor}
+      surfaceColor={surfaceColor}
+      hideControl={Boolean(compact || forceEnvelopePreview)}
+      autoAttemptStart={Boolean(skipEnvelopeGate)}
+    >
+      {content}
+    </BackgroundMusicProvider>
+  );
 }
 
 function CoreInvitationRenderer({
@@ -228,6 +272,7 @@ function CoreInvitationRenderer({
   skipEnvelopeGate = false,
 }: InvitationRendererProps) {
   const { event, design, household, functions, venues, announcements, gifts } = data;
+  const { triggerStartFromInteraction } = useInvitationMusic();
 
   const effectiveConfig = getEffectiveGuestConfig(
     guestConfigOverride
@@ -456,6 +501,7 @@ function CoreInvitationRenderer({
           accentColor={palette.accent}
           surfaceColor={palette.surface}
           textColor={palette.text}
+          onStartMusic={triggerStartFromInteraction}
         />
       )}
 

@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BackgroundMusicConfig,
   CardBackgroundConfig,
   CelebrationsBgStyle,
   CinematicHeroConfig,
@@ -10,6 +11,7 @@ import {
   CoupleNameFormat,
   CoverImageLayout,
   CoverImageSettings,
+  DEFAULT_BACKGROUND_MUSIC_CONFIG,
   DEFAULT_COVER_IMAGE_SETTINGS,
   EnvelopeDesignConfig,
   EventGuestExperienceConfig,
@@ -24,6 +26,7 @@ import {
   getStandardThemePalette,
   HinduWeddingCardConfig,
   HostDisplayType,
+  normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCinematicHeroConfig,
   normalizeCoverImageSettings,
@@ -44,6 +47,7 @@ import {
   Image as ImageIcon,
   MailOpen,
   Monitor,
+  Music,
   Redo2,
   Save,
   Smartphone,
@@ -53,6 +57,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
+import { BackgroundMusicPanel } from '@/components/designer/BackgroundMusicPanel';
 import { CardBackgroundEditor } from '@/components/designer/CardBackgroundEditor';
 import { CinematicHeroStudio } from '@/components/designer/CinematicHeroStudio';
 import { EnvelopeDesignerStudio } from '@/components/designer/EnvelopeDesignerStudio';
@@ -99,10 +104,12 @@ interface DesignResponse {
     hinduWeddingEnvelope?: Partial<EnvelopeDesignConfig> | null;
     hinduWeddingCard?: Partial<HinduWeddingCardConfig> | null;
     cinematicHero?: Partial<CinematicHeroConfig> | null;
+    backgroundMusic?: Partial<BackgroundMusicConfig> | null;
   } | null;
   envelopeConfig?: EnvelopeDesignConfig | null;
   cardConfig?: HinduWeddingCardConfig | null;
   heroConfig?: CinematicHeroConfig | null;
+  backgroundMusic?: BackgroundMusicConfig | null;
   theme: { id: string; slug: string; name: string; defaultPalette: Record<string, string> };
   event: {
     eventType: string;
@@ -193,7 +200,12 @@ export default function InvitationDesignerPage() {
     getDefaultCardBackgroundConfig(),
   );
   const [galleryImageUrls, setGalleryImageUrls] = useState<string[]>([]);
-  const [weddingStudioTab, setWeddingStudioTab] = useState<'card' | 'hero' | 'envelope' | 'preview'>('card');
+  const [weddingStudioTab, setWeddingStudioTab] = useState<
+    'card' | 'hero' | 'envelope' | 'music' | 'preview'
+  >('card');
+  const [backgroundMusic, setBackgroundMusic] = useState<BackgroundMusicConfig>(() => ({
+    ...DEFAULT_BACKGROUND_MUSIC_CONFIG,
+  }));
   const [envelopeConfig, setEnvelopeConfig] = useState<EnvelopeDesignConfig>(() =>
     getDefaultEnvelopeDesignConfig(),
   );
@@ -415,6 +427,11 @@ export default function InvitationDesignerPage() {
         seed,
       ),
     );
+    setBackgroundMusic(
+      normalizeBackgroundMusicConfig(
+        design.backgroundMusic || design.draftPayload?.backgroundMusic || null,
+      ),
+    );
     setUndoStack([]);
     setRedoStack([]);
     setGuestConfig(
@@ -474,6 +491,7 @@ export default function InvitationDesignerPage() {
           galleryImageUrls,
           templateConfig,
           cardBackground,
+          backgroundMusic,
           guestExperienceConfig: guestConfig,
           ...(design?.event?.eventType === 'WEDDING'
             ? {
@@ -725,6 +743,7 @@ export default function InvitationDesignerPage() {
           visibleSections,
           templateConfig: isRamMandir ? templateConfig : null,
           cardBackground,
+          backgroundMusic,
           ...(design?.event?.eventType === 'WEDDING'
             ? {
                 envelopeConfig,
@@ -848,7 +867,7 @@ export default function InvitationDesignerPage() {
       {design?.event?.eventType === 'WEDDING' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ivory-300 bg-white px-4 py-3 shadow-xs">
-            <div className="inline-flex rounded-xl border border-ivory-300 bg-ivory-50 p-1">
+            <div className="flex flex-wrap gap-1 rounded-xl border border-ivory-300 bg-ivory-50 p-1">
               <button
                 type="button"
                 onClick={() => setWeddingStudioTab('card')}
@@ -881,6 +900,17 @@ export default function InvitationDesignerPage() {
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5" /> Royal Hero Page
+              </button>
+              <button
+                type="button"
+                onClick={() => setWeddingStudioTab('music')}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  weddingStudioTab === 'music'
+                    ? 'bg-maroon-800 text-white shadow-xs'
+                    : 'text-ink-700 hover:bg-white'
+                }`}
+              >
+                <Music className="h-3.5 w-3.5" /> Background Music
               </button>
               <button
                 type="button"
@@ -1055,6 +1085,14 @@ export default function InvitationDesignerPage() {
                 return asset.publicUrl;
               }}
               onJumpToRsvpPreview={() => setWeddingStudioTab('preview')}
+            />
+          )}
+
+          {weddingStudioTab === 'music' && (
+            <BackgroundMusicPanel
+              eventId={activeEventId}
+              value={backgroundMusic}
+              onChange={(nextMusic) => setBackgroundMusic(nextMusic)}
             />
           )}
 
@@ -1745,6 +1783,13 @@ export default function InvitationDesignerPage() {
             onApplySuggestedTextColor={(suggestedHex) => {
               pushHistory(visibleSections, cardBackground, suggestedHex);
             }}
+          />
+
+          <BackgroundMusicPanel
+            eventId={activeEventId}
+            value={backgroundMusic}
+            onChange={(nextMusic) => setBackgroundMusic(nextMusic)}
+            compact
           />
 
           <div>

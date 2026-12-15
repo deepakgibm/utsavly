@@ -179,6 +179,9 @@ export function InvitationOpeningStage({
   };
 
   const handleSkipIntro = () => {
+    if (onStartMusic) {
+      onStartMusic();
+    }
     markSeen();
     pendingScrollToHeroRef.current = true;
     updateOpenedState(true);

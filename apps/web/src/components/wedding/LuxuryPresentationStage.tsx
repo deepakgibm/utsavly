@@ -10,6 +10,7 @@ import {
   SceneMoodTint,
 } from '@utsavly/shared';
 import { MailOpen, Sparkles } from 'lucide-react';
+import { useInvitationMusic } from '@/components/guest/BackgroundMusicProvider';
 import { DecorativeStickerGraphic, SacredDeityEmblem } from './HinduMotifs';
 
 export type EnvelopeSelectablePart =
@@ -1654,6 +1655,7 @@ export function LuxuryOpeningExperience({
     forceOpened ? 'done' : 'closed',
   );
   const timerRef = useRef<number | null>(null);
+  const { triggerStartFromInteraction } = useInvitationMusic();
 
   useEffect(() => {
     return () => {
@@ -1665,6 +1667,7 @@ export function LuxuryOpeningExperience({
 
   const triggerOpen = () => {
     if (phase !== 'closed') return;
+    triggerStartFromInteraction();
     setPhase('opening');
     try {
       window.sessionStorage.setItem(`utsavly_hindu_env_${introKey}`, '1');
@@ -1709,6 +1712,7 @@ export function LuxuryOpeningExperience({
         <button
           type="button"
           onClick={() => {
+            triggerStartFromInteraction();
             setPhase('done');
             onOpened();
           }}

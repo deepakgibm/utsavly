@@ -11,6 +11,7 @@ import {
   getDefaultHinduWeddingCardConfig,
   getEffectiveGuestConfig,
   getDefaultGuestExperienceConfig,
+  getHinduTemplateById,
   HinduWeddingCardConfig,
   normalizeCinematicHeroConfig,
   normalizeEnvelopeDesignConfig,
@@ -176,6 +177,7 @@ export function HinduWeddingGuestView({
   const festivitiesBlock = cardConfig.blocks.find((b) => b.type === 'festivities');
   const closingBlock = cardConfig.blocks.find((b) => b.type === 'family-closing');
   const welcomingBlock = cardConfig.blocks.find((b) => b.type === 'welcoming-members');
+  const rsvpInfoBlock = cardConfig.blocks.find((b) => b.type === 'rsvp-info');
 
   const patrikaHeading =
     (typeof godBlock?.data?.headingHi === 'string' && godBlock.data.headingHi.trim()) ||
@@ -202,7 +204,17 @@ export function HinduWeddingGuestView({
     functions.find((fn) => /reception|gala|dinner/i.test(fn.title)) || null;
   const closingData = closingBlock?.data as unknown as FamilyClosingBlockData | undefined;
   const welcomingData = welcomingBlock?.data as unknown as WelcomingMembersBlockData | undefined;
+  const rsvpInfoData = rsvpInfoBlock?.data as unknown as { contactNumber?: string } | undefined;
   const welcomingHosts = (welcomingData?.members || []).map((m) => m.trim()).filter(Boolean);
+  const closingLocationText = cfgSec.showVenue
+    ? [event.primaryVenueName?.trim(), event.city?.trim()].filter(Boolean).join(', ')
+    : '';
+  const closingContactPhone = cfgSec.showContactInformation
+    ? (event.guestContactPhone || rsvpInfoData?.contactNumber || '').trim()
+    : '';
+  const closingContactEmail = cfgSec.showContactInformation
+    ? (event.guestContactEmail || '').trim()
+    : '';
 
   return (
     <div
@@ -574,6 +586,13 @@ export function HinduWeddingGuestView({
           brideFamilyLabel={closingData?.brideFamilyLabel}
           familyNamesFallback={event.familyNames}
           welcomingHosts={welcomingHosts}
+          headingFont={
+            welcomingBlock?.style?.fontFamily ||
+            getHinduTemplateById(cardConfig.templateId).headingFont
+          }
+          locationText={closingLocationText || null}
+          contactPhone={closingContactPhone || null}
+          contactEmail={closingContactEmail || null}
           closingText={closingData?.closingTextEn}
         />
       </div>

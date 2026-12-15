@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, Sparkles } from 'lucide-react';
 import type { TemplateCustomConfig } from '@utsavly/shared';
+import { useInvitationMusic } from '@/components/guest/BackgroundMusicProvider';
 import {
   resolveContrastTextColor,
   resolveSectionBgContainerStyle,
@@ -42,11 +43,13 @@ export function OpeningTempleStage({
   onEnter: () => void;
 }) {
   const [entering, setEntering] = useState(false);
+  const { triggerStartFromInteraction } = useInvitationMusic();
   const { colors, decorations, content, animations, images, typography, backgrounds } = config;
   const bg = backgrounds.opening;
   const templeBgUrl = images.templeBackground.url.trim();
 
   const handleEnter = (skipDelay: boolean) => {
+    triggerStartFromInteraction();
     if (skipDelay || !animations.enabled || !animations.openingReveal) {
       onEnter();
       return;

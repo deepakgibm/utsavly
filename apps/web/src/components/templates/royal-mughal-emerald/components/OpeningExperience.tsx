@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { useInvitationMusic } from '@/components/guest/BackgroundMusicProvider';
 import { PetalBurst } from './MughalOrnaments';
 
 export function OpeningExperience({
@@ -34,6 +35,7 @@ export function OpeningExperience({
   const [opening, setOpening] = useState(false);
   const [burstCount, setBurstCount] = useState(0);
   const timerRef = useRef<number | null>(null);
+  const { triggerStartFromInteraction } = useInvitationMusic();
 
   useEffect(() => {
     return () => {
@@ -45,6 +47,7 @@ export function OpeningExperience({
 
   const triggerOpen = () => {
     if (opening) return;
+    triggerStartFromInteraction();
     setOpening(true);
     setBurstCount((c) => c + 1);
     const delay =

@@ -21,6 +21,7 @@ import {
   formatEventDate,
   getDefaultCinematicHeroConfig,
   getDefaultEnvelopeDesignConfig,
+  getHinduTemplateById,
   GodBlessingsBlockData,
   HINDU_COLOR_PALETTES,
   HINDU_WEDDING_TEMPLATES,
@@ -139,7 +140,6 @@ export function HinduCardDesignerStudio({
   );
   const [selectedStickerId, setSelectedStickerId] = useState<string>('');
   const [canvasViewport, setCanvasViewport] = useState<'desktop' | 'mobile'>('desktop');
-  const [newMemberName, setNewMemberName] = useState('');
   const [uploadingField, setUploadingField] = useState<string | null>(null);
   const stickerUploadRef = useRef<HTMLInputElement>(null);
 
@@ -269,8 +269,18 @@ export function HinduCardDesignerStudio({
   const godBlock = cardConfig.blocks.find((b) => b.type === 'god-blessings');
   const closingBlock = cardConfig.blocks.find((b) => b.type === 'family-closing');
   const welcomingBlock = cardConfig.blocks.find((b) => b.type === 'welcoming-members');
+  const rsvpInfoBlock = cardConfig.blocks.find((b) => b.type === 'rsvp-info');
   const closingBlockData = closingBlock?.data as unknown as FamilyClosingBlockData | undefined;
   const welcomingBlockData = welcomingBlock?.data as unknown as WelcomingMembersBlockData | undefined;
+  const rsvpInfoBlockData = rsvpInfoBlock?.data as unknown as { contactNumber?: string } | undefined;
+  const closingLocationPreview = [eventCtx.primaryVenueName?.trim(), eventCtx.city?.trim()]
+    .filter(Boolean)
+    .join(', ');
+  const closingContactPhonePreview = (
+    eventCtx.guestContactPhone ||
+    rsvpInfoBlockData?.contactNumber ||
+    ''
+  ).trim();
   const patrikaDeityKey =
     ((typeof godBlock?.data?.deity === 'string' && godBlock.data.deity) ||
       'ganesha') as SacredDeityKey;
@@ -939,6 +949,12 @@ export function HinduCardDesignerStudio({
               brideFamilyLabel={closingBlockData?.brideFamilyLabel}
               familyNamesFallback={familyNamesFallback}
               welcomingHosts={(welcomingBlockData?.members || []).map((m) => m.trim()).filter(Boolean)}
+              headingFont={
+                cardConfig.blocks.find((b) => b.type === 'welcoming-members')?.style?.fontFamily ||
+                getHinduTemplateById(cardConfig.templateId).headingFont
+              }
+              locationText={closingLocationPreview || null}
+              contactPhone={closingContactPhonePreview || null}
               closingText={closingBlockData?.closingTextEn}
             />
           )}
@@ -1149,8 +1165,6 @@ export function HinduCardDesignerStudio({
             <BlockContentPropertiesForm
               block={selectedBlock}
               eventCtx={eventCtx}
-              newMemberName={newMemberName}
-              setNewMemberName={setNewMemberName}
               uploadingField={uploadingField}
               onUpdateData={(patch) => updateBlockData(selectedBlock.id, patch)}
               onUploadImage={uploadBlockImage}
@@ -1392,16 +1406,12 @@ export function HinduCardDesignerStudio({
 function BlockContentPropertiesForm({
   block,
   eventCtx,
-  newMemberName,
-  setNewMemberName,
   uploadingField,
   onUpdateData,
   onUploadImage,
 }: {
   block: HinduWeddingBlock;
   eventCtx: CardEventLiveContext;
-  newMemberName: string;
-  setNewMemberName: (val: string) => void;
   uploadingField: string | null;
   onUpdateData: (patch: Record<string, unknown>) => void;
   onUploadImage: (file: File, purpose: string, onDone: (url: string) => void) => Promise<void>;
@@ -1907,7 +1917,7 @@ function BlockContentPropertiesForm({
 
     case 'welcoming-members': {
       const d = block.data as unknown as WelcomingMembersBlockData;
-      const members = d.members || [];
+      const membersText = (d.members || []).join('\n');
       return (
         <div className="space-y-2.5 text-xs">
           <Input
@@ -1920,60 +1930,21 @@ function BlockContentPropertiesForm({
             value={d.headingHi || ''}
             onChange={(e) => onUpdateData({ headingHi: e.target.value })}
           />
-          <div>
-            <label className="block text-[11px] text-ink-600">Display Format</label>
-            <select
-              value={d.layoutStyle || 'chips'}
-              onChange={(e) => onUpdateData({ layoutStyle: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-ivory-300 bg-white px-2.5 py-1.5 text-xs"
-            >
-              <option value="chips">Pill Badges</option>
-              <option value="columns">Two-Column List</option>
-              <option value="inline">Inline Flowing</option>
-            </select>
-          </div>
-          <div className="flex gap-1.5">
-            <Input
-              label="Add Family Member / Elder Name"
-              placeholder="e.g., Uncle Ramesh & Aunt Kavita"
-              value={newMemberName}
-              onChange={(e) => setNewMemberName(e.target.value)}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                if (!newMemberName.trim()) return;
-                onUpdateData({ members: [...members, newMemberName.trim()] });
-                setNewMemberName('');
-              }}
-              className="mt-5 shrink-0 rounded-xl bg-maroon-800 px-3 py-2 font-medium text-white"
-            >
-              Add
-            </button>
-          </div>
-          {members.length > 0 && (
-            <div className="space-y-1">
-              {members.map((m, idx) => (
-                <div
-                  key={`${m}-${idx}`}
-                  className="flex items-center justify-between rounded-lg border border-ivory-200 bg-ivory-50 px-2.5 py-1"
-                >
-                  <span>{m}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateData({
-                        members: members.filter((_, i) => i !== idx),
-                      })
-                    }
-                    className="text-red-600 hover:underline"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          <Textarea
+            label="Looking Forward to Welcoming You (One Name per Line)"
+            rows={5}
+            placeholder={"Shyam Sundar Sarswat\nYogesh Sarswat\nVikash Sarswat\nAvinash Sarswat"}
+            value={membersText}
+            onChange={(e) =>
+              onUpdateData({
+                members: e.target.value.split(/\r?\n/),
+                layoutStyle: 'vertical',
+              })
+            }
+          />
+          <p className="text-[11px] leading-relaxed text-ink-600">
+            Enter one name per line (English or Hindi). Spaces within a multi-word name are preserved, and each line renders centred one below another on the invitation.
+          </p>
         </div>
       );
     }

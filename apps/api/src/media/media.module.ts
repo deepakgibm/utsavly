@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   ForbiddenException,
   Get,
   Injectable,
@@ -37,6 +38,8 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/mpeg',
   'audio/mp3',
   'audio/mp4',
+  'audio/x-m4a',
+  'audio/aac',
   'audio/ogg',
   'audio/wav',
   'audio/x-wav',
@@ -50,11 +53,13 @@ const MIME_TO_EXT: Record<string, string> = {
   'audio/mpeg': '.mp3',
   'audio/mp3': '.mp3',
   'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/aac': '.aac',
   'audio/ogg': '.ogg',
   'audio/wav': '.wav',
   'audio/x-wav': '.wav',
 };
-const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm|mp3|m4a|ogg|wav)$/i;
+const VALID_STORAGE_KEY_RE = /^(events\/(?:[0-9a-f-]{36}|user-[0-9a-f-]{36}))\/[0-9a-f-]{36}\.(jpg|png|webp|mp4|webm|mp3|m4a|aac|ogg|wav)$/i;
 
 function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
   if (buffer.length < 12) return false;
@@ -75,8 +80,13 @@ function hasValidMediaSignature(buffer: Buffer, mimeType: string): boolean {
       buffer.subarray(8, 12).toString('ascii') === 'WEBP'
     );
   }
-  if (mimeType === 'video/mp4' || mimeType === 'audio/mp4') {
+  if (mimeType === 'video/mp4' || mimeType === 'audio/mp4' || mimeType === 'audio/x-m4a') {
     return buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+  }
+  if (mimeType === 'audio/aac') {
+    const isAdts = buffer[0] === 0xff && (buffer[1] & 0xf6) === 0xf0;
+    const isFtyp = buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+    return isAdts || isFtyp;
   }
   if (mimeType === 'video/webm') {
     return (
@@ -322,9 +332,58 @@ export class MediaService {
       return;
     }
 
-    res.setHeader('Content-Type', asset.mimeType || 'application/octet-stream');
+    const [metadata] = await file.getMetadata();
+    const totalSize = Number(metadata?.size || 0);
+    const mimeType = asset.mimeType || 'application/octet-stream';
+
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'inline');
     res.setHeader('Cache-Control', 'private, max-age=3600');
+
+    const rangeHeader = req.headers.range;
+    if (rangeHeader && totalSize > 0) {
+      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+      if (match) {
+        let start = match[1] ? Number(match[1]) : 0;
+        let end = match[2] ? Number(match[2]) : totalSize - 1;
+        if (!match[1] && match[2]) {
+          // Suffix-byte-range-spec: bytes=-500
+          start = Math.max(0, totalSize - Number(match[2]));
+          end = totalSize - 1;
+        }
+        if (
+          Number.isFinite(start) &&
+          Number.isFinite(end) &&
+          start >= 0 &&
+          start <= end &&
+          end < totalSize
+        ) {
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${totalSize}`);
+          res.setHeader('Content-Length', String(end - start + 1));
+          file
+            .createReadStream({ start, end })
+            .on('error', (err) => {
+              this.logger.warn(`GCS range stream error for ${storageKey}: ${err.message}`);
+              if (!res.headersSent) {
+                res.status(500).json({ message: 'Failed to read media asset' });
+              }
+            })
+            .pipe(res);
+          return;
+        }
+        res.status(416);
+        res.setHeader('Content-Range', `bytes */${totalSize}`);
+        res.end();
+        return;
+      }
+    }
+
+    if (totalSize > 0) {
+      res.setHeader('Content-Length', String(totalSize));
+    }
 
     file
       .createReadStream()
@@ -335,6 +394,67 @@ export class MediaService {
         }
       })
       .pipe(res);
+  }
+
+  async deleteAsset(assetId: string, user: AuthUser) {
+    if (!isValidUuid(assetId)) {
+      throw new BadRequestException('Invalid asset id');
+    }
+    const asset = await this.prisma.mediaAsset.findFirst({
+      where: { id: assetId, deletedAt: null },
+      include: {
+        event: {
+          include: {
+            members: { where: { userId: user.id, inviteStatus: 'ACCEPTED' } },
+          },
+        },
+      },
+    });
+    if (!asset) {
+      throw new NotFoundException('Media asset not found');
+    }
+    const isOwner = asset.userId === user.id || asset.event?.ownerId === user.id;
+    const isPermittedMember = Boolean(
+      asset.event?.members?.some((m) =>
+        m.permissions.includes(CollaboratorPermission.MANAGE_INVITATION),
+      ),
+    );
+    if (!isOwner && !isPermittedMember) {
+      throw new ForbiddenException('You do not have permission to delete this media asset');
+    }
+
+    // Never remove underlying storage object if referenced by other events or published snapshots
+    const otherDesignRefs = await this.prisma.invitationDesign.findMany({
+      where: asset.eventId ? { eventId: { not: asset.eventId } } : undefined,
+      select: { draftPayload: true, publishedSnapshot: true },
+    });
+    const serializedRefs = otherDesignRefs.some((row) => {
+      const text = JSON.stringify(row);
+      return text.includes(asset.publicUrl) || text.includes(asset.storageKey);
+    });
+
+    await this.prisma.mediaAsset.update({
+      where: { id: asset.id },
+      data: { deletedAt: new Date() },
+    });
+
+    if (!serializedRefs) {
+      if (this.gcsStorage && this.gcsBucketName) {
+        await this.gcsStorage
+          .bucket(this.gcsBucketName)
+          .file(asset.storageKey)
+          .delete({ ignoreNotFound: true })
+          .catch(() => {});
+      } else if (!this.s3Client) {
+        const uploadRoot = path.resolve(process.cwd(), 'uploads');
+        const fullPath = path.join(uploadRoot, asset.storageKey);
+        if (fullPath.startsWith(uploadRoot)) {
+          await fs.unlink(fullPath).catch(() => {});
+        }
+      }
+    }
+
+    return { deleted: true, id: asset.id };
   }
 }
 
@@ -367,6 +487,12 @@ export class MediaController {
   @ApiOperation({ summary: 'Generate a temporary signed read URL for an authorized media asset' })
   getSignedUrl(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.mediaService.getSignedUrlForAsset(id, user);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete an uploaded event media asset when replaced or removed' })
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.mediaService.deleteAsset(id, user);
   }
 }
 

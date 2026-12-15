@@ -1,10 +1,11 @@
 'use client';
 
 import React from 'react';
-import type {
-  ClosingSectionConfig,
-  HinduPalettePreset,
-  SacredDeityKey,
+import {
+  normalizeWelcomingNamesList,
+  type ClosingSectionConfig,
+  type HinduPalettePreset,
+  type SacredDeityKey,
 } from '@utsavly/shared';
 import { SacredDeityEmblem } from './HinduMotifs';
 
@@ -71,6 +72,11 @@ export function WeddingClosingSection({
   brideFamilyLabel,
   familyNamesFallback,
   welcomingHosts = [],
+  welcomingHeading = 'Looking Forward to Welcoming You',
+  headingFont,
+  locationText,
+  contactPhone,
+  contactEmail,
   closingText,
 }: {
   closing?: ClosingSectionConfig;
@@ -80,7 +86,12 @@ export function WeddingClosingSection({
   groomFamilyLabel?: string;
   brideFamilyLabel?: string;
   familyNamesFallback?: string | null;
-  welcomingHosts?: string[];
+  welcomingHosts?: string[] | string;
+  welcomingHeading?: string;
+  headingFont?: string;
+  locationText?: string | null;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
   closingText?: string;
 }) {
   if (closing && !closing.enabled) return null;
@@ -98,6 +109,13 @@ export function WeddingClosingSection({
   const headline = closing?.headline?.trim() || "We can't wait to celebrate with you";
   const blessingNote =
     closing?.blessingNote?.trim() || closingText?.trim() || 'With love, warmth & gratitude';
+  const cleanWelcomingHosts = normalizeWelcomingNamesList(welcomingHosts);
+  const cleanLocation = locationText?.trim() || '';
+  const cleanPhone = contactPhone?.trim() || '';
+  const cleanEmail = contactEmail?.trim() || '';
+  const welcomingFontFamily = headingFont
+    ? `"${headingFont}", "Noto Serif Devanagari", Georgia, serif`
+    : 'var(--font-cormorant), "Noto Serif Devanagari", Georgia, serif';
 
   return (
     <section
@@ -106,7 +124,7 @@ export function WeddingClosingSection({
       className="mx-auto w-full max-w-3xl px-3 pt-4 pb-8 sm:px-6"
     >
       <div
-        className="relative overflow-hidden rounded-t-[140px] rounded-b-3xl border-2 px-6 pt-12 pb-10 text-center shadow-2xl sm:px-12 sm:pt-16 sm:pb-12"
+        className="relative overflow-hidden rounded-t-[140px] rounded-b-3xl border-2 px-6 pt-12 pb-14 text-center shadow-2xl sm:px-12 sm:pt-16 sm:pb-16"
         style={{
           background: `radial-gradient(circle at 50% 24%, #FFFDF8 0%, ${palette.surface} 46%, ${palette.background} 100%)`,
           borderColor: palette.accent,
@@ -215,28 +233,60 @@ export function WeddingClosingSection({
             </p>
           )}
 
-          {welcomingHosts.length > 0 && (
-            <div className="pt-1">
+          {cleanWelcomingHosts.length > 0 && (
+            <div className="pt-2">
               <p
-                className="mb-2 text-[11px] font-semibold uppercase tracking-[0.2em]"
+                className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.2em]"
                 style={{ color: palette.primary }}
               >
-                Looking Forward to Welcoming You
+                {welcomingHeading}
               </p>
-              <div className="flex flex-wrap justify-center gap-1.5">
-                {welcomingHosts.map((host, i) => (
-                  <span
+              <div
+                data-testid="closing-welcoming-names"
+                className="mx-auto flex max-w-md flex-col items-center space-y-1.5 text-center"
+                style={{
+                  color: palette.text,
+                  fontFamily: welcomingFontFamily,
+                }}
+              >
+                {cleanWelcomingHosts.map((host, i) => (
+                  <p
                     key={`${host}-${i}`}
-                    className="rounded-full border px-3 py-1 text-xs font-medium"
-                    style={{
-                      borderColor: `${palette.accent}66`,
-                      backgroundColor: 'rgba(255,255,255,0.75)',
-                    }}
+                    className="w-full break-words text-base font-medium leading-relaxed tracking-wide sm:text-lg"
                   >
                     {host}
-                  </span>
+                  </p>
                 ))}
               </div>
+            </div>
+          )}
+
+          {(cleanLocation || cleanPhone || cleanEmail) && (
+            <div
+              data-testid="closing-location-contact"
+              className="mx-auto mt-4 flex max-w-md flex-col items-center space-y-1 border-t pt-3.5 text-center text-xs leading-relaxed opacity-85 sm:text-sm"
+              style={{ borderColor: `${palette.accent}44`, color: palette.text }}
+            >
+              {cleanLocation && (
+                <p className="w-full break-words font-medium">{cleanLocation}</p>
+              )}
+              {cleanPhone && (
+                <p className="w-full break-words">
+                  <a
+                    href={`tel:${cleanPhone.replace(/[^+\d]/g, '')}`}
+                    className="underline-offset-4 hover:underline"
+                  >
+                    {cleanPhone}
+                  </a>
+                </p>
+              )}
+              {cleanEmail && (
+                <p className="w-full break-words">
+                  <a href={`mailto:${cleanEmail}`} className="underline-offset-4 hover:underline">
+                    {cleanEmail}
+                  </a>
+                </p>
+              )}
             </div>
           )}
 

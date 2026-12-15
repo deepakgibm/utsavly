@@ -1132,5 +1132,6 @@ export * from './card-background';
 export * from './hindu-wedding-designer';
 export * from './envelope-studio';
 export * from './cinematic-hero';
+export * from './background-music';
 export * from './brand';
 

@@ -526,14 +526,36 @@ export function InvitationSectionsStudioPanel({
 
   if (studioView === 'closing') {
     const closingBlock = cardConfig.blocks.find((b) => b.type === 'family-closing');
+    const welcomingBlock = cardConfig.blocks.find((b) => b.type === 'welcoming-members');
     const groomFam = String(closingBlock?.data?.groomFamilyLabel || '');
     const brideFam = String(closingBlock?.data?.brideFamilyLabel || '');
+    const welcomingMembersText = Array.isArray(welcomingBlock?.data?.members)
+      ? (welcomingBlock.data.members as string[]).join('\n')
+      : '';
     const patchFamilies = (patch: { groomFamilyLabel?: string; brideFamilyLabel?: string }) => {
       if (!closingBlock) return;
       onChangeCard({
         ...cardConfig,
         blocks: cardConfig.blocks.map((b) =>
           b.id === closingBlock.id ? { ...b, data: { ...b.data, ...patch } } : b,
+        ),
+      });
+    };
+    const patchWelcomingMembers = (rawText: string) => {
+      if (!welcomingBlock) return;
+      onChangeCard({
+        ...cardConfig,
+        blocks: cardConfig.blocks.map((b) =>
+          b.id === welcomingBlock.id
+            ? {
+                ...b,
+                data: {
+                  ...b.data,
+                  members: rawText.split(/\r?\n/),
+                  layoutStyle: 'vertical',
+                },
+              }
+            : b,
         ),
       });
     };
@@ -583,6 +605,21 @@ export function InvitationSectionsStudioPanel({
               value={brideFam}
               onChange={(e) => patchFamilies({ brideFamilyLabel: e.target.value })}
             />
+          </div>
+        )}
+
+        {welcomingBlock && (
+          <div className="space-y-1">
+            <Textarea
+              label="Looking Forward to Welcoming You (One Name per Line)"
+              rows={5}
+              placeholder={"Shyam Sundar Sarswat\nYogesh Sarswat\nVikash Sarswat\nAvinash Sarswat"}
+              value={welcomingMembersText}
+              onChange={(e) => patchWelcomingMembers(e.target.value)}
+            />
+            <p className="text-[11px] leading-relaxed text-ink-600">
+              Each line displays centred one below another on the closing card. Venue location and contact details appear automatically below the names when set in Event Settings.
+            </p>
           </div>
         )}
 

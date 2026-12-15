@@ -13,6 +13,8 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import * as dns from 'node:dns/promises';
+import * as net from 'node:net';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -22,11 +24,15 @@ import {
   CoverAspectPreset,
   CoverFitMode,
   CoverImageLayout,
+  DEFAULT_BACKGROUND_MUSIC_CONFIG,
+  getActiveMusicLibraryTracks,
   getEffectiveGuestConfig,
   getRamMandirThemeFonts,
   getRamMandirThemePalette,
   getStandardThemeFonts,
   getStandardThemePalette,
+  MUSIC_LIBRARY_CATEGORIES,
+  normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCinematicHeroConfig,
   normalizeCoverImageSettings,
@@ -37,6 +43,7 @@ import {
   RAM_MANDIR_THEME_META,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
+  validateExternalAudioUrlFormat,
 } from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
@@ -238,6 +245,32 @@ class UpdateInvitationDesignDto {
   @IsObject()
   @IsOptional()
   heroConfig?: Record<string, unknown> | null;
+
+  @IsObject()
+  @IsOptional()
+  backgroundMusic?: Record<string, unknown> | null;
+}
+
+class ValidateMusicUrlDto {
+  @IsString()
+  @MinLength(8)
+  @MaxLength(600)
+  url!: string;
+}
+
+function isPrivateOrLoopbackIp(ip: string): boolean {
+  if (!ip) return true;
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map(Number);
+    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
+    return false;
+  }
+  const low = ip.toLowerCase();
+  return low === '::1' || low === '::' || low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe80:');
 }
 
 @Injectable()
@@ -328,6 +361,9 @@ export class InvitationsService {
       (draftObj.cinematicHero as Record<string, unknown> | undefined) || null,
       designerSeed,
     );
+    const backgroundMusic = normalizeBackgroundMusicConfig(
+      (draftObj.backgroundMusic as Record<string, unknown> | undefined) || null,
+    );
     return {
       ...design,
       customPalette: isEmeraldStandard
@@ -339,6 +375,7 @@ export class InvitationsService {
       envelopeConfig,
       cardConfig,
       heroConfig,
+      backgroundMusic,
       event: {
         ...design.event,
         venueAddress,
@@ -423,6 +460,16 @@ export class InvitationsService {
     if (dto.heroConfig !== undefined && dto.heroConfig !== null) {
       assertPersistentUrlsDeep(dto.heroConfig, 'heroConfig');
     }
+    if (dto.backgroundMusic !== undefined && dto.backgroundMusic !== null) {
+      assertPersistentUrlsDeep(dto.backgroundMusic, 'backgroundMusic');
+      const rawMusic = dto.backgroundMusic as Record<string, unknown>;
+      if (rawMusic.musicSource === 'external' && typeof rawMusic.musicUrl === 'string' && rawMusic.musicUrl.trim()) {
+        const extCheck = validateExternalAudioUrlFormat(rawMusic.musicUrl);
+        if (!extCheck.valid) {
+          throw new BadRequestException(extCheck.error || 'Invalid external audio URL');
+        }
+      }
+    }
     const nextTemplateConfig =
       dto.templateConfig !== undefined
         ? normalizeTemplateCustomConfig(dto.templateConfig)
@@ -451,6 +498,12 @@ export class InvitationsService {
           ? null
           : normalizeCinematicHeroConfig(dto.heroConfig)
         : undefined;
+    const nextBackgroundMusic =
+      dto.backgroundMusic !== undefined
+        ? dto.backgroundMusic === null
+          ? { ...DEFAULT_BACKGROUND_MUSIC_CONFIG }
+          : normalizeBackgroundMusicConfig(dto.backgroundMusic)
+        : undefined;
     const existingDraft =
       existing.draftPayload && typeof existing.draftPayload === 'object'
         ? (existing.draftPayload as Record<string, unknown>)
@@ -464,7 +517,8 @@ export class InvitationsService {
       nextCardBackground !== undefined ||
       nextEnvelopeConfig !== undefined ||
       nextCardConfig !== undefined ||
-      nextHeroConfig !== undefined;
+      nextHeroConfig !== undefined ||
+      nextBackgroundMusic !== undefined;
     const nextDraftPayload = hasDraftUpdates
       ? {
           ...existingDraft,
@@ -481,6 +535,7 @@ export class InvitationsService {
           ...(nextEnvelopeConfig !== undefined ? { hinduWeddingEnvelope: nextEnvelopeConfig } : {}),
           ...(nextCardConfig !== undefined ? { hinduWeddingCard: nextCardConfig } : {}),
           ...(nextHeroConfig !== undefined ? { cinematicHero: nextHeroConfig } : {}),
+          ...(nextBackgroundMusic !== undefined ? { backgroundMusic: nextBackgroundMusic } : {}),
         }
       : undefined;
 
@@ -586,6 +641,9 @@ export class InvitationsService {
       hinduWeddingEnvelope: existingDraft?.hinduWeddingEnvelope ?? null,
       hinduWeddingCard: existingDraft?.hinduWeddingCard ?? null,
       cinematicHero: existingDraft?.cinematicHero ?? null,
+      backgroundMusic: normalizeBackgroundMusicConfig(
+        (existingDraft?.backgroundMusic as Record<string, unknown> | undefined) || null,
+      ),
     };
 
     const [updatedDesign] = await this.prisma.$transaction([
@@ -594,7 +652,7 @@ export class InvitationsService {
         data: {
           isPublished: true,
           publishedAt: new Date(),
-          publishedSnapshot: snapshot as Prisma.InputJsonValue,
+          publishedSnapshot: snapshot as unknown as Prisma.InputJsonValue,
         },
         include: { theme: true },
       }),
@@ -912,6 +970,10 @@ export class InvitationsService {
       (snap && 'cinematicHero' in snap ? snap.cinematicHero : undefined) ??
       draftObj.cinematicHero ??
       null;
+    const rawMusic =
+      (snap && 'backgroundMusic' in snap ? snap.backgroundMusic : undefined) ??
+      draftObj.backgroundMusic ??
+      null;
 
     return {
       guestConfig,
@@ -1004,6 +1066,9 @@ export class InvitationsService {
         envelopeConfig: rawEnvelope ? normalizeEnvelopeDesignConfig(rawEnvelope as Record<string, unknown>) : null,
         cardConfig: rawCard ? normalizeHinduWeddingCardConfig(rawCard as Record<string, unknown>) : null,
         heroConfig: rawHero ? normalizeCinematicHeroConfig(rawHero as Record<string, unknown>) : null,
+        backgroundMusic: rawMusic
+          ? normalizeBackgroundMusicConfig(rawMusic as Record<string, unknown>)
+          : { ...DEFAULT_BACKGROUND_MUSIC_CONFIG },
       },
       household: household
         ? {
@@ -1102,6 +1167,91 @@ export class InvitationsService {
         : [],
     };
   }
+
+  async validateExternalAudioUrl(rawUrl: string) {
+    const formatCheck = validateExternalAudioUrlFormat(rawUrl);
+    if (!formatCheck.valid || !formatCheck.normalizedUrl) {
+      throw new BadRequestException(formatCheck.error || 'Invalid audio URL');
+    }
+
+    const parsed = new URL(formatCheck.normalizedUrl);
+    if (net.isIP(parsed.hostname)) {
+      if (isPrivateOrLoopbackIp(parsed.hostname)) {
+        throw new BadRequestException('Private or local network audio URLs are not permitted.');
+      }
+    } else {
+      try {
+        const resolved = await dns.lookup(parsed.hostname, { all: true });
+        if (!resolved.length || resolved.some((entry) => isPrivateOrLoopbackIp(entry.address))) {
+          throw new BadRequestException('Audio URL hostname resolves to a restricted network address.');
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+        throw new BadRequestException('Unable to resolve the audio URL domain. Check the URL and try again.');
+      }
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      let response = await fetch(formatCheck.normalizedUrl, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+
+      if (response.status === 405 || response.status === 501) {
+        response = await fetch(formatCheck.normalizedUrl, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-0' },
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+      }
+
+      if (response.status >= 300 && response.status < 400) {
+        throw new BadRequestException(
+          'External audio URL redirects to another address. Provide the final direct HTTPS audio file URL.',
+        );
+      }
+
+      if (!response.ok) {
+        throw new BadRequestException(
+          `Audio source returned HTTP ${response.status}. Verify the file is publicly accessible.`,
+        );
+      }
+
+      const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      const hasAudioExt = /\.(mp3|m4a|aac|ogg|wav)(?:$|\?)/i.test(parsed.pathname);
+      const isSupportedType =
+        contentType.startsWith('audio/') ||
+        contentType === 'application/ogg' ||
+        ((contentType === 'application/octet-stream' || contentType === '') && hasAudioExt);
+
+      if (!isSupportedType) {
+        throw new BadRequestException(
+          `URL returned unsupported content type "${contentType || 'unknown'}". Direct MP3, M4A, OGG, or WAV audio is required.`,
+        );
+      }
+
+      const lengthHeader = response.headers.get('content-length');
+      const contentLength = lengthHeader && Number.isFinite(Number(lengthHeader)) ? Number(lengthHeader) : null;
+
+      return {
+        valid: true,
+        normalizedUrl: formatCheck.normalizedUrl,
+        contentType: contentType || 'audio/mpeg',
+        contentLength,
+      };
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException(
+        'Could not reach the external audio URL within timeout. Ensure CORS/HTTPS access is enabled and the URL points directly to an audio file.',
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }
 
 @ApiTags('Invitations')
@@ -1140,6 +1290,27 @@ export class InvitationsController {
   @ApiOperation({ summary: 'Unpublish invitation back to draft' })
   unpublish(@Param('eventId') eventId: string, @CurrentUser() user: AuthUser) {
     return this.invitationsService.unpublish(eventId, user.id);
+  }
+
+  @Post('validate-music-url')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Validate an external HTTPS audio URL for background music' })
+  validateMusicUrl(@Body() dto: ValidateMusicUrlDto) {
+    return this.invitationsService.validateExternalAudioUrl(dto.url);
+  }
+}
+
+@ApiTags('Public Music Library')
+@Controller('public/music-library')
+export class PublicMusicLibraryController {
+  @Get()
+  @Throttle({ default: { limit: 300, ttl: 60000 } })
+  @ApiOperation({ summary: 'List active built-in background music tracks and categories' })
+  listTracks() {
+    return {
+      categories: MUSIC_LIBRARY_CATEGORIES,
+      tracks: getActiveMusicLibraryTracks(),
+    };
   }
 }
 
@@ -1180,7 +1351,12 @@ export class PublicEventController {
 }
 
 @Module({
-  controllers: [InvitationsController, PublicInvitationController, PublicEventController],
+  controllers: [
+    InvitationsController,
+    PublicInvitationController,
+    PublicEventController,
+    PublicMusicLibraryController,
+  ],
   providers: [InvitationsService],
   exports: [InvitationsService],
 })

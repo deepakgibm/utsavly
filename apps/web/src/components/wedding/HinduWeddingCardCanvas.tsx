@@ -11,6 +11,7 @@ import {
   FestivitiesBlockData,
   formatEventDate,
   getHinduDayOfWeek,
+  getHinduTemplateById,
   GodBlessingsBlockData,
   HinduWeddingBlock,
   HinduWeddingCardConfig,
@@ -528,7 +529,7 @@ export function HinduWeddingCardCanvas({
         const members = (d.members || []).map((m) => m.trim()).filter(Boolean);
         if (members.length === 0 && !editable) return null;
         return (
-          <div className="space-y-2">
+          <div className="space-y-2.5 text-center">
             <p
               className="text-xs font-semibold uppercase tracking-[0.18em]"
               style={{ color: palette.accent }}
@@ -537,26 +538,23 @@ export function HinduWeddingCardCanvas({
             </p>
             {members.length === 0 ? (
               <p className="text-xs italic opacity-60">
-                Add family elders or welcoming host names in Properties panel
+                Add welcoming names in the designer (one name per line)
               </p>
-            ) : d.layoutStyle === 'columns' ? (
-              <ul className="mx-auto grid max-w-md grid-cols-2 gap-1.5 text-xs sm:text-sm">
-                {members.map((m, i) => (
-                  <li key={`${m}-${i}`}>{m}</li>
-                ))}
-              </ul>
-            ) : d.layoutStyle === 'inline' ? (
-              <p className="text-xs sm:text-sm leading-relaxed">{members.join(' • ')}</p>
             ) : (
-              <div className="flex flex-wrap justify-center gap-1.5">
+              <div
+                className="mx-auto flex max-w-md flex-col items-center space-y-1.5 text-center"
+                style={{
+                  color: palette.text,
+                  fontFamily: `"${block.style.fontFamily || getHinduTemplateById(cardConfig.templateId).headingFont}", "Noto Serif Devanagari", Georgia, serif`,
+                }}
+              >
                 {members.map((m, i) => (
-                  <span
+                  <p
                     key={`${m}-${i}`}
-                    className="rounded-full border px-3 py-0.5 text-xs"
-                    style={{ borderColor: `${palette.border}99`, backgroundColor: 'rgba(255,255,255,0.6)' }}
+                    className="w-full break-words text-sm font-medium leading-relaxed tracking-wide sm:text-base"
                   >
                     {m}
-                  </span>
+                  </p>
                 ))}
               </div>
             )}

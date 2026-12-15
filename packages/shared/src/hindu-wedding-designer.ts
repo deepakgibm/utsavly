@@ -435,7 +435,23 @@ export interface WelcomingMembersBlockData {
   headingEn: string;
   headingHi: string;
   members: string[];
-  layoutStyle: 'inline' | 'columns' | 'chips';
+  layoutStyle?: 'vertical' | 'inline' | 'columns' | 'chips';
+}
+
+export function normalizeWelcomingNamesList(input: unknown): string[] {
+  if (Array.isArray(input)) {
+    return input
+      .flatMap((item) => (typeof item === 'string' ? item.split(/\r?\n/) : []))
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+  if (typeof input === 'string') {
+    return input
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+  return [];
 }
 
 export interface RsvpInfoBlockData {
@@ -1219,7 +1235,7 @@ export function getDefaultHinduWeddingCardConfig(
         headingEn: 'Looking Forward to Welcome You (Darshanabhilashi)',
         headingHi: 'दर्शनाभिलाषी / स्वागतातुर',
         members: [],
-        layoutStyle: 'chips',
+        layoutStyle: 'vertical',
       },
     },
     {

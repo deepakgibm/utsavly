@@ -18,6 +18,7 @@ out/
 deployment/.env.deploy
 
 # Uploads & generated local storage
+uploads/
 apps/api/uploads/
 .runtime/
 .firebase/
