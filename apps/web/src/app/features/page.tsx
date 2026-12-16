@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import {
   CalendarCheck,
@@ -11,6 +12,14 @@ import {
   Users,
 } from 'lucide-react';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { buildPublicMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPublicMetadata({
+  title: 'Features — Household Guest Lists, RSVPs & Multi-Function Schedules',
+  description:
+    'Explore Hamara Utsav features: capacity-enforced RSVPs, WhatsApp & QR sharing, travel & hospitality tracking, Excel/PDF reports, and private checklists.',
+  path: '/features',
+});
 
 const MODULES = [
   {

@@ -38,6 +38,12 @@ export async function generateMetadata({
         type: 'website',
         images: [{ url: ogImage, alt: invite.design.coupleOrHostNames }],
       },
+      twitter: {
+        card: 'summary_large_image',
+        title: ogTitle,
+        description: ogDesc,
+        images: [ogImage],
+      },
     };
   } catch {
     return {

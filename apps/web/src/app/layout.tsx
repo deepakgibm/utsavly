@@ -4,7 +4,7 @@ import './globals.css';
 import { Providers } from '@/components/providers';
 import { getServerMetadataOrigin } from '@/lib/app-url';
 
-export const dynamic = 'force-dynamic';
+import { DEFAULT_OG_IMAGE } from '@/lib/seo';
 
 export const metadata: Metadata = {
   metadataBase: new URL(getServerMetadataOrigin()),
@@ -13,6 +13,7 @@ export const metadata: Metadata = {
     template: `%s | ${APP_BRAND.name}`,
   },
   description: APP_BRAND.description,
+  category: 'events',
   manifest: '/manifest.webmanifest',
   icons: {
     icon: [
@@ -27,7 +28,14 @@ export const metadata: Metadata = {
     description: APP_BRAND.description,
     siteName: APP_BRAND.name,
     type: 'website',
-    images: [{ url: APP_BRAND.assets.icon, alt: APP_BRAND.name }],
+    locale: 'en_IN',
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: APP_BRAND.fullTitle }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: APP_BRAND.fullTitle,
+    description: APP_BRAND.description,
+    images: [DEFAULT_OG_IMAGE],
   },
   appleWebApp: {
     capable: true,
@@ -51,6 +59,17 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
+        <script
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-MS4SP42K"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());`,
+          }}
+        />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

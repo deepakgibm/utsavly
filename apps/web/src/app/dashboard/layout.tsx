@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { DashboardShell } from '@/components/dashboard/DashboardShell';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Host Dashboard',
   robots: { index: false, follow: false },

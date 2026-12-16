@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { buildPublicMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPublicMetadata({
+  title: 'About Us',
+  description:
+    'Learn how Hamara Utsav blends traditional Indian celebration warmth with zero-login household guest lists, RSVPs, and event coordination.',
+  path: '/about',
+});
 
 export default function AboutPage() {
   return (

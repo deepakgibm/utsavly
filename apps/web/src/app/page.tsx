@@ -1,4 +1,6 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import { APP_BRAND } from '@utsavly/shared';
 import {
   ArrowRight,
   CalendarHeart,
@@ -12,6 +14,25 @@ import {
   Users,
 } from 'lucide-react';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getConfiguredAppOrigin } from '@/lib/app-url';
+import { buildPublicMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPublicMetadata({
+  title: 'Hamara Utsav — Digital Wedding Invitations, Guest Lists & RSVP Platform',
+  description:
+    'Create interactive Indian wedding invitations, manage household guest lists, track function-wise RSVPs, and share personalized WhatsApp & QR links.',
+  path: '/',
+  useAbsoluteTitle: true,
+  keywords: [
+    'Hamara Utsav',
+    'digital wedding invitation India',
+    'Hindu wedding invitation card online',
+    'WhatsApp wedding invitation RSVP',
+    'event guest list management',
+    'multi-function wedding microsite',
+  ],
+});
 
 const FEATURE_PILLARS = [
   {
@@ -108,8 +129,55 @@ const FAQS = [
 ];
 
 export default function HomePage() {
+  const origin = getConfiguredAppOrigin();
+  const structuredData = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: APP_BRAND.name,
+      url: origin,
+      logo: `${origin}${APP_BRAND.assets.icon}`,
+      description: APP_BRAND.description,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: APP_BRAND.name,
+      url: origin,
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: APP_BRAND.name,
+      applicationCategory: 'LifestyleApplication',
+      operatingSystem: 'Web',
+      url: origin,
+      description: APP_BRAND.description,
+      offers: {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'INR',
+        lowPrice: '0',
+        highPrice: '4999',
+        offerCount: '4',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: FAQS.map((faq) => ({
+        '@type': 'Question',
+        name: faq.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.a,
+        },
+      })),
+    },
+  ];
+
   return (
     <div className="flex min-h-screen flex-col">
+      <JsonLd data={structuredData} />
       <SiteHeader />
 
       <main id="main-content" className="flex-1">
@@ -167,6 +235,8 @@ export default function HomePage() {
                 <img
                   src="/images/hero-indian-wedding.jpg"
                   alt="Indian wedding couple celebrating beneath heritage sandstone arches adorned with marigold garlands"
+                  width={1200}
+                  height={669}
                   fetchPriority="high"
                   className="h-[340px] w-full rounded-2xl object-cover sm:h-[440px]"
                 />

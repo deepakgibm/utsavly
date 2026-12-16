@@ -1,5 +1,14 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { buildPublicMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPublicMetadata({
+  title: 'How It Works — 5 Steps to Launch Your Digital Invitation',
+  description:
+    'Create your celebration, design an interactive Hindu wedding card & envelope, import households, share WhatsApp links, and track RSVPs live.',
+  path: '/how-it-works',
+});
 
 const STEPS = [
   {

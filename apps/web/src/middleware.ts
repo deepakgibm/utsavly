@@ -22,6 +22,14 @@ export function middleware(request: NextRequest) {
     return NextResponse.rewrite(targetUrl);
   }
 
+  const incomingHost = (
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    ''
+  )
+    .split(':')[0]
+    .toLowerCase();
+
   const configuredOrigin = (
     process.env.APP_URL ||
     process.env['NEXT_PUBLIC_APP_URL'] ||
@@ -35,13 +43,6 @@ export function middleware(request: NextRequest) {
   ) {
     try {
       const canonical = new URL(configuredOrigin);
-      const incomingHost = (
-        request.headers.get('x-forwarded-host') ||
-        request.headers.get('host') ||
-        ''
-      )
-        .split(':')[0]
-        .toLowerCase();
       if (incomingHost && incomingHost === `www.${canonical.hostname.toLowerCase()}`) {
         return NextResponse.redirect(new URL(`${pathname}${search}`, canonical.origin), 308);
       }
@@ -50,7 +51,11 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (incomingHost.endsWith('.run.app')) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  }
+  return response;
 }
 
 export const config = {
