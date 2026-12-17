@@ -3,6 +3,7 @@
 import React from 'react';
 import { Calendar, CalendarCheck2, Mail, Navigation, Phone } from 'lucide-react';
 import type { SacredCrestType } from '@utsavly/shared';
+import { PoweredByFooter } from '@/components/guest/PoweredByFooter';
 import { GoldDivider, SacredCrest } from './MughalOrnaments';
 import { ROYAL_MUGHAL_EMERALD_PALETTE } from '../config/royalMughalEmeraldConfig';
 
@@ -121,12 +122,11 @@ export function ClosingSection({
           </div>
         )}
 
-        <p
-          className="mt-5 text-xs"
-          style={{ color: ROYAL_MUGHAL_EMERALD_PALETTE.mutedInk }}
-        >
-          Crafted with Hamara Utsav — Emerald &amp; Ivory Signature Edition.
-        </p>
+        <PoweredByFooter
+          textColor={ROYAL_MUGHAL_EMERALD_PALETTE.mutedInk}
+          accentColor={ROYAL_MUGHAL_EMERALD_PALETTE.emerald}
+          className="mt-5"
+        />
       </div>
     </footer>
   );

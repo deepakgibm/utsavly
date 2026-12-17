@@ -3,6 +3,7 @@
 import React from 'react';
 import { Mail, Phone } from 'lucide-react';
 import type { TemplateCustomConfig } from '@utsavly/shared';
+import { PoweredByFooter } from '@/components/guest/PoweredByFooter';
 import {
   resolveSectionBgContainerStyle,
   resolveTypographyStyle,
@@ -147,6 +148,12 @@ export function ClosingFooter({
             )}
           </div>
         )}
+
+        <PoweredByFooter
+          textColor="#F1E5D0"
+          accentColor={colors.borderColor}
+          className="mt-7 border-t border-white/15 pt-4"
+        />
       </div>
     </footer>
   );

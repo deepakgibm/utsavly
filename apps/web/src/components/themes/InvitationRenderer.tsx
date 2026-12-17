@@ -34,6 +34,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { BackgroundMusicProvider, useInvitationMusic } from '@/components/guest/BackgroundMusicProvider';
+import { PoweredByFooter } from '@/components/guest/PoweredByFooter';
 import { DressCodeSection } from '@/components/guest/DressCodeSection';
 import { FunctionScheduleSection } from '@/components/guest/FunctionScheduleSection';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
@@ -1087,9 +1088,11 @@ function CoreInvitationRenderer({
             </div>
           )}
 
-          <p className="mt-5 text-xs opacity-60">
-            Crafted with Hamara Utsav — Every celebration, beautifully connected.
-          </p>
+          <PoweredByFooter
+            textColor={palette.text}
+            accentColor={palette.primary}
+            className="mt-5"
+          />
         </footer>
       </div>
         </>

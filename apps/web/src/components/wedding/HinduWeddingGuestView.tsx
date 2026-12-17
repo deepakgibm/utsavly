@@ -22,6 +22,7 @@ import {
 } from '@utsavly/shared';
 import { CalendarCheck2, Gift, MailOpen, Megaphone } from 'lucide-react';
 import { InvitationCountdown } from '@/components/guest/InvitationCountdown';
+import { PoweredByFooter } from '@/components/guest/PoweredByFooter';
 import type { InvitationRenderData } from '@/components/themes/InvitationRenderer';
 import { CinematicRoyalHero } from './CinematicRoyalHero';
 import { EnvelopeOpeningExperience } from './EnvelopeOpeningExperience';
@@ -596,6 +597,15 @@ export function HinduWeddingGuestView({
           closingText={closingData?.closingTextEn}
         />
       </div>
+
+      {!compact && (
+        <PoweredByFooter
+          asFooter
+          textColor={cardConfig.palette.text}
+          accentColor={cardConfig.palette.primary}
+          className="mt-6 py-3"
+        />
+      )}
       </div>
     </div>
   );

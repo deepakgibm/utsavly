@@ -95,9 +95,12 @@ test.describe('Hamara Utsav Closing Section Welcoming Names', () => {
     await expect(closingSection).toBeVisible({ timeout: 10000 });
     await closingSection.scrollIntoViewIfNeeded();
 
-    // Preserved closing design markers
+    // Preserved closing design markers & invitation footer branding
     await expect(closingSection.getByText('॥ शुभ विवाह ॥')).toBeVisible();
     await expect(closingSection.getByText(/Looking Forward to Welcoming You/i)).toBeVisible();
+    await expect(page.getByTestId('invitation-powered-by-footer')).toContainText(
+      /Powered by Hamara Utsav/i,
+    );
 
     // Verify vertical alignment, centre alignment, uniform typography, no pills
     const metrics = await page.evaluate(() => {

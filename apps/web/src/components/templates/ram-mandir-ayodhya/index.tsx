@@ -11,6 +11,7 @@ import {
 } from '@utsavly/shared';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
 import type { InvitationRendererProps } from '@/components/themes/InvitationRenderer';
+import { PoweredByFooter } from '@/components/guest/PoweredByFooter';
 import { ClosingFooter } from './components/ClosingFooter';
 import { CouplePhotographySection } from './components/CouplePhotographySection';
 import { InvitationMessageSection } from './components/InvitationMessageSection';
@@ -513,7 +514,7 @@ export function RamMandirAyodhyaTemplate({
 
           {config.sectionOrder.map((key) => renderSectionByKey(key))}
 
-          {sections.footer !== false && (
+          {sections.footer !== false ? (
             <ClosingFooter
               config={config}
               monogram={monogram}
@@ -523,6 +524,15 @@ export function RamMandirAyodhyaTemplate({
               guestContactEmail={event.guestContactEmail}
               showContacts={showContacts}
             />
+          ) : (
+            !compact && (
+              <PoweredByFooter
+                asFooter
+                textColor={config.colors.bodyTextColor}
+                accentColor={config.colors.headingColor}
+                className="py-5"
+              />
+            )
           )}
         </>
       )}
