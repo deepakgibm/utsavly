@@ -78,6 +78,7 @@ export function WeddingClosingSection({
   contactPhone,
   contactEmail,
   closingText,
+  closingBenediction,
 }: {
   closing?: ClosingSectionConfig;
   palette: HinduPalettePreset;
@@ -93,8 +94,11 @@ export function WeddingClosingSection({
   contactPhone?: string | null;
   contactEmail?: string | null;
   closingText?: string;
+  closingBenediction?: string | null;
 }) {
   if (closing && !closing.enabled) return null;
+  const effectiveBenediction =
+    closingBenediction === undefined ? '॥ शुभ विवाह ॥' : closingBenediction?.trim() || '';
 
   const showGanesh = closing?.showGaneshEmblem ?? true;
   const showLanterns = closing?.showLanterns ?? true;
@@ -290,9 +294,11 @@ export function WeddingClosingSection({
             </div>
           )}
 
-          <p className="pt-2 text-xs font-semibold tracking-[0.2em] uppercase" style={{ color: palette.primary }}>
-            ॥ शुभ विवाह ॥
-          </p>
+          {effectiveBenediction ? (
+            <p className="pt-2 text-xs font-semibold tracking-[0.2em] uppercase" style={{ color: palette.primary }}>
+              {effectiveBenediction}
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

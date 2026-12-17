@@ -43,6 +43,7 @@ import {
   RAM_MANDIR_THEME_META,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
+  V2_FEATURE_FLAG_KEYS,
   validateExternalAudioUrlFormat,
 } from '@utsavly/shared';
 import { Type } from 'class-transformer';
@@ -398,12 +399,27 @@ export class InvitationsService {
     });
     if (!existing) throw new NotFoundException('Invitation design not found');
 
+    const culturalDecoupled = await this.subscriptions.isFeatureEnabled(
+      V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING,
+    );
     const activeAllowedSlugs = [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG];
     const requestedTheme = dto.themeId
       ? await this.prisma.invitationTheme.findFirst({
-          where: { id: dto.themeId, isActive: true, slug: { in: activeAllowedSlugs } },
+          where: {
+            id: dto.themeId,
+            isActive: true,
+            ...(culturalDecoupled ? {} : { slug: { in: activeAllowedSlugs } }),
+          },
         })
       : null;
+    if (requestedTheme && requestedTheme.isPremium && requestedTheme.id !== existing.themeId) {
+      const strict = await this.subscriptions.isFeatureEnabled(
+        V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS,
+      );
+      if (strict) {
+        await this.subscriptions.assertCanUsePremiumTheme(eventId, user.id);
+      }
+    }
     const resolvedTheme = requestedTheme || existing.theme;
     const resolvedThemeId = resolvedTheme?.id || existing.themeId;
     const resolvedThemeSlug = resolvedTheme?.slug || STANDARD_THEME_SLUG;

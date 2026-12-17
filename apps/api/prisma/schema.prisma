@@ -37,6 +37,29 @@ enum EventStatus {
   MODERATED
 }
 
+enum EventOperationalStatus {
+  PLANNING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum RequirementStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  ARRANGED
+  NOT_APPLICABLE
+}
+
+enum EventVendorStatus {
+  SHORTLISTED
+  QUOTED
+  CONFIRMED
+  DECLINED
+  CANCELLED
+}
+
 enum EventMemberRole {
   OWNER
   COLLABORATOR
@@ -59,7 +82,10 @@ enum RsvpStatus {
 enum TaskStatus {
   TODO
   IN_PROGRESS
+  WAITING_CONFIRMATION
+  BLOCKED
   COMPLETED
+  CANCELLED
 }
 
 enum TaskPriority {
@@ -175,6 +201,7 @@ model EventTemplate {
   id                String        @id @default(uuid()) @db.Uuid
   slug              String        @unique
   eventType         EventTypeSlug
+  traditionCode     String?
   name              String
   description       String
   defaultFunctions  Json          @default("[]")
@@ -191,11 +218,13 @@ model EventTemplate {
 }
 
 model InvitationTheme {
-  id              String        @id @default(uuid()) @db.Uuid
-  slug            String        @unique
-  name            String
-  category        EventTypeSlug
-  description     String
+  id                  String          @id @default(uuid()) @db.Uuid
+  slug                String          @unique
+  name                String
+  category            EventTypeSlug
+  traditionCode       String?
+  supportedEventTypes EventTypeSlug[] @default([])
+  description         String
   previewImageUrl String?
   isPremium       Boolean       @default(false)
   isActive        Boolean       @default(true)
@@ -234,7 +263,14 @@ model Event {
   directionsNotes      String?
   parkingNotes         String?
   coverImageUrl        String?
-  status               EventStatus   @default(DRAFT)
+  status               EventStatus            @default(DRAFT)
+  operationalStatus    EventOperationalStatus @default(PLANNING)
+  traditionCode        String?
+  country              String?                @default("India")
+  state                String?
+  estimatedGuests      Int?
+  budgetTier           String?
+  isProfessionalEvent  Boolean                @default(false)
   moderationReason     String?
   rsvpEnabled          Boolean       @default(true)
   rsvpDeadline         DateTime?     @db.Timestamptz(3)
@@ -272,6 +308,9 @@ model Event {
   notifications        Notification[]
   auditLogs            AuditLog[]
   abuseReports         AbuseReport[]
+  vendors              EventVendor[]
+  requirements         FunctionRequirement[]
+  taskDependencies     TaskDependency[]
 
   @@index([ownerId, deletedAt])
   @@index([status, deletedAt])
@@ -378,6 +417,8 @@ model EventFunction {
   venue           Venue?         @relation(fields: [venueId], references: [id], onDelete: SetNull)
   functionRsvps   FunctionRSVP[]
   planningTasks   PlanningTask[]
+  requirements    FunctionRequirement[]
+  vendors         EventVendor[]
 
   @@index([eventId, functionDate, deletedAt])
 }
@@ -530,12 +571,17 @@ model PlanningTask {
   functionId     String?           @db.Uuid
   assignedUserId String?           @db.Uuid
   createdById    String?           @db.Uuid
+  eventVendorId  String?           @db.Uuid
   assignedName   String?
   title          String
   description    String?
+  startDate      DateTime?         @db.Timestamptz(3)
   dueDate        DateTime?         @db.Timestamptz(3)
   priority       TaskPriority      @default(MEDIUM)
   status         TaskStatus        @default(TODO)
+  estimatedCost  Decimal?          @db.Decimal(14, 2)
+  currency       String            @default("INR") @db.VarChar(3)
+  attachments    Json              @default("[]")
   privateNotes   String?
   completedAt    DateTime?         @db.Timestamptz(3)
   createdAt      DateTime          @default(now()) @db.Timestamptz(3)
@@ -545,11 +591,113 @@ model PlanningTask {
   event          Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
   category       PlanningCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   eventFunction  EventFunction?    @relation(fields: [functionId], references: [id], onDelete: SetNull)
+  eventVendor    EventVendor?      @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
   assignedUser   User?             @relation("TaskAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
   createdBy      User?             @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  blockedBy      TaskDependency[]  @relation("TaskBlockedBy")
+  blocking       TaskDependency[]  @relation("TaskBlocking")
 
   @@index([eventId, status, deletedAt])
   @@index([eventId, dueDate])
+}
+
+model TaskDependency {
+  id              String       @id @default(uuid()) @db.Uuid
+  eventId         String       @db.Uuid
+  taskId          String       @db.Uuid
+  dependsOnTaskId String       @db.Uuid
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+
+  event           Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  task            PlanningTask @relation("TaskBlockedBy", fields: [taskId], references: [id], onDelete: Cascade)
+  dependsOnTask   PlanningTask @relation("TaskBlocking", fields: [dependsOnTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, dependsOnTaskId])
+  @@index([eventId, taskId])
+  @@index([dependsOnTaskId])
+}
+
+model ChecklistTemplate {
+  id            String                  @id @default(uuid()) @db.Uuid
+  slug          String                  @unique
+  name          String
+  eventType     EventTypeSlug?
+  traditionCode String?
+  description   String?
+  isActive      Boolean                 @default(true)
+  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @db.Timestamptz(3)
+
+  items         ChecklistTemplateItem[]
+}
+
+model ChecklistTemplateItem {
+  id               String            @id @default(uuid()) @db.Uuid
+  templateId       String            @db.Uuid
+  functionMatchKey String?
+  category         String
+  title            String
+  description      String?
+  offsetDays       Int
+  priority         TaskPriority      @default(MEDIUM)
+  sortOrder        Int               @default(0)
+
+  template         ChecklistTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, sortOrder])
+}
+
+model EventVendor {
+  id                    String                @id @default(uuid()) @db.Uuid
+  eventId               String                @db.Uuid
+  eventFunctionId       String?               @db.Uuid
+  marketplaceProviderId String?               @db.Uuid
+  vendorName            String
+  category              String
+  contactPerson         String?
+  phone                 String?
+  email                 String?
+  city                  String?
+  status                EventVendorStatus     @default(SHORTLISTED)
+  quotedAmount          Decimal?              @db.Decimal(14, 2)
+  agreedAmount          Decimal?              @db.Decimal(14, 2)
+  currency              String                @default("INR") @db.VarChar(3)
+  contractNotes         String?
+  createdAt             DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime              @updatedAt @db.Timestamptz(3)
+  deletedAt             DateTime?             @db.Timestamptz(3)
+
+  event                 Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventFunction         EventFunction?        @relation(fields: [eventFunctionId], references: [id], onDelete: SetNull)
+  requirements          FunctionRequirement[]
+  tasks                 PlanningTask[]
+
+  @@index([eventId, deletedAt])
+  @@index([eventId, category])
+}
+
+model FunctionRequirement {
+  id              String            @id @default(uuid()) @db.Uuid
+  eventId         String            @db.Uuid
+  eventFunctionId String            @db.Uuid
+  eventVendorId   String?           @db.Uuid
+  category        String
+  title           String
+  description     String?
+  status          RequirementStatus @default(NOT_STARTED)
+  isRequired      Boolean           @default(true)
+  estimatedCost   Decimal?          @db.Decimal(14, 2)
+  currency        String            @default("INR") @db.VarChar(3)
+  notes           String?
+  sortOrder       Int               @default(0)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  event           Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventFunction   EventFunction     @relation(fields: [eventFunctionId], references: [id], onDelete: Cascade)
+  eventVendor     EventVendor?      @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, eventFunctionId])
 }
 
 model GiftItem {
@@ -699,4 +847,18 @@ model PlatformSetting {
   createdAt   DateTime @default(now())
 
   @@map("platform_settings")
+}
+
+model ContactInquiry {
+  id        String   @id @default(uuid()) @db.Uuid
+  fullName  String
+  email     String
+  eventType String?
+  message   String
+  status    String   @default("NEW")
+  ipAddress String?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { FunctionRequirementsTrigger } from '@/components/dashboard/FunctionRequirementsModal';
+
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_GUEST_GROUPS, isValidHttpUrl } from '@utsavly/shared';
@@ -299,6 +301,12 @@ export default function FunctionsPage() {
                 </div>
 
                 <div className="flex items-center gap-1">
+                  {activeEventId && (
+                    <FunctionRequirementsTrigger
+                      eventId={activeEventId}
+                      fn={{ id: fn.id, title: fn.title }}
+                    />
+                  )}
                   <button
                     type="button"
                     aria-label={`Edit ${fn.title}`}

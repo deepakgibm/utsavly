@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request, Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 import { HostReportExportDto, HostReportPreviewDto } from './dto/host-reports.dto';
 import { HostReportsExporterService } from './host-reports-exporter.service';
 import { HostReportsService } from './host-reports.service';
@@ -15,6 +16,7 @@ export class HostReportsController {
   constructor(
     private readonly hostReports: HostReportsService,
     private readonly exporter: HostReportsExporterService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
 
   @Get('metadata')
@@ -42,6 +44,7 @@ export class HostReportsController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    await this.subscriptions.assertCanExportAdvancedReports(user.id, dto.format);
     const result = await this.hostReports.generateReportSnapshotForExport(
       user.id,
       dto,

@@ -26,6 +26,7 @@ import {
   normalizeCustomSlug,
   normalizeGuestExperienceConfig,
   normalizeHouseholdBaseSlug,
+  V2_FEATURE_FLAG_KEYS,
 } from '@utsavly/shared';
 import * as crypto from 'crypto';
 import { AuditService } from '../audit/audit.service';
@@ -102,6 +103,31 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     key: 'platform.rsvpDefaultMaxGuests',
     value: 4,
     description: 'Default household guest allowance for newly created events.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING,
+    value: false,
+    description: 'V2 Phase 1B: Expose all active cultural/neutral invitation themes and decoupled ceremony defaults.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.PLANNING_V2,
+    value: false,
+    description: 'V2 Phase 1B: Enable event operational lifecycle, function requirements, M2M dependencies, and Kanban/Calendar checklist.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.MANUAL_VENDORS,
+    value: false,
+    description: 'V2 Phase 1B: Enable account-free manual event vendor management inside the Host Dashboard.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS,
+    value: false,
+    description: 'V2 Phase 1B: Enforce plan flags (allowCustomSlug, allowAdvancedReports, allowPremiumThemes) server-side on new mutations.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.CONTACT_INBOX,
+    value: false,
+    description: 'V2 Phase 1B: Enable Super Admin contact inquiry inbox management.',
   },
 ];
 
@@ -2712,6 +2738,39 @@ export class SuperAdminService {
       entityId: reportId,
       ipAddress,
       metadata: { status: dto.status },
+    });
+    return updated;
+  }
+
+  async listContactInquiries(status?: string) {
+    return this.prisma.contactInquiry.findMany({
+      where: status ? { status } : undefined,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+  }
+
+  async updateContactInquiryStatus(
+    actorUserId: string,
+    id: string,
+    status: string,
+    ipAddress?: string,
+  ) {
+    const allowed = new Set(['NEW', 'REVIEWED', 'RESOLVED']);
+    if (!allowed.has(status)) {
+      throw new BadRequestException('Invalid inquiry status');
+    }
+    const updated = await this.prisma.contactInquiry.update({
+      where: { id },
+      data: { status },
+    });
+    await this.audit.log({
+      actorUserId,
+      action: 'SUPER_ADMIN_CONTACT_INQUIRY_UPDATED',
+      entityType: 'ContactInquiry',
+      entityId: id,
+      ipAddress,
+      metadata: { status },
     });
     return updated;
   }

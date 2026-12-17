@@ -16,7 +16,7 @@ import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorat
 import { RequireEventPermissions } from '../common/decorators/auth.decorators';
 import { EventAccessGuard } from '../common/guards/event-access.guard';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { CreateEventDto, UpdateEventDto } from './dto/events.dto';
+import { CreateEventDto, UpdateEventDto, UpdateEventLifecycleDto } from './dto/events.dto';
 import { EventsService } from './events.service';
 
 @ApiTags('Events')
@@ -71,6 +71,18 @@ export class EventsController {
     @Body() dto: UpdateEventDto,
   ) {
     return this.eventsService.updateEvent(eventId, user.id, dto);
+  }
+
+  @Patch(':eventId/lifecycle')
+  @UseGuards(EventAccessGuard)
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_SETTINGS)
+  @ApiOperation({ summary: 'Update event operational lifecycle status and tradition metadata' })
+  updateLifecycle(
+    @Param('eventId') eventId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpdateEventLifecycleDto,
+  ) {
+    return this.eventsService.updateLifecycle(eventId, user.id, dto);
   }
 
   @Delete(':eventId')

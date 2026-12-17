@@ -384,6 +384,27 @@ export const superAdminApi = {
       body: JSON.stringify({ status }),
     }),
 
+  listContactInquiries: (status?: string) => {
+    const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+    return apiFetch<
+      Array<{
+        id: string;
+        fullName: string;
+        email: string;
+        eventType: string | null;
+        message: string;
+        status: string;
+        createdAt: string;
+      }>
+    >(`/super-admin/contact-inquiries${qs}`);
+  },
+
+  updateContactInquiry: (inquiryId: string, status: string) =>
+    apiFetch<any>(`/super-admin/contact-inquiries/${inquiryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+
   downloadCsv: async (path: string, filename: string) => {
     const base =
       process.env.NEXT_PUBLIC_API_URL &&

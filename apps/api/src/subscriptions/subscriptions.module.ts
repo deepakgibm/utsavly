@@ -16,6 +16,7 @@ import {
   SUBSCRIPTION_PLAN_CATALOG,
   SubscriptionPlanCode,
   SubscriptionPlanDefinition,
+  V2_FEATURE_FLAG_KEYS,
   calculatePlanExpiryDate,
   getAllowedUpgradePlans,
   inferPlanCodeFromTier,
@@ -281,6 +282,33 @@ export class SubscriptionsService {
     return ent;
   }
 
+  async getV2FeatureFlags(): Promise<Record<string, boolean>> {
+    const keys = Object.values(V2_FEATURE_FLAG_KEYS);
+    const rows = this.prisma.platformSetting?.findMany
+      ? await this.prisma.platformSetting.findMany({
+          where: { key: { in: keys } },
+          select: { key: true, value: true },
+        })
+      : [];
+    const map = new Map(rows.map((r) => [r.key, r.value === true]));
+    return {
+      [V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING]: map.get(V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING) ?? false,
+      [V2_FEATURE_FLAG_KEYS.PLANNING_V2]: map.get(V2_FEATURE_FLAG_KEYS.PLANNING_V2) ?? false,
+      [V2_FEATURE_FLAG_KEYS.MANUAL_VENDORS]: map.get(V2_FEATURE_FLAG_KEYS.MANUAL_VENDORS) ?? false,
+      [V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS]: map.get(V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS) ?? false,
+      [V2_FEATURE_FLAG_KEYS.CONTACT_INBOX]: map.get(V2_FEATURE_FLAG_KEYS.CONTACT_INBOX) ?? false,
+    };
+  }
+
+  async isFeatureEnabled(key: string): Promise<boolean> {
+    if (!this.prisma.platformSetting?.findUnique) return false;
+    const row = await this.prisma.platformSetting.findUnique({
+      where: { key },
+      select: { value: true },
+    });
+    return row?.value === true;
+  }
+
   async assertCanUsePremiumTheme(eventId: string, actorUserId: string): Promise<EffectiveEntitlements> {
     const ent = await this.resolveEventOwnerEntitlements(eventId, actorUserId);
     if (!ent.limits.allowPremiumThemes) {
@@ -292,6 +320,37 @@ export class SubscriptionsService {
       );
     }
     return ent;
+  }
+
+  async assertCanUseCustomSlug(
+    userId: string,
+    desiredSlug?: string | null,
+    existingSlug?: string | null,
+  ): Promise<void> {
+    if (!desiredSlug?.trim()) return;
+    if (existingSlug && desiredSlug.trim().toLowerCase() === existingSlug.trim().toLowerCase()) {
+      return;
+    }
+    const strict = await this.isFeatureEnabled(V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS);
+    if (!strict) return;
+    const ent = await this.resolveEntitlements(userId);
+    if (!ent.limits.allowCustomSlug) {
+      throw new ForbiddenException(
+        `Custom branded invitation links require a plan with custom slug entitlements (current: ${ent.limits.displayName}).`,
+      );
+    }
+  }
+
+  async assertCanExportAdvancedReports(userId: string, format: string): Promise<void> {
+    if (format !== 'xlsx' && format !== 'pdf') return;
+    const strict = await this.isFeatureEnabled(V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS);
+    if (!strict) return;
+    const ent = await this.resolveEntitlements(userId);
+    if (!ent.limits.allowAdvancedReports) {
+      throw new ForbiddenException(
+        `Excel and PDF report exports require a Premium or Professional plan (current: ${ent.limits.displayName}).`,
+      );
+    }
   }
 
   async assertCanUploadMedia(

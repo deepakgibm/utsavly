@@ -21,12 +21,14 @@ import {
   Settings,
   ShieldAlert,
   Sparkles,
+  Store,
   UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useV2FeatureFlags } from '@/lib/v2-flags';
 import { Button } from '@/components/ui';
 
 export interface HostEventSummary {
@@ -34,8 +36,11 @@ export interface HostEventSummary {
   slug?: string;
   title: string;
   eventType: string;
+  traditionCode?: string | null;
   status: string;
+  operationalStatus?: string | null;
   startDate: string;
+  mainEventDate?: string | null;
   endDate: string;
   city?: string | null;
   timezone: string;
@@ -89,6 +94,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
+  const v2Flags = useV2FeatureFlags();
   const [activeEventId, setActiveEventIdState] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -176,7 +182,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav aria-label="Dashboard Navigation" className="mt-5 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.flatMap((item) => {
+            const list = [item];
+            if (item.href === '/dashboard/planning' && v2Flags['v2.manualVendors']) {
+              list.push({
+                href: '/dashboard/vendors',
+                label: 'Event Vendors',
+                icon: Store,
+              });
+            }
+            return list;
+          }).map((item) => {
             const Icon = item.icon;
             const active =
               item.href === '/dashboard'

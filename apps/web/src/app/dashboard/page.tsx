@@ -1,5 +1,7 @@
 'use client';
 
+import { EventOverviewV2Gate } from '@/components/dashboard/EventOverviewV2Panel';
+
 import { SubscriptionUsageCard } from '@/components/dashboard/SubscriptionUsageCard';
 
 import React from 'react';
@@ -287,6 +289,9 @@ export default function DashboardOverviewPage() {
           )}
         </Card>
       </div>
+
+      {/* V2 OPERATIONAL LIFECYCLE & READINESS (FEATURE-FLAGGED) */}
+      <EventOverviewV2Gate eventId={activeEvent?.id} overview={eventOverview} />
 
       {/* SUBSCRIPTION & PLAN USAGE */}
       <SubscriptionUsageCard />

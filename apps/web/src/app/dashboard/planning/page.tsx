@@ -1,5 +1,8 @@
 'use client';
 
+import { GitBranch } from 'lucide-react';
+import { PlanningV2Workspace } from '@/components/dashboard/PlanningV2Panel';
+
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Edit3, Plus, Trash2 } from 'lucide-react';
@@ -201,115 +204,143 @@ export default function PlanningPage() {
         </div>
       </Card>
 
-      <Card className="flex flex-wrap items-center gap-3 p-4">
-        <select
-          aria-label="Filter tasks by category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="min-h-[42px] rounded-xl border border-ivory-300 bg-white px-3 text-sm"
-        >
-          <option value="">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
-          ))}
-        </select>
+      <PlanningV2Workspace
+        eventId={activeEventId}
+        tasks={tasksRes?.items || []}
+        summary={summary}
+        onRefresh={refetch}
+        renderList={(v2Tools) => (
+          <>
+            <Card className="flex flex-wrap items-center gap-3 p-4">
+              <select
+                aria-label="Filter tasks by category"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="min-h-[42px] rounded-xl border border-ivory-300 bg-white px-3 text-sm"
+              >
+                <option value="">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
 
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={overdueOnly}
-            onChange={(e) => setOverdueOnly(e.target.checked)}
-            className="h-4 w-4 accent-maroon-800"
-          />
-          Show Overdue Only
-        </label>
-      </Card>
-
-      <div className="space-y-3">
-        {(tasksRes?.items || []).map((task) => {
-          const isOverdue =
-            task.status !== 'COMPLETED' &&
-            task.dueDate &&
-            new Date(task.dueDate) < new Date();
-          return (
-            <Card key={task.id} className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2
-                      className={`font-serif text-xl font-semibold ${
-                        task.status === 'COMPLETED'
-                          ? 'line-through text-ink-500'
-                          : 'text-maroon-900'
-                      }`}
-                    >
-                      {task.title}
-                    </h2>
-                    {task.category && <Badge variant="maroon">{task.category.name}</Badge>}
-                    <Badge
-                      variant={
-                        task.priority === 'URGENT' || task.priority === 'HIGH'
-                          ? 'danger'
-                          : 'default'
-                      }
-                    >
-                      {task.priority}
-                    </Badge>
-                    {isOverdue && <Badge variant="danger">Overdue</Badge>}
-                  </div>
-                  <p className="text-xs text-ink-600">
-                    {task.assignedName ? `Assigned: ${task.assignedName}` : 'Unassigned'}
-                    {task.eventFunction ? ` • Function: ${task.eventFunction.title}` : ''}
-                    {task.dueDate
-                      ? ` • Due: ${new Date(task.dueDate).toLocaleDateString('en-IN')}`
-                      : ''}
-                  </p>
-                  {task.privateNotes && (
-                    <p className="text-xs italic text-ink-500">Note: {task.privateNotes}</p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label={`Status for ${task.title}`}
-                    value={task.status}
-                    onChange={(e) =>
-                      handleStatusChange(task.id, e.target.value as TaskItem['status'])
-                    }
-                    className="min-h-[38px] rounded-xl border border-ivory-300 bg-white px-2.5 text-xs font-medium"
-                  >
-                    <option value="TODO">To Do</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="COMPLETED">Completed</option>
-                  </select>
-                  <button
-                    type="button"
-                    aria-label={`Edit ${task.title}`}
-                    onClick={() => openEditTask(task)}
-                    className="rounded-lg p-2 text-maroon-800 hover:bg-ivory-200"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${task.title}`}
-                    onClick={() => handleDelete(task.id)}
-                    className="rounded-lg p-2 text-red-700 hover:bg-red-50"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={overdueOnly}
+                  onChange={(e) => setOverdueOnly(e.target.checked)}
+                  className="h-4 w-4 accent-maroon-800"
+                />
+                Show Overdue Only
+              </label>
             </Card>
-          );
-        })}
-        {(tasksRes?.items || []).length === 0 && (
-          <Card className="p-8 text-center text-sm text-ink-500">
-            <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
-            No tasks match your filter.
-          </Card>
+
+            <div className="space-y-3">
+              {(tasksRes?.items || []).map((task) => {
+                const isOverdue =
+                  task.status !== 'COMPLETED' &&
+                  (task.status as string) !== 'CANCELLED' &&
+                  task.dueDate &&
+                  new Date(task.dueDate) < new Date();
+                return (
+                  <Card key={task.id} className="p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2
+                            className={`font-serif text-xl font-semibold ${
+                              task.status === 'COMPLETED'
+                                ? 'line-through text-ink-500'
+                                : 'text-maroon-900'
+                            }`}
+                          >
+                            {task.title}
+                          </h2>
+                          {task.category && <Badge variant="maroon">{task.category.name}</Badge>}
+                          <Badge
+                            variant={
+                              task.priority === 'URGENT' || task.priority === 'HIGH'
+                                ? 'danger'
+                                : 'default'
+                            }
+                          >
+                            {task.priority}
+                          </Badge>
+                          {isOverdue && <Badge variant="danger">Overdue</Badge>}
+                        </div>
+                        <p className="text-xs text-ink-600">
+                          {task.assignedName ? `Assigned: ${task.assignedName}` : 'Unassigned'}
+                          {task.eventFunction ? ` • Function: ${task.eventFunction.title}` : ''}
+                          {task.dueDate
+                            ? ` • Due: ${new Date(task.dueDate).toLocaleDateString('en-IN')}`
+                            : ''}
+                        </p>
+                        {task.privateNotes && (
+                          <p className="text-xs italic text-ink-500">Note: {task.privateNotes}</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <select
+                          aria-label={`Status for ${task.title}`}
+                          value={task.status}
+                          onChange={(e) =>
+                            handleStatusChange(task.id, e.target.value as TaskItem['status'])
+                          }
+                          className="min-h-[38px] rounded-xl border border-ivory-300 bg-white px-2.5 text-xs font-medium"
+                        >
+                          <option value="TODO">To Do</option>
+                          <option value="IN_PROGRESS">In Progress</option>
+                          {v2Tools.enabled && (
+                            <>
+                              <option value="WAITING_CONFIRMATION">Waiting Confirmation</option>
+                              <option value="BLOCKED">Blocked</option>
+                              <option value="CANCELLED">Cancelled</option>
+                            </>
+                          )}
+                          <option value="COMPLETED">Completed</option>
+                        </select>
+                        {v2Tools.enabled && (
+                          <button
+                            type="button"
+                            aria-label={`Operations and dependencies for ${task.title}`}
+                            onClick={() => v2Tools.onInspectTask(task)}
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-ivory-300 bg-white px-2.5 text-xs font-medium text-maroon-900 hover:bg-ivory-100"
+                          >
+                            <GitBranch className="h-3.5 w-3.5" /> Details
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={`Edit ${task.title}`}
+                          onClick={() => openEditTask(task)}
+                          className="rounded-lg p-2 text-maroon-800 hover:bg-ivory-200"
+                        >
+                          <Edit3 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${task.title}`}
+                          onClick={() => handleDelete(task.id)}
+                          className="rounded-lg p-2 text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+              {(tasksRes?.items || []).length === 0 && (
+                <Card className="p-8 text-center text-sm text-ink-500">
+                  <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-600" />
+                  No tasks match your filter.
+                </Card>
+              )}
+            </div>
+          </>
         )}
-      </div>
+      />
 
       <ModalDialog
         open={modalOpen}

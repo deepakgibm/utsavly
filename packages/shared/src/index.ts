@@ -57,7 +57,10 @@ export enum RsvpStatus {
 export enum TaskStatus {
   TODO = 'TODO',
   IN_PROGRESS = 'IN_PROGRESS',
+  WAITING_CONFIRMATION = 'WAITING_CONFIRMATION',
+  BLOCKED = 'BLOCKED',
   COMPLETED = 'COMPLETED',
+  CANCELLED = 'CANCELLED',
 }
 
 export enum TaskPriority {
@@ -1134,4 +1137,5 @@ export * from './envelope-studio';
 export * from './cinematic-hero';
 export * from './background-music';
 export * from './brand';
+export * from './v2-planning';
 

@@ -453,4 +453,21 @@ export class SuperAdminController {
   ) {
     return this.superAdmin.updateAbuseReportStatus(actor.id, reportId, dto, req.ip);
   }
+
+  @Get('contact-inquiries')
+  @ApiOperation({ summary: 'List public contact inquiries submitted from /contact' })
+  listContactInquiries(@Query('status') status?: string) {
+    return this.superAdmin.listContactInquiries(status);
+  }
+
+  @Patch('contact-inquiries/:inquiryId')
+  @ApiOperation({ summary: 'Update contact inquiry status (NEW, REVIEWED, RESOLVED)' })
+  updateContactInquiry(
+    @CurrentUser() actor: AuthUser,
+    @Param('inquiryId') inquiryId: string,
+    @Body() body: { status: string },
+    @Req() req: Request,
+  ) {
+    return this.superAdmin.updateContactInquiryStatus(actor.id, inquiryId, body.status, req.ip);
+  }
 }

@@ -8,6 +8,7 @@ import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CollaboratorsModule } from './collaborators/collaborators.module';
+import { ContactModule } from './contact/contact.module';
 import { EventsModule } from './events/events.module';
 import { FunctionsModule } from './functions/functions.module';
 import { GiftsModule } from './gifts/gifts.module';
@@ -23,6 +24,7 @@ import { RsvpModule } from './rsvp/rsvp.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TemplatesModule } from './templates/templates.module';
 import { UsersModule } from './users/users.module';
+import { VendorsModule } from './vendors/vendors.module';
 import { VenuesModule } from './venues/venues.module';
 
 @Controller('health')
@@ -69,6 +71,8 @@ class HealthController {
     AnnouncementsModule,
     MediaModule,
     CollaboratorsModule,
+    VendorsModule,
+    ContactModule,
     ReportsModule,
     AdminModule,
     SuperAdminModule,

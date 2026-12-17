@@ -7,6 +7,7 @@ import { superAdminApi } from '@/lib/super-admin-api';
 export default function SuperAdminSettingsPage() {
   const [data, setData] = useState<any>(null);
   const [values, setValues] = useState<Record<string, any>>({});
+  const [inquiries, setInquiries] = useState<any[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -20,6 +21,12 @@ export default function SuperAdminSettingsPage() {
         map[s.key] = s.value;
       }
       setValues(map);
+      if (map['v2.contactInbox']) {
+        const list = await superAdminApi.listContactInquiries().catch(() => []);
+        setInquiries(list);
+      } else {
+        setInquiries([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -275,6 +282,56 @@ export default function SuperAdminSettingsPage() {
               </div>
             )}
           </div>
+
+          {/* Contact Inquiries Inbox (v2.contactInbox) */}
+          {Boolean(values['v2.contactInbox']) && (
+            <div className="rounded-xl border border-slate-200 bg-white p-5 text-xs shadow-sm">
+              <h2 className="mb-3 text-sm font-semibold text-slate-900">
+                Public Contact Inquiries
+              </h2>
+              {inquiries.length === 0 ? (
+                <p className="py-4 text-slate-400">No public contact inquiries submitted yet.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {inquiries.map((inq: any) => (
+                    <div
+                      key={inq.id}
+                      className="flex flex-wrap items-start justify-between gap-3 py-3"
+                    >
+                      <div className="max-w-2xl space-y-1">
+                        <div className="font-semibold text-slate-900">
+                          {inq.fullName}{' '}
+                          <span className="font-normal text-slate-500">({inq.email})</span>
+                          {inq.eventType ? (
+                            <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700">
+                              {inq.eventType}
+                            </span>
+                          ) : null}
+                        </div>
+                        <p className="text-slate-600">{inq.message}</p>
+                        <div className="text-[10px] text-slate-400">
+                          {new Date(inq.createdAt).toLocaleString('en-IN')}
+                        </div>
+                      </div>
+                      <select
+                        aria-label={`Status for ${inq.fullName}`}
+                        value={inq.status}
+                        onChange={async (e) => {
+                          await superAdminApi.updateContactInquiry(inq.id, e.target.value);
+                          await load();
+                        }}
+                        className="rounded border border-slate-200 px-2.5 py-1"
+                      >
+                        <option value="NEW">NEW</option>
+                        <option value="REVIEWED">REVIEWED</option>
+                        <option value="RESOLVED">RESOLVED</option>
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </SuperAdminShell>

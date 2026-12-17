@@ -9,12 +9,15 @@ import {
   EventMemberRole,
   EventStatus,
   EventTypeSlug,
+  EventVendorStatus,
   Prisma,
+  RequirementStatus,
   RsvpStatus,
   TaskStatus,
 } from '@prisma/client';
 import {
   ALL_COLLABORATOR_PERMISSIONS,
+  computeFunctionReadiness,
   DEFAULT_PLANNING_CATEGORIES,
   getDefaultEnvelopeDesignConfig,
   getDefaultHinduWeddingCardConfig,
@@ -32,13 +35,14 @@ import {
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
   suggestEventSlug,
+  V2_FEATURE_FLAG_KEYS,
 } from '@utsavly/shared';
 import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { sanitizeSlug } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
-import { CreateEventDto, UpdateEventDto } from './dto/events.dto';
+import { CreateEventDto, UpdateEventDto, UpdateEventLifecycleDto } from './dto/events.dto';
 
 @Injectable()
 export class EventsService {
@@ -157,18 +161,42 @@ export class EventsService {
   async createEvent(user: AuthUser, dto: CreateEventDto) {
     // Enforce centralized subscription limit for active events (respects expiry & event pass)
     await this.subscriptions.assertCanCreateEvent(user.id);
+    if (dto.slug?.trim()) {
+      await this.subscriptions.assertCanUseCustomSlug(user.id, dto.slug);
+    }
 
     const template = dto.templateId
       ? await this.prisma.eventTemplate.findUnique({ where: { id: dto.templateId } })
       : await this.prisma.eventTemplate.findFirst({ where: { eventType: dto.eventType, isActive: true } });
 
     const isWedding = dto.eventType === EventTypeSlug.WEDDING;
+    const culturalDecoupled = await this.subscriptions.isFeatureEnabled(
+      V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING,
+    );
     const activeAllowedSlugs = [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG];
     let theme = dto.themeId
       ? await this.prisma.invitationTheme.findFirst({
-          where: { id: dto.themeId, isActive: true, slug: { in: activeAllowedSlugs } },
+          where: {
+            id: dto.themeId,
+            isActive: true,
+            ...(culturalDecoupled ? {} : { slug: { in: activeAllowedSlugs } }),
+          },
         })
       : null;
+
+    if (theme && theme.isPremium) {
+      const strict = await this.subscriptions.isFeatureEnabled(
+        V2_FEATURE_FLAG_KEYS.STRICT_ENTITLEMENTS,
+      );
+      if (strict) {
+        const ent = await this.subscriptions.resolveEntitlements(user.id);
+        if (!ent.limits.allowPremiumThemes) {
+          throw new ForbiddenException(
+            `Selected theme requires a Premium or Professional plan (current: ${ent.limits.displayName}).`,
+          );
+        }
+      }
+    }
 
     if (!theme) {
       theme = await this.prisma.invitationTheme.findUnique({
@@ -282,6 +310,12 @@ export class EventsService {
             : dto.coverImageUrl?.trim() || theme.previewImageUrl || null,
           metadata: weddingMetadata as Prisma.InputJsonValue,
           status: EventStatus.DRAFT,
+          ...(dto.operationalStatus ? { operationalStatus: dto.operationalStatus } : {}),
+          ...(dto.traditionCode !== undefined ? { traditionCode: dto.traditionCode?.trim() || null } : {}),
+          ...(dto.country !== undefined ? { country: dto.country?.trim() || 'India' } : {}),
+          ...(dto.state !== undefined ? { state: dto.state?.trim() || null } : {}),
+          ...(dto.estimatedGuests !== undefined ? { estimatedGuests: dto.estimatedGuests } : {}),
+          ...(dto.budgetTier !== undefined ? { budgetTier: dto.budgetTier?.trim() || null } : {}),
           rsvpEnabled: dto.rsvpEnabled ?? true,
           rsvpDeadline: dto.rsvpDeadline ? new Date(dto.rsvpDeadline) : null,
           defaultMaxGuests: dto.defaultMaxGuests ?? 4,
@@ -484,6 +518,7 @@ export class EventsService {
     const existing = await this.prisma.event.findFirst({
       where: { id: eventId, deletedAt: null },
       select: {
+        slug: true,
         eventType: true,
         guestExperienceConfig: true,
         honoreePrimaryName: true,
@@ -516,7 +551,8 @@ export class EventsService {
 
     const resolvedSlug =
       dto.slug !== undefined
-        ? await this.resolveUniqueEventSlug(
+        ? (await this.subscriptions.assertCanUseCustomSlug(userId, dto.slug, existing.slug),
+          await this.resolveUniqueEventSlug(
             dto.slug,
             {
               primaryName: dto.honoreePrimaryName ?? existing.honoreePrimaryName,
@@ -524,7 +560,7 @@ export class EventsService {
               title: dto.title ?? existing.title,
             },
             eventId,
-          )
+          ))
         : undefined;
 
     const nextGuestConfig = dto.guestExperienceConfig
@@ -630,6 +666,14 @@ export class EventsService {
         ...(dto.guestContactEmail !== undefined
           ? { guestContactEmail: dto.guestContactEmail?.trim() || null }
           : {}),
+        ...(dto.operationalStatus !== undefined ? { operationalStatus: dto.operationalStatus } : {}),
+        ...(dto.traditionCode !== undefined
+          ? { traditionCode: dto.traditionCode?.trim() || null }
+          : {}),
+        ...(dto.country !== undefined ? { country: dto.country?.trim() || null } : {}),
+        ...(dto.state !== undefined ? { state: dto.state?.trim() || null } : {}),
+        ...(dto.estimatedGuests !== undefined ? { estimatedGuests: dto.estimatedGuests } : {}),
+        ...(dto.budgetTier !== undefined ? { budgetTier: dto.budgetTier?.trim() || null } : {}),
       },
     });
 
@@ -639,6 +683,39 @@ export class EventsService {
       action: 'EVENT_UPDATED',
       entityType: 'Event',
       entityId: eventId,
+    });
+
+    return updated;
+  }
+
+  async updateLifecycle(eventId: string, userId: string, dto: UpdateEventLifecycleDto) {
+    const existing = await this.prisma.event.findFirst({
+      where: { id: eventId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!existing) throw new NotFoundException('Event not found');
+
+    const updated = await this.prisma.event.update({
+      where: { id: eventId },
+      data: {
+        ...(dto.operationalStatus !== undefined ? { operationalStatus: dto.operationalStatus } : {}),
+        ...(dto.traditionCode !== undefined
+          ? { traditionCode: dto.traditionCode?.trim() || null }
+          : {}),
+        ...(dto.country !== undefined ? { country: dto.country?.trim() || null } : {}),
+        ...(dto.state !== undefined ? { state: dto.state?.trim() || null } : {}),
+        ...(dto.estimatedGuests !== undefined ? { estimatedGuests: dto.estimatedGuests } : {}),
+        ...(dto.budgetTier !== undefined ? { budgetTier: dto.budgetTier?.trim() || null } : {}),
+      },
+    });
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'EVENT_LIFECYCLE_UPDATED',
+      entityType: 'Event',
+      entityId: eventId,
+      metadata: { operationalStatus: updated.operationalStatus, traditionCode: updated.traditionCode },
     });
 
     return updated;
@@ -663,25 +740,62 @@ export class EventsService {
   }
 
   async getEventOverview(eventId: string) {
-    const [households, rsvps, upcomingFunctions, pendingTasks, completedTasks] =
-      await Promise.all([
-        this.prisma.guestHousehold.count({ where: { eventId, deletedAt: null } }),
-        this.prisma.rSVP.findMany({
-          where: { eventId, household: { deletedAt: null } },
-          select: { status: true, adultsCount: true, childrenCount: true },
-        }),
-        this.prisma.eventFunction.findMany({
-          where: { eventId, deletedAt: null, functionDate: { gte: new Date() } },
-          orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
-          take: 5,
-        }),
-        this.prisma.planningTask.count({
-          where: { eventId, deletedAt: null, status: { not: TaskStatus.COMPLETED } },
-        }),
-        this.prisma.planningTask.count({
-          where: { eventId, deletedAt: null, status: TaskStatus.COMPLETED },
-        }),
-      ]);
+    const [
+      eventRow,
+      households,
+      rsvps,
+      allFunctions,
+      allTasks,
+      allRequirements,
+      allVendors,
+    ] = await Promise.all([
+      this.prisma.event.findUnique({
+        where: { id: eventId },
+        select: {
+          operationalStatus: true,
+          traditionCode: true,
+          estimatedGuests: true,
+          budgetTier: true,
+          status: true,
+        },
+      }),
+      this.prisma.guestHousehold.count({ where: { eventId, deletedAt: null } }),
+      this.prisma.rSVP.findMany({
+        where: { eventId, household: { deletedAt: null } },
+        select: { status: true, adultsCount: true, childrenCount: true },
+      }),
+      this.prisma.eventFunction.findMany({
+        where: { eventId, deletedAt: null },
+        orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }],
+      }),
+      this.prisma.planningTask.findMany({
+        where: { eventId, deletedAt: null },
+        select: { status: true, functionId: true, dueDate: true },
+      }),
+      this.prisma.functionRequirement.findMany({
+        where: { eventId },
+        select: { eventFunctionId: true, isRequired: true, status: true },
+      }),
+      this.prisma.eventVendor.findMany({
+        where: { eventId, deletedAt: null },
+        select: { eventFunctionId: true, status: true },
+      }),
+    ]);
+
+    const now = new Date();
+    const upcomingFunctions = allFunctions.filter((f) => f.functionDate >= now).slice(0, 5);
+    const activeTasksList = allTasks.filter((t) => t.status !== TaskStatus.CANCELLED);
+    const completedTasks = activeTasksList.filter((t) => t.status === TaskStatus.COMPLETED).length;
+    const blockedTasks = activeTasksList.filter((t) => t.status === TaskStatus.BLOCKED).length;
+    const waitingConfirmation = activeTasksList.filter(
+      (t) => t.status === TaskStatus.WAITING_CONFIRMATION,
+    ).length;
+    const inProgress = activeTasksList.filter((t) => t.status === TaskStatus.IN_PROGRESS).length;
+    const todo = activeTasksList.filter((t) => t.status === TaskStatus.TODO).length;
+    const overdueTasks = activeTasksList.filter(
+      (t) => t.status !== TaskStatus.COMPLETED && t.dueDate && t.dueDate < now,
+    ).length;
+    const pendingTasks = activeTasksList.length - completedTasks;
 
     let accepted = 0;
     let declined = 0;
@@ -702,8 +816,41 @@ export class EventsService {
     }
 
     const pendingRsvps = Math.max(0, households - accepted - declined - maybe);
+    const functionReadiness = allFunctions.map((fn) => {
+      const fnTasks = activeTasksList.filter((t) => t.functionId === fn.id);
+      const fnReqs = allRequirements.filter(
+        (r) =>
+          r.eventFunctionId === fn.id &&
+          r.isRequired &&
+          r.status !== RequirementStatus.NOT_APPLICABLE,
+      );
+      const fnConfirmedVendors = allVendors.filter(
+        (v) =>
+          (v.eventFunctionId === fn.id || v.eventFunctionId === null) &&
+          v.status === EventVendorStatus.CONFIRMED,
+      ).length;
+      const readiness = computeFunctionReadiness({
+        activeTasks: fnTasks.length,
+        completedTasks: fnTasks.filter((t) => t.status === TaskStatus.COMPLETED).length,
+        blockedTasks: fnTasks.filter((t) => t.status === TaskStatus.BLOCKED).length,
+        requiredItems: fnReqs.length,
+        arrangedRequiredItems: fnReqs.filter((r) => r.status === RequirementStatus.ARRANGED).length,
+        confirmedVendors: fnConfirmedVendors,
+      });
+      return {
+        functionId: fn.id,
+        title: fn.title,
+        functionDate: fn.functionDate,
+        ...readiness,
+      };
+    });
 
     return {
+      operationalStatus: eventRow?.operationalStatus ?? 'PLANNING',
+      publicationStatus: eventRow?.status ?? 'DRAFT',
+      traditionCode: eventRow?.traditionCode ?? null,
+      estimatedGuests: eventRow?.estimatedGuests ?? null,
+      budgetTier: eventRow?.budgetTier ?? null,
       totalHouseholds: households,
       acceptedRsvps: accepted,
       declinedRsvps: declined,
@@ -715,6 +862,21 @@ export class EventsService {
       upcomingFunctions,
       pendingTasks,
       completedTasks,
+      taskBreakdown: {
+        total: activeTasksList.length,
+        todo,
+        inProgress,
+        waitingConfirmation,
+        blocked: blockedTasks,
+        completed: completedTasks,
+        overdue: overdueTasks,
+      },
+      manualVendorSummary: {
+        total: allVendors.length,
+        confirmed: allVendors.filter((v) => v.status === EventVendorStatus.CONFIRMED).length,
+        shortlisted: allVendors.filter((v) => v.status === EventVendorStatus.SHORTLISTED).length,
+      },
+      functionReadiness,
     };
   }
 }

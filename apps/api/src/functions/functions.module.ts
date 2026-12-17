@@ -13,17 +13,22 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { EventVendorStatus, Prisma, RequirementStatus } from '@prisma/client';
 import {
   CollaboratorPermission,
   DEFAULT_WEDDING_FUNCTIONS,
+  getSuggestedRequirementsForFunction,
   isValidHttpUrl,
 } from '@utsavly/shared';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
+  IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -31,6 +36,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import * as crypto from 'crypto';
 import { RequireEventPermissions } from '../common/decorators/auth.decorators';
 import { EventAccessGuard } from '../common/guards/event-access.guard';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -225,6 +231,93 @@ class UpdateFunctionDto {
   sortOrder?: number;
 }
 
+class CreateRequirementDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  category!: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  description?: string;
+
+  @IsEnum(RequirementStatus)
+  @IsOptional()
+  status?: RequirementStatus;
+
+  @IsBoolean()
+  @IsOptional()
+  isRequired?: boolean;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  estimatedCost?: number | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(3)
+  currency?: string;
+
+  @IsUUID()
+  @IsOptional()
+  eventVendorId?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  notes?: string;
+}
+
+class UpdateRequirementDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  @IsOptional()
+  category?: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  @IsOptional()
+  title?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  description?: string | null;
+
+  @IsEnum(RequirementStatus)
+  @IsOptional()
+  status?: RequirementStatus;
+
+  @IsBoolean()
+  @IsOptional()
+  isRequired?: boolean;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @IsOptional()
+  estimatedCost?: number | null;
+
+  @IsUUID()
+  @IsOptional()
+  eventVendorId?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(1000)
+  notes?: string | null;
+}
+
 @Injectable()
 export class FunctionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -371,6 +464,153 @@ export class FunctionsService {
     });
     return { deleted: true };
   }
+
+  private async assertFunctionAndVendor(
+    eventId: string,
+    functionId: string,
+    vendorId?: string | null,
+  ) {
+    const fn = await this.prisma.eventFunction.findFirst({
+      where: { id: functionId, eventId, deletedAt: null },
+    });
+    if (!fn) throw new NotFoundException('Function not found');
+    if (vendorId) {
+      const v = await this.prisma.eventVendor.findFirst({
+        where: { id: vendorId, eventId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!v) throw new BadRequestException('Selected vendor does not belong to this event');
+    }
+    return fn;
+  }
+
+  async listRequirements(eventId: string, functionId: string) {
+    await this.assertFunctionAndVendor(eventId, functionId);
+    const items = await this.prisma.functionRequirement.findMany({
+      where: { eventId, eventFunctionId: functionId },
+      include: {
+        eventVendor: { select: { id: true, vendorName: true, category: true, status: true } },
+      },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    });
+    return items.map((r) => ({
+      ...r,
+      estimatedCost: r.estimatedCost ? Number(r.estimatedCost) : null,
+    }));
+  }
+
+  async createRequirement(eventId: string, functionId: string, dto: CreateRequirementDto) {
+    await this.assertFunctionAndVendor(eventId, functionId, dto.eventVendorId);
+    const count = await this.prisma.functionRequirement.count({
+      where: { eventId, eventFunctionId: functionId },
+    });
+    const created = await this.prisma.functionRequirement.create({
+      data: {
+        id: crypto.randomUUID(),
+        eventId,
+        eventFunctionId: functionId,
+        eventVendorId: dto.eventVendorId || null,
+        category: dto.category.trim(),
+        title: dto.title.trim(),
+        description: dto.description?.trim() || null,
+        status: dto.status ?? RequirementStatus.NOT_STARTED,
+        isRequired: dto.isRequired ?? true,
+        estimatedCost:
+          dto.estimatedCost !== undefined && dto.estimatedCost !== null
+            ? new Prisma.Decimal(dto.estimatedCost.toFixed(2))
+            : null,
+        currency: (dto.currency || 'INR').toUpperCase(),
+        notes: dto.notes?.trim() || null,
+        sortOrder: count + 1,
+      },
+      include: {
+        eventVendor: { select: { id: true, vendorName: true, category: true, status: true } },
+      },
+    });
+    return {
+      ...created,
+      estimatedCost: created.estimatedCost ? Number(created.estimatedCost) : null,
+    };
+  }
+
+  async seedSuggestedRequirements(eventId: string, functionId: string) {
+    const fn = await this.assertFunctionAndVendor(eventId, functionId);
+    const existing = await this.prisma.functionRequirement.findMany({
+      where: { eventId, eventFunctionId: functionId },
+      select: { title: true },
+    });
+    const existingTitles = new Set(existing.map((e) => e.title.trim().toLowerCase()));
+    const suggestions = getSuggestedRequirementsForFunction(fn.title).filter(
+      (s) => !existingTitles.has(s.title.trim().toLowerCase()),
+    );
+    let order = existing.length;
+    if (suggestions.length > 0) {
+      await this.prisma.functionRequirement.createMany({
+        data: suggestions.map((s) => ({
+          id: crypto.randomUUID(),
+          eventId,
+          eventFunctionId: functionId,
+          category: s.category,
+          title: s.title,
+          status: RequirementStatus.NOT_STARTED,
+          isRequired: s.isRequired,
+          currency: 'INR',
+          sortOrder: ++order,
+        })),
+      });
+    }
+    return this.listRequirements(eventId, functionId);
+  }
+
+  async updateRequirement(
+    eventId: string,
+    functionId: string,
+    reqId: string,
+    dto: UpdateRequirementDto,
+  ) {
+    await this.assertFunctionAndVendor(eventId, functionId, dto.eventVendorId);
+    const existing = await this.prisma.functionRequirement.findFirst({
+      where: { id: reqId, eventId, eventFunctionId: functionId },
+    });
+    if (!existing) throw new NotFoundException('Requirement not found');
+
+    const updated = await this.prisma.functionRequirement.update({
+      where: { id: reqId },
+      data: {
+        ...(dto.category !== undefined ? { category: dto.category.trim() } : {}),
+        ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+        ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),
+        ...(dto.status !== undefined ? { status: dto.status } : {}),
+        ...(dto.isRequired !== undefined ? { isRequired: dto.isRequired } : {}),
+        ...(dto.estimatedCost !== undefined
+          ? {
+              estimatedCost:
+                dto.estimatedCost !== null
+                  ? new Prisma.Decimal(dto.estimatedCost.toFixed(2))
+                  : null,
+            }
+          : {}),
+        ...(dto.eventVendorId !== undefined ? { eventVendorId: dto.eventVendorId } : {}),
+        ...(dto.notes !== undefined ? { notes: dto.notes?.trim() || null } : {}),
+      },
+      include: {
+        eventVendor: { select: { id: true, vendorName: true, category: true, status: true } },
+      },
+    });
+    return {
+      ...updated,
+      estimatedCost: updated.estimatedCost ? Number(updated.estimatedCost) : null,
+    };
+  }
+
+  async deleteRequirement(eventId: string, functionId: string, reqId: string) {
+    const existing = await this.prisma.functionRequirement.findFirst({
+      where: { id: reqId, eventId, eventFunctionId: functionId },
+    });
+    if (!existing) throw new NotFoundException('Requirement not found');
+    await this.prisma.functionRequirement.delete({ where: { id: reqId } });
+    return { deleted: true };
+  }
 }
 
 @ApiTags('Functions')
@@ -416,6 +656,53 @@ export class FunctionsController {
   @ApiOperation({ summary: 'Delete a function' })
   remove(@Param('eventId') eventId: string, @Param('functionId') functionId: string) {
     return this.functionsService.remove(eventId, functionId);
+  }
+
+  @Get(':functionId/requirements')
+  @ApiOperation({ summary: 'List private operational requirements for a function' })
+  listRequirements(@Param('eventId') eventId: string, @Param('functionId') functionId: string) {
+    return this.functionsService.listRequirements(eventId, functionId);
+  }
+
+  @Post(':functionId/requirements')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_FUNCTIONS)
+  @ApiOperation({ summary: 'Add an operational requirement to a function' })
+  createRequirement(
+    @Param('eventId') eventId: string,
+    @Param('functionId') functionId: string,
+    @Body() dto: CreateRequirementDto,
+  ) {
+    return this.functionsService.createRequirement(eventId, functionId, dto);
+  }
+
+  @Post(':functionId/requirements/seed')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_FUNCTIONS)
+  @ApiOperation({ summary: 'Seed suggested operational requirements based on function type' })
+  seedRequirements(@Param('eventId') eventId: string, @Param('functionId') functionId: string) {
+    return this.functionsService.seedSuggestedRequirements(eventId, functionId);
+  }
+
+  @Patch(':functionId/requirements/:reqId')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_FUNCTIONS)
+  @ApiOperation({ summary: 'Update a private function requirement' })
+  updateRequirement(
+    @Param('eventId') eventId: string,
+    @Param('functionId') functionId: string,
+    @Param('reqId') reqId: string,
+    @Body() dto: UpdateRequirementDto,
+  ) {
+    return this.functionsService.updateRequirement(eventId, functionId, reqId, dto);
+  }
+
+  @Delete(':functionId/requirements/:reqId')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_FUNCTIONS)
+  @ApiOperation({ summary: 'Delete a private function requirement' })
+  deleteRequirement(
+    @Param('eventId') eventId: string,
+    @Param('functionId') functionId: string,
+    @Param('reqId') reqId: string,
+  ) {
+    return this.functionsService.deleteRequirement(eventId, functionId, reqId);
   }
 }
 

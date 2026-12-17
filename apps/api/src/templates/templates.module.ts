@@ -1,7 +1,7 @@
 import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { EventTypeSlug } from '@prisma/client';
-import { RAM_MANDIR_THEME_META, STANDARD_THEME_SLUG } from '@utsavly/shared';
+import { RAM_MANDIR_THEME_META, STANDARD_THEME_SLUG, V2_FEATURE_FLAG_KEYS } from '@utsavly/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 
@@ -20,10 +20,15 @@ export class TemplatesService {
   }
 
   async getInvitationThemes(_category?: EventTypeSlug) {
+    const decoupled = await this.subscriptions.isFeatureEnabled(
+      V2_FEATURE_FLAG_KEYS.CULTURAL_DECOUPLING,
+    );
     const items = await this.prisma.invitationTheme.findMany({
       where: {
-        slug: { in: [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG] },
         isActive: true,
+        ...(decoupled
+          ? {}
+          : { slug: { in: [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG] } }),
       },
       orderBy: [{ name: 'asc' }],
     });

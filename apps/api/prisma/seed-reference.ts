@@ -7,6 +7,7 @@ try {
 }
 import { EventTypeSlug, PlanTier, PrismaClient } from '@prisma/client';
 import {
+  DEFAULT_CHECKLIST_TEMPLATES,
   DEFAULT_PLANNING_CATEGORIES,
   DEFAULT_WEDDING_FUNCTIONS,
   RAM_MANDIR_THEME_META,
@@ -17,6 +18,7 @@ import {
   getStandardThemePalette,
   getStandardThemeFonts,
 } from '@utsavly/shared';
+import * as crypto from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -211,6 +213,46 @@ async function main() {
     where: { slug: { notIn: [RAM_MANDIR_THEME_META.slug, STANDARD_THEME_SLUG] } },
     data: { isActive: false },
   });
+
+  for (const tpl of DEFAULT_CHECKLIST_TEMPLATES) {
+    const existing = await prisma.checklistTemplate.findUnique({ where: { slug: tpl.slug } });
+    const tplId = existing?.id || crypto.randomUUID();
+    await prisma.checklistTemplate.upsert({
+      where: { slug: tpl.slug },
+      update: {
+        name: tpl.name,
+        eventType: tpl.eventType as EventTypeSlug | null,
+        traditionCode: tpl.traditionCode,
+        description: tpl.description,
+        isActive: true,
+      },
+      create: {
+        id: tplId,
+        slug: tpl.slug,
+        name: tpl.name,
+        eventType: tpl.eventType as EventTypeSlug | null,
+        traditionCode: tpl.traditionCode,
+        description: tpl.description,
+        isActive: true,
+      },
+    });
+    const itemCount = await prisma.checklistTemplateItem.count({ where: { templateId: tplId } });
+    if (itemCount === 0) {
+      await prisma.checklistTemplateItem.createMany({
+        data: tpl.items.map((item, idx) => ({
+          id: crypto.randomUUID(),
+          templateId: tplId,
+          functionMatchKey: item.functionMatchKey || null,
+          category: item.category,
+          title: item.title,
+          description: item.description || null,
+          offsetDays: item.offsetDays,
+          priority: item.priority as any,
+          sortOrder: idx + 1,
+        })),
+      });
+    }
+  }
 
   console.log(
     'Utsavly production reference seed completed (PlanConfig, EventTemplate, Ram Mandir & Emerald Ivory Themes).',

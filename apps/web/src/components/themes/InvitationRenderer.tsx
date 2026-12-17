@@ -93,6 +93,7 @@ export interface InvitationAnnouncementView {
 export interface InvitationRenderData {
   event: {
     eventType: string;
+    traditionCode?: string | null;
     title: string;
     subtitle?: string | null;
     hostNames: string;

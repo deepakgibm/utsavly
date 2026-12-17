@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { EventStatus, EventTypeSlug } from '@prisma/client';
+import { EventOperationalStatus, EventStatus, EventTypeSlug } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -251,6 +251,43 @@ export class CreateEventDto {
   @IsOptional()
   themeId?: string;
 
+  @ApiPropertyOptional({ enum: EventOperationalStatus })
+  @IsEnum(EventOperationalStatus)
+  @IsOptional()
+  operationalStatus?: EventOperationalStatus;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(40)
+  traditionCode?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  country?: string;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(80)
+  state?: string;
+
+  @ApiPropertyOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50000)
+  @IsOptional()
+  estimatedGuests?: number;
+
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  @MaxLength(32)
+  budgetTier?: string;
+
   @ApiPropertyOptional({ default: true })
   @IsBoolean()
   @IsOptional()
@@ -485,4 +522,68 @@ export class UpdateEventDto {
   @MaxLength(120)
   @IsOptional()
   guestContactEmail?: string;
+
+  @IsEnum(EventOperationalStatus)
+  @IsOptional()
+  operationalStatus?: EventOperationalStatus;
+
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  traditionCode?: string | null;
+
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  country?: string | null;
+
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  state?: string | null;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50000)
+  @IsOptional()
+  estimatedGuests?: number | null;
+
+  @IsString()
+  @MaxLength(32)
+  @IsOptional()
+  budgetTier?: string | null;
+}
+
+export class UpdateEventLifecycleDto {
+  @IsEnum(EventOperationalStatus)
+  @IsOptional()
+  operationalStatus?: EventOperationalStatus;
+
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  traditionCode?: string | null;
+
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  country?: string | null;
+
+  @IsString()
+  @MaxLength(80)
+  @IsOptional()
+  state?: string | null;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50000)
+  @IsOptional()
+  estimatedGuests?: number | null;
+
+  @IsString()
+  @MaxLength(32)
+  @IsOptional()
+  budgetTier?: string | null;
 }

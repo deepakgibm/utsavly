@@ -1,5 +1,7 @@
 'use client';
 
+import { apiFetch } from '@/lib/api';
+
 import React, { useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
@@ -7,6 +9,8 @@ import { Button, Input, Textarea } from '@/components/ui';
 
 export function ContactFormClient() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -39,17 +43,47 @@ export function ContactFormClient() {
           ) : (
             <form
               className="space-y-5"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                setSubmitted(true);
+                setSubmitError(null);
+                const fd = new FormData(e.currentTarget);
+                const fullName = String(fd.get('name') || '').trim();
+                const email = String(fd.get('email') || '').trim();
+                const eventType = String(fd.get('eventType') || '').trim();
+                const message = String(fd.get('message') || '').trim();
+                setSubmitting(true);
+                try {
+                  await apiFetch('/public/contact', {
+                    method: 'POST',
+                    skipAuth: true,
+                    body: JSON.stringify({
+                      fullName,
+                      email,
+                      eventType: eventType || undefined,
+                      message,
+                    }),
+                  });
+                  setSubmitted(true);
+                } catch (err) {
+                  setSubmitError(
+                    err instanceof Error ? err.message : 'Unable to send message right now.',
+                  );
+                } finally {
+                  setSubmitting(false);
+                }
               }}
             >
               <Input label="Full name" name="name" autoComplete="name" required />
               <Input label="Email address" name="email" type="email" autoComplete="email" required />
               <Input label="Celebration type" name="eventType" placeholder="Wedding, Anniversary, Corporate Gala..." />
-              <Textarea label="How can we help?" name="message" required />
-              <Button type="submit" size="lg" className="w-full sm:w-auto">
-                Send Message
+              <Textarea label="How can we help?" name="message" required minLength={5} />
+              {submitError && (
+                <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {submitError}
+                </div>
+              )}
+              <Button type="submit" size="lg" disabled={submitting} className="w-full sm:w-auto">
+                {submitting ? 'Sending...' : 'Send Message'}
               </Button>
             </form>
           )}

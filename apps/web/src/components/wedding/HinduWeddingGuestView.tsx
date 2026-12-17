@@ -595,6 +595,11 @@ export function HinduWeddingGuestView({
           contactPhone={closingContactPhone || null}
           contactEmail={closingContactEmail || null}
           closingText={closingData?.closingTextEn}
+          closingBenediction={
+            event.traditionCode === 'NEUTRAL' || event.traditionCode === 'CIVIL'
+              ? ''
+              : undefined
+          }
         />
       </div>
 
