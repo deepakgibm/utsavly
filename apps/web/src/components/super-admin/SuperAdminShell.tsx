@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
   BarChart3,
+  Bot,
   CalendarDays,
   CheckSquare,
   ChevronRight,
@@ -41,6 +42,7 @@ const NAV_ITEMS = [
   { href: '/super-admin/billing', label: 'Billing & Revenue', icon: CreditCard },
   { href: '/super-admin/marketplace', label: 'Marketplace KYC', icon: Store },
   { href: '/super-admin/rate-cards', label: 'Rate Cards CMS', icon: Tags },
+  { href: '/super-admin/automation', label: 'Automation & AI Ops', icon: Bot },
   { href: '/super-admin/audit-logs', label: 'Activity & Audit Logs', icon: Activity },
   { href: '/super-admin/settings', label: 'Platform Settings', icon: Settings },
 ];

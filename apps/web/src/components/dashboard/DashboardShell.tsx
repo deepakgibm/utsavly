@@ -7,6 +7,7 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BellRing,
   Briefcase,
   Building2,
   CalendarDays,
@@ -343,6 +344,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href: '/dashboard/vendors',
                 label: 'Event Vendors',
                 icon: Store,
+              });
+            }
+            if (
+              item.href === '/dashboard/planning' &&
+              (v2Flags['v2.automation'] || v2Flags['v2.aiAssistant'])
+            ) {
+              list.push({
+                href: '/dashboard/automation',
+                label: 'AI & Reminders',
+                icon: BellRing,
               });
             }
             if (item.href === '/dashboard/planning' && v2Flags['v2.marketplace']) {

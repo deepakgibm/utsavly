@@ -161,6 +161,26 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: false,
     description: 'V2 Phase 5: Enable Service Provider Marketplace onboarding, KYC moderation, discovery & quote enquiries.',
   },
+  {
+    key: V2_FEATURE_FLAG_KEYS.AUTOMATION,
+    value: false,
+    description: 'V2 Phase 6: Enable durable timezone-aware reminder jobs, notification opt-out & admin delivery monitor.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.AI_ASSISTANT,
+    value: false,
+    description: 'V2 Phase 6: Enable PII-minimized, review-before-apply AI checklist, rate-sourced budget & readiness proposals.',
+  },
+  {
+    key: 'ai.dailyEventLimit',
+    value: 25,
+    description: 'Maximum AI suggestion proposals generated per event per day (cost control).',
+  },
+  {
+    key: 'notification.outboundMode',
+    value: 'DRY_RUN',
+    description: 'Safe messaging mode: DRY_RUN prevents live external sends from non-production environments.',
+  },
 ];
 
 @Injectable()

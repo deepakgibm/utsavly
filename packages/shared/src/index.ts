@@ -1148,4 +1148,5 @@ export * from './v2-budget';
 export * from './v2-billing';
 export * from './v2-agency';
 export * from './v2-marketplace';
+export * from './v2-automation';
 

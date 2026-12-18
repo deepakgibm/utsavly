@@ -18,6 +18,8 @@ export const DEFAULT_V2_FEATURE_FLAGS: V2FeatureFlagsMap = {
   'v2.liveBilling': false,
   'v2.agencyWorkspace': false,
   'v2.marketplace': false,
+  'v2.automation': false,
+  'v2.aiAssistant': false,
 };
 
 export function useV2FeatureFlags(): V2FeatureFlagsMap {

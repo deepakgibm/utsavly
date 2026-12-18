@@ -246,6 +246,36 @@ enum MarketplaceEnquiryStatus {
   WITHDRAWN
 }
 
+enum BackgroundJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  RETRYING
+  FAILED
+  CANCELLED
+}
+
+enum BackgroundJobType {
+  EVENT_REMINDER_DIGEST
+  TASK_DEADLINE_REMINDER
+  RSVP_FOLLOWUP_REMINDER
+  VENDOR_CONFIRMATION_REMINDER
+  PAYMENT_DUE_REMINDER
+}
+
+enum AiSuggestionType {
+  CHECKLIST
+  BUDGET_SCENARIO
+  READINESS_INSIGHT
+  VENDOR_RECOMMENDATION
+}
+
+enum AiSuggestionStatus {
+  PENDING_REVIEW
+  APPLIED
+  REJECTED
+}
+
 model PlanConfig {
   id                     String   @id @default(uuid()) @db.Uuid
   tier                   PlanTier @unique
@@ -310,6 +340,10 @@ model User {
   createdPortals      ClientPortalLink[]     @relation("ClientPortalCreator")
   serviceProviders    ServiceProvider[]      @relation("ProviderOwner")
   marketplaceEnquiries MarketplaceEnquiry[]  @relation("EnquiryOrganizer")
+  backgroundJobs       BackgroundJob[]       @relation("BackgroundJobCreator")
+  notificationPrefs    NotificationPreference?
+  aiProposals          AiSuggestionProposal[] @relation("AiProposalCreator")
+  aiUsageLogs          AiUsageLog[]          @relation("AiUsageUser")
 
   @@index([email])
   @@index([role])
@@ -459,6 +493,9 @@ model Event {
   paymentRecords       PaymentRecord[]
   clientPortalLinks    ClientPortalLink[]
   marketplaceEnquiries MarketplaceEnquiry[]
+  backgroundJobs       BackgroundJob[]
+  aiProposals          AiSuggestionProposal[]
+  aiUsageLogs          AiUsageLog[]
 
   @@index([ownerId, deletedAt])
   @@index([organizationId, deletedAt])
@@ -1534,4 +1571,97 @@ model MarketplaceEnquiry {
   @@index([providerId, status, createdAt])
   @@index([organizerUserId, createdAt])
   @@index([eventId])
+}
+
+model BackgroundJob {
+  id             String              @id @default(uuid()) @db.Uuid
+  eventId        String?             @db.Uuid
+  createdById    String?             @db.Uuid
+  dedupeKey      String              @unique @db.VarChar(180)
+  jobType        BackgroundJobType
+  channel        NotificationChannel @default(EMAIL)
+  recipient      String              @db.VarChar(180)
+  recipientType  String              @default("ORGANIZER") @db.VarChar(40)
+  templateKey    String              @db.VarChar(80)
+  timezone       String              @default("Asia/Kolkata") @db.VarChar(64)
+  targetInstant  DateTime?           @db.Timestamptz(3)
+  offsetHours    Int                 @default(-24)
+  scheduledFor   DateTime            @db.Timestamptz(3)
+  nextRunAt      DateTime            @db.Timestamptz(3)
+  status         BackgroundJobStatus @default(QUEUED)
+  attempts       Int                 @default(0)
+  maxAttempts    Int                 @default(3)
+  payload        Json                @default("{}")
+  lastError      String?
+  providerMode   String              @default("DRY_RUN") @db.VarChar(30)
+  completedAt    DateTime?           @db.Timestamptz(3)
+  cancelledAt    DateTime?           @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+
+  event          Event?              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy      User?               @relation("BackgroundJobCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, nextRunAt])
+  @@index([eventId, status])
+}
+
+model NotificationPreference {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @unique @db.Uuid
+  emailEnabled     Boolean   @default(true)
+  whatsappEnabled  Boolean   @default(true)
+  optedOutAll      Boolean   @default(false)
+  quietHoursStart  String?   @db.VarChar(10)
+  quietHoursEnd    String?   @db.VarChar(10)
+  preferredTz      String    @default("Asia/Kolkata") @db.VarChar(64)
+  optedOutAt       DateTime? @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AiSuggestionProposal {
+  id               String             @id @default(uuid()) @db.Uuid
+  eventId          String             @db.Uuid
+  createdById      String             @db.Uuid
+  suggestionType   AiSuggestionType
+  status           AiSuggestionStatus @default(PENDING_REVIEW)
+  title            String             @db.VarChar(180)
+  assumptions      Json               @default("[]")
+  missingRateFlags Json               @default("[]")
+  proposalPayload  Json               @default("{}")
+  editedPayload    Json?
+  providerUsed     String             @default("DETERMINISTIC") @db.VarChar(40)
+  appliedAt        DateTime?          @db.Timestamptz(3)
+  rejectedAt       DateTime?          @db.Timestamptz(3)
+  rejectionReason  String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(3)
+
+  event            Event              @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy        User               @relation("AiProposalCreator", fields: [createdById], references: [id])
+
+  @@index([eventId, status, createdAt])
+}
+
+model AiUsageLog {
+  id               String           @id @default(uuid()) @db.Uuid
+  eventId          String?          @db.Uuid
+  userId           String           @db.Uuid
+  suggestionType   AiSuggestionType
+  provider         String           @default("DETERMINISTIC") @db.VarChar(40)
+  model            String           @default("rule-engine-v2") @db.VarChar(80)
+  promptTokens     Int              @default(0)
+  completionTokens Int              @default(0)
+  estimatedCostUsd Decimal          @default(0.0000) @db.Decimal(10, 4)
+  piiMinimized     Boolean          @default(true)
+  createdAt        DateTime         @default(now()) @db.Timestamptz(3)
+
+  event            Event?           @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  user             User             @relation("AiUsageUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([eventId, createdAt])
 }

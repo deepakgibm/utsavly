@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module';
+import { AiAssistantModule } from './ai/ai-assistant.module';
+import { AutomationModule } from './automation/automation.module';
 import { SuperAdminModule } from './super-admin/super-admin.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuditModule } from './audit/audit.module';
@@ -78,6 +80,8 @@ class HealthController {
     VendorsModule,
     MarketplaceModule,
     BudgetModule,
+    AutomationModule,
+    AiAssistantModule,
     ContactModule,
     ReportsModule,
     AdminModule,

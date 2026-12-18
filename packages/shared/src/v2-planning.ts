@@ -34,6 +34,8 @@ export const V2_FEATURE_FLAG_KEYS = {
   LIVE_BILLING: 'v2.liveBilling',
   AGENCY_WORKSPACE: 'v2.agencyWorkspace',
   MARKETPLACE: 'v2.marketplace',
+  AUTOMATION: 'v2.automation',
+  AI_ASSISTANT: 'v2.aiAssistant',
 } as const;
 
 export const TRADITION_OPTIONS = [
