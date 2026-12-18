@@ -24,6 +24,7 @@ import {
   Send,
   Settings,
   ShieldAlert,
+  ShoppingBag,
   Sparkles,
   Store,
   UserCheck,
@@ -342,6 +343,18 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href: '/dashboard/vendors',
                 label: 'Event Vendors',
                 icon: Store,
+              });
+            }
+            if (item.href === '/dashboard/planning' && v2Flags['v2.marketplace']) {
+              list.push({
+                href: '/dashboard/marketplace',
+                label: 'Marketplace Quotes',
+                icon: ShoppingBag,
+              });
+              list.push({
+                href: '/dashboard/provider',
+                label: 'Provider Portal',
+                icon: Briefcase,
               });
             }
             if (

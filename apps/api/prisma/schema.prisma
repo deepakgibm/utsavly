@@ -224,6 +224,28 @@ enum AgencyClientStatus {
   ARCHIVED
 }
 
+enum ProviderVerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  SUSPENDED
+}
+
+enum ProviderListingTier {
+  FREE
+  FEATURED
+  PRO
+}
+
+enum MarketplaceEnquiryStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  QUOTED
+  SELECTED
+  WITHDRAWN
+}
+
 model PlanConfig {
   id                     String   @id @default(uuid()) @db.Uuid
   tier                   PlanTier @unique
@@ -286,6 +308,8 @@ model User {
   uploadedClientDocs  AgencyClientDocument[] @relation("ClientDocUploader")
   createdTemplates    AgencyTemplate[]       @relation("AgencyTemplateCreator")
   createdPortals      ClientPortalLink[]     @relation("ClientPortalCreator")
+  serviceProviders    ServiceProvider[]      @relation("ProviderOwner")
+  marketplaceEnquiries MarketplaceEnquiry[]  @relation("EnquiryOrganizer")
 
   @@index([email])
   @@index([role])
@@ -434,6 +458,7 @@ model Event {
   expenseAllocations   ExpenseFunctionAllocation[]
   paymentRecords       PaymentRecord[]
   clientPortalLinks    ClientPortalLink[]
+  marketplaceEnquiries MarketplaceEnquiry[]
 
   @@index([ownerId, deletedAt])
   @@index([organizationId, deletedAt])
@@ -798,6 +823,7 @@ model EventVendor {
 
   event                 Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
   eventFunction         EventFunction?        @relation(fields: [eventFunctionId], references: [id], onDelete: SetNull)
+  marketplaceProvider   ServiceProvider?      @relation(fields: [marketplaceProviderId], references: [id], onDelete: SetNull)
   requirements          FunctionRequirement[]
   tasks                 PlanningTask[]
   functionLinks         EventVendorFunction[]
@@ -1390,4 +1416,122 @@ model ClientPortalLink {
 
   @@index([organizationId, eventId, isRevoked])
   @@index([tokenHash])
+}
+
+model ServiceProvider {
+  id                 String                     @id @default(uuid()) @db.Uuid
+  ownerUserId        String                     @db.Uuid
+  businessName       String                     @db.VarChar(160)
+  slug               String                     @unique @db.VarChar(80)
+  contactName        String                     @db.VarChar(120)
+  contactEmail       String                     @db.VarChar(160)
+  contactPhone       String?                    @db.VarChar(40)
+  primaryCity        String                     @db.VarChar(100)
+  serviceCities      String[]                   @default([])
+  categories         String[]                   @default([])
+  tagline            String?                    @db.VarChar(220)
+  description        String?
+  yearsExperience    Int?
+  logoUrl            String?
+  coverImageUrl      String?
+  portfolioUrls      Json                       @default("[]")
+  isAvailable        Boolean                    @default(true)
+  availabilityNote   String?                    @db.VarChar(240)
+  minBudgetInr       Decimal?                   @db.Decimal(14, 2)
+  maxBudgetInr       Decimal?                   @db.Decimal(14, 2)
+  currency           String                     @default("INR") @db.VarChar(3)
+  verificationStatus ProviderVerificationStatus @default(PENDING)
+  verificationNotes  String?
+  verifiedAt         DateTime?                  @db.Timestamptz(3)
+  verifiedById       String?                    @db.Uuid
+  isPublished        Boolean                    @default(false)
+  isSponsored        Boolean                    @default(false)
+  listingTier        ProviderListingTier        @default(FREE)
+  createdAt          DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                   @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?                  @db.Timestamptz(3)
+
+  owner              User                       @relation("ProviderOwner", fields: [ownerUserId], references: [id])
+  services           ProviderServiceItem[]
+  verificationDocs   ProviderVerificationDoc[]
+  enquiries          MarketplaceEnquiry[]
+  eventVendors       EventVendor[]
+
+  @@index([ownerUserId, deletedAt])
+  @@index([isPublished, verificationStatus, deletedAt])
+  @@index([primaryCity, deletedAt])
+}
+
+model ProviderServiceItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  providerId       String          @db.Uuid
+  category         String          @db.VarChar(80)
+  title            String          @db.VarChar(160)
+  description      String?
+  startingPriceInr Decimal?        @db.Decimal(14, 2)
+  pricingUnit      String          @default("Per Event") @db.VarChar(60)
+  isActive         Boolean         @default(true)
+  sortOrder        Int             @default(0)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(3)
+
+  provider         ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, isActive, sortOrder])
+}
+
+model ProviderVerificationDoc {
+  id           String          @id @default(uuid()) @db.Uuid
+  providerId   String          @db.Uuid
+  title        String          @db.VarChar(140)
+  docType      String          @default("OTHER") @db.VarChar(40)
+  fileName     String          @db.VarChar(180)
+  mimeType     String          @db.VarChar(100)
+  sizeBytes    Int
+  storageKey   String          @db.VarChar(255)
+  uploadedById String          @db.Uuid
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  deletedAt    DateTime?       @db.Timestamptz(3)
+
+  provider     ServiceProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, deletedAt])
+}
+
+model MarketplaceEnquiry {
+  id                    String                   @id @default(uuid()) @db.Uuid
+  providerId            String                   @db.Uuid
+  organizerUserId       String                   @db.Uuid
+  eventId               String?                  @db.Uuid
+  eventTitle            String                   @db.VarChar(160)
+  eventType             EventTypeSlug            @default(WEDDING)
+  eventDate             DateTime?                @db.Timestamptz(3)
+  eventCity             String                   @db.VarChar(100)
+  guestEstimate         Int?
+  budgetMinInr          Decimal?                 @db.Decimal(14, 2)
+  budgetMaxInr          Decimal?                 @db.Decimal(14, 2)
+  requirements          String
+  shareContactConsent   Boolean                  @default(false)
+  organizerContactName  String?                  @db.VarChar(120)
+  organizerContactEmail String?                  @db.VarChar(160)
+  organizerContactPhone String?                  @db.VarChar(40)
+  status                MarketplaceEnquiryStatus @default(PENDING)
+  providerResponseNote  String?
+  quotedAmountInr       Decimal?                 @db.Decimal(14, 2)
+  quoteCurrency         String                   @default("INR") @db.VarChar(3)
+  quoteScope            String?
+  quoteValidUntil       DateTime?                @db.Timestamptz(3)
+  linkedEventVendorId   String?                  @db.Uuid
+  respondedAt           DateTime?                @db.Timestamptz(3)
+  selectedAt            DateTime?                @db.Timestamptz(3)
+  createdAt             DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                 @updatedAt @db.Timestamptz(3)
+
+  provider              ServiceProvider          @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  organizer             User                     @relation("EnquiryOrganizer", fields: [organizerUserId], references: [id])
+  event                 Event?                   @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([providerId, status, createdAt])
+  @@index([organizerUserId, createdAt])
+  @@index([eventId])
 }

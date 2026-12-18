@@ -27,13 +27,14 @@ export function SiteHeader() {
   const { canInstall, promptInstall } = usePwaInstall();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const visibleLinks = v2Flags['v2.budgetCalculator']
-    ? [
-        ...NAV_LINKS.slice(0, 3),
-        { href: '/budget-calculator', label: 'Budget Calculator' },
-        ...NAV_LINKS.slice(3),
-      ]
-    : NAV_LINKS;
+  const visibleLinks = [
+    ...NAV_LINKS.slice(0, 3),
+    ...(v2Flags['v2.budgetCalculator']
+      ? [{ href: '/budget-calculator', label: 'Budget Calculator' }]
+      : []),
+    ...(v2Flags['v2.marketplace'] ? [{ href: '/marketplace', label: 'Marketplace' }] : []),
+    ...NAV_LINKS.slice(3),
+  ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-ivory-300/80 bg-ivory-50/90 backdrop-blur-md">

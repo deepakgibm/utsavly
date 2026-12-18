@@ -15,6 +15,7 @@ import { FunctionsModule } from './functions/functions.module';
 import { GiftsModule } from './gifts/gifts.module';
 import { HouseholdsModule } from './households/households.module';
 import { InvitationsModule } from './invitations/invitations.module';
+import { MarketplaceModule } from './marketplace/marketplace.module';
 import { MediaModule } from './media/media.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OrganizationsModule } from './organizations/organizations.module';
@@ -75,6 +76,7 @@ class HealthController {
     MediaModule,
     CollaboratorsModule,
     VendorsModule,
+    MarketplaceModule,
     BudgetModule,
     ContactModule,
     ReportsModule,

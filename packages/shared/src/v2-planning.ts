@@ -33,6 +33,7 @@ export const V2_FEATURE_FLAG_KEYS = {
   EXPENSE_LEDGER: 'v2.expenseLedger',
   LIVE_BILLING: 'v2.liveBilling',
   AGENCY_WORKSPACE: 'v2.agencyWorkspace',
+  MARKETPLACE: 'v2.marketplace',
 } as const;
 
 export const TRADITION_OPTIONS = [

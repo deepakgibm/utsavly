@@ -995,9 +995,12 @@ export const RESERVED_EVENT_SLUGS = new Set([
   'invite',
   'login',
   'manifest.webmanifest',
+  'marketplace',
   'offline.html',
   'pricing',
   'privacy',
+  'provider',
+  'providers',
   'public',
   'register',
   'robots.txt',
@@ -1144,4 +1147,5 @@ export * from './v2-planning';
 export * from './v2-budget';
 export * from './v2-billing';
 export * from './v2-agency';
+export * from './v2-marketplace';
 

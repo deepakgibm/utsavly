@@ -156,6 +156,11 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: false,
     description: 'V2 Phase 4: Enable Professional Agency Workspaces, Clients, Portfolio, Templates & Client Portals.',
   },
+  {
+    key: V2_FEATURE_FLAG_KEYS.MARKETPLACE,
+    value: false,
+    description: 'V2 Phase 5: Enable Service Provider Marketplace onboarding, KYC moderation, discovery & quote enquiries.',
+  },
 ];
 
 @Injectable()

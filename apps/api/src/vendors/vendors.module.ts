@@ -227,6 +227,15 @@ export class VendorsService {
         functionLinks: {
           include: { eventFunction: { select: { id: true, title: true } } },
         },
+        marketplaceProvider: {
+          select: {
+            id: true,
+            businessName: true,
+            slug: true,
+            verificationStatus: true,
+            isSponsored: true,
+          },
+        },
       },
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
     });

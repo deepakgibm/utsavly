@@ -22,6 +22,8 @@ uploads/
 apps/api/uploads/
 .private-client-docs/
 apps/api/.private-client-docs/
+.private-provider-docs/
+apps/api/.private-provider-docs/
 .runtime/
 .firebase/
 *.pid
