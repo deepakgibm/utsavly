@@ -18,9 +18,19 @@ import type { SubscriptionPlanCode, SubscriptionPlanDefinition } from '@utsavly/
 import { Badge, Button, Card } from '@/components/ui';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import {
+  CheckoutOrderPayload,
+  InvoiceReceiptData,
+  InvoiceReceiptModal,
+  RazorpayCheckoutModal,
+} from './RazorpayCheckoutModal';
 
 export interface UserSubscriptionSummary {
   mvpPreviewMode: boolean;
+  liveBillingEnabled?: boolean;
+  gatewayMode?: 'SANDBOX' | 'LIVE';
+  upgradeSource?: 'PREVIEW' | 'GATEWAY' | 'ADMIN_GRANT';
+  isGrandfathered?: boolean;
   planCode: SubscriptionPlanCode;
   effectivePlanCode: SubscriptionPlanCode;
   tier: string;
@@ -51,6 +61,16 @@ export interface UserSubscriptionSummary {
     allowAdvancedReports: boolean;
   };
   allowedUpgrades: SubscriptionPlanDefinition[];
+  transactions?: Array<{
+    id: string;
+    planCode: string;
+    gatewayMode: string;
+    gatewayOrderId: string;
+    amountInr: number;
+    status: string;
+    invoiceNumber?: string | null;
+    createdAt: string;
+  }>;
   mvpPreviewNotice?: string;
 }
 
@@ -68,6 +88,8 @@ export function SubscriptionUsageCard() {
   const [summary, setSummary] = useState<UserSubscriptionSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [upgradingCode, setUpgradingCode] = useState<SubscriptionPlanCode | null>(null);
+  const [checkoutOrder, setCheckoutOrder] = useState<CheckoutOrderPayload | null>(null);
+  const [activeInvoice, setActiveInvoice] = useState<InvoiceReceiptData | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
   );
@@ -91,6 +113,14 @@ export function SubscriptionUsageCard() {
     setUpgradingCode(targetPlanCode);
     setFeedback(null);
     try {
+      if (summary?.liveBillingEnabled && targetPlanCode !== 'FREE') {
+        const order = await apiFetch<CheckoutOrderPayload>('/subscriptions/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ targetPlanCode }),
+        });
+        setCheckoutOrder(order);
+        return;
+      }
       const updated = await apiFetch<UserSubscriptionSummary>('/subscriptions/upgrade', {
         method: 'POST',
         body: JSON.stringify({ targetPlanCode }),
@@ -111,6 +141,22 @@ export function SubscriptionUsageCard() {
     } finally {
       setUpgradingCode(null);
     }
+  };
+
+  const handleOpenInvoice = async (txId: string) => {
+    const inv = await apiFetch<InvoiceReceiptData>(`/subscriptions/invoices/${txId}`);
+    setActiveInvoice(inv);
+  };
+
+  const handleCancelAutoRenew = async () => {
+    const updated = await apiFetch<UserSubscriptionSummary>('/subscriptions/cancel', {
+      method: 'POST',
+    });
+    setSummary(updated);
+    setFeedback({
+      type: 'success',
+      message: 'Auto-renewal disabled. Your active plan validity remains preserved.',
+    });
   };
 
   if (loading) {
@@ -146,7 +192,16 @@ export function SubscriptionUsageCard() {
             <Badge variant={summary.isExpired ? 'warning' : 'success'}>
               {summary.isExpired ? 'Expired • Free Limits Active' : 'Active'}
             </Badge>
-            <Badge variant="gold">MVP Preview</Badge>
+            <Badge variant="gold">
+              {summary.liveBillingEnabled
+                ? summary.upgradeSource === 'GATEWAY'
+                  ? 'Verified Purchase'
+                  : summary.upgradeSource === 'ADMIN_GRANT'
+                    ? 'Admin Grant'
+                    : 'MVP Preview'
+                : 'MVP Preview'}
+            </Badge>
+            {summary.isGrandfathered && <Badge variant="maroon">Legacy Grandfathered</Badge>}
           </div>
           <p className="mt-1 text-sm text-ink-600">
             Current plan:{' '}
@@ -252,7 +307,9 @@ export function SubscriptionUsageCard() {
               ? 'Always active • ₹0'
               : summary.planCode === 'SINGLE_EVENT_PASS'
                 ? 'One-time 90-day pass'
-                : 'Annual billing • Auto-renew off'}
+                : summary.autoRenew
+                  ? 'Annual billing • Auto-renew active'
+                  : 'Annual billing • Auto-renew off'}
           </p>
         </div>
       </div>
@@ -263,10 +320,18 @@ export function SubscriptionUsageCard() {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700" />
             <div className="text-xs text-ink-700">
               <p className="font-semibold text-maroon-900">
-                {summary.isExpired ? 'Renew or Upgrade (MVP Preview)' : 'Upgrade Plan (MVP Preview)'}
+                {summary.liveBillingEnabled
+                  ? summary.isExpired
+                    ? 'Renew or Upgrade Plan'
+                    : 'Upgrade Plan via Razorpay'
+                  : summary.isExpired
+                    ? 'Renew or Upgrade (MVP Preview)'
+                    : 'Upgrade Plan (MVP Preview)'}
               </p>
               <p className="mt-0.5 text-ink-500">
-                Test higher allowances or Single Event Pass instantly with zero payment collected.
+                {summary.liveBillingEnabled
+                  ? `Razorpay ${summary.gatewayMode || 'SANDBOX'} billing active (tax-inclusive INR).`
+                  : 'Test higher allowances or Single Event Pass instantly with zero payment collected.'}
               </p>
             </div>
           </div>
@@ -288,6 +353,54 @@ export function SubscriptionUsageCard() {
           </div>
         </div>
       )}
+      {summary.autoRenew && !summary.isExpired && summary.planCode !== 'FREE' && (
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-ivory-200 bg-ivory-50/70 px-4 py-2.5 text-xs">
+          <span>Annual renewal is enabled for this subscription.</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => void handleCancelAutoRenew()}>
+            Cancel Auto-Renew
+          </Button>
+        </div>
+      )}
+
+      {summary.transactions && summary.transactions.length > 0 && (
+        <div className="mt-5 border-t border-ivory-200 pt-4">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+            Payment History &amp; Receipts
+          </h3>
+          <div className="mt-2 space-y-1.5 text-xs">
+            {summary.transactions.slice(0, 5).map((tx) => (
+              <div
+                key={tx.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ivory-200 bg-ivory-50/50 px-3 py-2"
+              >
+                <span>
+                  <strong>{tx.invoiceNumber || tx.gatewayOrderId}</strong> • {tx.planCode} • ₹
+                  {tx.amountInr.toLocaleString('en-IN')} ({tx.status})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleOpenInvoice(tx.id)}
+                  className="font-semibold text-maroon-800 hover:underline"
+                >
+                  View Receipt
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <RazorpayCheckoutModal
+        order={checkoutOrder}
+        onClose={() => setCheckoutOrder(null)}
+        onCompleted={async (msg) => {
+          setFeedback({ type: 'success', message: msg });
+          await loadSummary();
+          await refreshUser();
+        }}
+      />
+
+      <InvoiceReceiptModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </Card>
   );
 }

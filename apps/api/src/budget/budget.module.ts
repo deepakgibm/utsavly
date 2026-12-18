@@ -898,6 +898,9 @@ export class BudgetService {
 
   async saveEstimate(eventId: string, userId: string, dto: SaveBudgetEstimateDto, ipAddress?: string) {
     await this.assertCalculatorEnabled();
+    if (this.subscriptions?.assertCanSaveBudgetEstimate) {
+      await this.subscriptions.assertCanSaveBudgetEstimate(eventId, userId);
+    }
     const fnIds = (dto.functions || [])
       .map((f) => f.eventFunctionId)
       .filter((id): id is string => Boolean(id));
@@ -1439,6 +1442,9 @@ export class ExpensesService {
 
   async createExpense(eventId: string, userId: string, dto: CreateExpenseDto, ipAddress?: string) {
     await this.assertLedgerEnabled();
+    if (this.subscriptions?.assertCanCreateExpense) {
+      await this.subscriptions.assertCanCreateExpense(eventId, userId);
+    }
     await this.validateExpenseRefs(eventId, {
       eventFunctionId: dto.eventFunctionId,
       eventVendorId: dto.eventVendorId,

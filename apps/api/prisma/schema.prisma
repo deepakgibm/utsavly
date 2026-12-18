@@ -175,6 +175,27 @@ enum AbuseReportStatus {
   DISMISSED
 }
 
+enum UpgradeSource {
+  PREVIEW
+  GATEWAY
+  ADMIN_GRANT
+}
+
+enum SubscriptionRecordStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  PENDING_PAYMENT
+  REFUNDED
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
 model PlanConfig {
   id                     String   @id @default(uuid()) @db.Uuid
   tier                   PlanTier @unique
@@ -209,6 +230,8 @@ model User {
   subscriptionActivatedAt DateTime?     @db.Timestamptz(3)
   subscriptionExpiresAt   DateTime?     @db.Timestamptz(3)
   subscriptionAutoRenew   Boolean       @default(false)
+  upgradeSource           UpgradeSource @default(PREVIEW)
+  isGrandfathered         Boolean       @default(false)
   emailVerifiedAt         DateTime?     @db.Timestamptz(3)
   phoneVerifiedAt     DateTime?     @db.Timestamptz(3)
   verificationToken   String?
@@ -227,6 +250,8 @@ model User {
   mediaAssets         MediaAsset[]
   auditLogs           AuditLog[]    @relation("AuditActor")
   abuseReports        AbuseReport[] @relation("ReportCreator")
+  subscriptionRecords SubscriptionRecord[]
+  paymentTransactions PaymentTransaction[]
 
   @@index([email])
   @@index([role])
@@ -1110,4 +1135,74 @@ model PaymentRecord {
   expense         Expense             @relation(fields: [expenseId], references: [id], onDelete: Cascade)
 
   @@index([eventId, expenseId, status])
+}
+
+model SubscriptionRecord {
+  id               String                   @id @default(uuid()) @db.Uuid
+  userId           String                   @db.Uuid
+  planCode         String                   @db.VarChar(60)
+  tier             PlanTier
+  upgradeSource    UpgradeSource
+  status           SubscriptionRecordStatus @default(ACTIVE)
+  isGrandfathered  Boolean                  @default(false)
+  amountInr        Decimal                  @default(0.00) @db.Decimal(14, 2)
+  currency         String                   @default("INR") @db.VarChar(3)
+  activatedAt      DateTime?                @db.Timestamptz(3)
+  expiresAt        DateTime?                @db.Timestamptz(3)
+  cancelledAt      DateTime?                @db.Timestamptz(3)
+  autoRenew        Boolean                  @default(false)
+  notes            String?
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(3)
+
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions     PaymentTransaction[]
+
+  @@index([userId, status, upgradeSource])
+  @@index([expiresAt])
+}
+
+model PaymentTransaction {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  subscriptionRecordId String?                  @db.Uuid
+  userId               String                   @db.Uuid
+  planCode             String                   @db.VarChar(60)
+  gateway              String                   @default("RAZORPAY") @db.VarChar(30)
+  gatewayMode          String                   @default("SANDBOX") @db.VarChar(20)
+  gatewayOrderId       String                   @unique @db.VarChar(120)
+  gatewayPaymentId     String?                  @unique @db.VarChar(120)
+  idempotencyKey       String                   @unique @db.VarChar(120)
+  amountInr            Decimal                  @db.Decimal(14, 2)
+  amountPaise          Int
+  currency             String                   @default("INR") @db.VarChar(3)
+  status               PaymentTransactionStatus @default(PENDING)
+  invoiceNumber        String?                  @unique @db.VarChar(80)
+  failureReason        String?
+  refundAmountInr      Decimal?                 @db.Decimal(14, 2)
+  refundReason         String?
+  refundedAt           DateTime?                @db.Timestamptz(3)
+  rawMetadata          Json?
+  capturedAt           DateTime?                @db.Timestamptz(3)
+  createdAt            DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                 @updatedAt @db.Timestamptz(3)
+
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscriptionRecord   SubscriptionRecord?      @relation(fields: [subscriptionRecordId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([status, capturedAt])
+}
+
+model GatewayWebhookEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  gateway        String   @default("RAZORPAY") @db.VarChar(30)
+  eventId        String   @unique @db.VarChar(160)
+  eventType      String   @db.VarChar(80)
+  signatureValid Boolean
+  payloadHash    String   @db.VarChar(64)
+  status         String   @db.VarChar(40)
+  errorMessage   String?
+  processedAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([eventType, processedAt])
 }

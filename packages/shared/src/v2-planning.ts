@@ -31,6 +31,7 @@ export const V2_FEATURE_FLAG_KEYS = {
   CONTACT_INBOX: 'v2.contactInbox',
   BUDGET_CALCULATOR: 'v2.budgetCalculator',
   EXPENSE_LEDGER: 'v2.expenseLedger',
+  LIVE_BILLING: 'v2.liveBilling',
 } as const;
 
 export const TRADITION_OPTIONS = [

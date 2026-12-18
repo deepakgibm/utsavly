@@ -10,6 +10,10 @@ import {
   SubscriptionPlanDefinition,
 } from '@utsavly/shared';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import {
+  CheckoutOrderPayload,
+  RazorpayCheckoutModal,
+} from '@/components/dashboard/RazorpayCheckoutModal';
 import { Badge, Button, Card } from '@/components/ui';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -43,6 +47,8 @@ export function PricingClient() {
   const { user, refreshUser } = useAuth();
   const [annualPlans, setAnnualPlans] = useState<SubscriptionPlanDefinition[]>(DEFAULT_ANNUAL_PLANS);
   const [eventPass, setEventPass] = useState<SubscriptionPlanDefinition>(DEFAULT_EVENT_PASS);
+  const [liveBillingEnabled, setLiveBillingEnabled] = useState(false);
+  const [checkoutOrder, setCheckoutOrder] = useState<CheckoutOrderPayload | null>(null);
   const [mySub, setMySub] = useState<UserSubStatus | null>(null);
   const [activatingPlan, setActivatingPlan] = useState<SubscriptionPlanCode | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
@@ -50,10 +56,13 @@ export function PricingClient() {
   );
 
   useEffect(() => {
-    apiFetch<PublicPricingCatalogResponse>('/subscriptions/plans', { skipAuth: true })
+    apiFetch<PublicPricingCatalogResponse & { liveBillingEnabled?: boolean }>('/subscriptions/plans', {
+      skipAuth: true,
+    })
       .then((data) => {
         if (data.annualPlans?.length) setAnnualPlans(data.annualPlans);
         if (data.eventPass) setEventPass(data.eventPass);
+        setLiveBillingEnabled(Boolean(data.liveBillingEnabled));
       })
       .catch(() => {
         // Fallback to shared catalog defaults if API is momentarily unavailable
@@ -79,6 +88,14 @@ export function PricingClient() {
 
     setActivatingPlan(plan.planCode);
     try {
+      if (liveBillingEnabled && plan.planCode !== 'FREE') {
+        const order = await apiFetch<CheckoutOrderPayload>('/subscriptions/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ targetPlanCode: plan.planCode }),
+        });
+        setCheckoutOrder(order);
+        return;
+      }
       const updated = await apiFetch<UserSubStatus & { mvpPreviewNotice?: string }>(
         '/subscriptions/upgrade',
         {
@@ -177,8 +194,17 @@ export function PricingClient() {
           <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-2xl border border-gold-300 bg-white/90 px-4 py-2.5 text-left text-xs text-ink-700 shadow-sm sm:inline-flex sm:items-center sm:rounded-full sm:text-center">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700 sm:mt-0" />
             <span className="leading-relaxed">
-              <strong>MVP Preview Mode:</strong> All new accounts start on Forever Free (₹0). Plan
-              upgrades are preview-only with no payment collection.
+              {liveBillingEnabled ? (
+                <>
+                  <strong>Razorpay Checkout Active:</strong> All plans are priced in INR (inclusive of
+                  applicable taxes).
+                </>
+              ) : (
+                <>
+                  <strong>MVP Preview Mode:</strong> All new accounts start on Forever Free (₹0). Plan
+                  upgrades are preview-only with no payment collection.
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -315,6 +341,17 @@ export function PricingClient() {
           </Card>
         </section>
       </main>
+
+      <RazorpayCheckoutModal
+        order={checkoutOrder}
+        onClose={() => setCheckoutOrder(null)}
+        onCompleted={async (msg) => {
+          setFeedback({ type: 'success', message: msg });
+          const refreshed = await apiFetch<UserSubStatus>('/subscriptions/me').catch(() => null);
+          if (refreshed) setMySub(refreshed);
+          await refreshUser();
+        }}
+      />
 
       <SiteFooter />
     </div>

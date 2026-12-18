@@ -15,6 +15,7 @@ export const DEFAULT_V2_FEATURE_FLAGS: V2FeatureFlagsMap = {
   'v2.contactInbox': false,
   'v2.budgetCalculator': false,
   'v2.expenseLedger': false,
+  'v2.liveBilling': false,
 };
 
 export function useV2FeatureFlags(): V2FeatureFlagsMap {

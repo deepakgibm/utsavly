@@ -1140,4 +1140,5 @@ export * from './background-music';
 export * from './brand';
 export * from './v2-planning';
 export * from './v2-budget';
+export * from './v2-billing';
 

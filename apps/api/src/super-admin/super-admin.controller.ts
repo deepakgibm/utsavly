@@ -470,4 +470,35 @@ export class SuperAdminController {
   ) {
     return this.superAdmin.updateContactInquiryStatus(actor.id, inquiryId, body.status, req.ip);
   }
+
+  @Get('billing/overview')
+  @ApiOperation({ summary: 'Get commercial billing ledger & gateway vs preview reconciliation' })
+  getBillingOverview() {
+    return this.superAdmin.getBillingOverview();
+  }
+
+  @Post('billing/transactions/:txId/refund')
+  @ApiOperation({ summary: 'Record refund for a CAPTURED payment transaction' })
+  refundBillingTransaction(
+    @CurrentUser() actor: AuthUser,
+    @Param('txId') txId: string,
+    @Body() body: { refundAmountInr: number; reason: string },
+  ) {
+    return this.superAdmin.refundBillingTransaction(
+      actor.id,
+      txId,
+      Number(body.refundAmountInr),
+      String(body.reason || 'Admin refund'),
+    );
+  }
+
+  @Post('billing/grant')
+  @ApiOperation({ summary: 'Grant a plan subscription to a user (recorded as ADMIN_GRANT)' })
+  grantPlan(
+    @CurrentUser() actor: AuthUser,
+    @Body() body: { userId: string; planCode: string; notes?: string },
+    @Req() req: Request,
+  ) {
+    return this.superAdmin.grantUserPlan(actor.id, body.userId, body.planCode as any, body.notes, req.ip);
+  }
 }
