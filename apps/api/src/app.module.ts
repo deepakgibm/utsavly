@@ -7,6 +7,7 @@ import { SuperAdminModule } from './super-admin/super-admin.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { BudgetModule } from './budget/budget.module';
 import { CollaboratorsModule } from './collaborators/collaborators.module';
 import { ContactModule } from './contact/contact.module';
 import { EventsModule } from './events/events.module';
@@ -72,6 +73,7 @@ class HealthController {
     MediaModule,
     CollaboratorsModule,
     VendorsModule,
+    BudgetModule,
     ContactModule,
     ReportsModule,
     AdminModule,

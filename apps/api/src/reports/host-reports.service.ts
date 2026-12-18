@@ -8,6 +8,10 @@ import {
 } from '@prisma/client';
 import {
   CollaboratorPermission,
+  ExpenseStatus as SharedExpenseStatus,
+  PaymentRecordStatus as SharedPayStatus,
+  PaymentRecordType as SharedPayType,
+  computeExpenseReconciliation,
   normalizeGuestExperienceConfig,
 } from '@utsavly/shared';
 import { AuditService } from '../audit/audit.service';
@@ -91,7 +95,7 @@ export class HostReportsService {
   /**
    * Resolves ONLY events owned by or explicitly authorised (VIEW_RSVP_REPORTS) for userId.
    */
-  async resolveAuthorisedEvents(userId: string, eventIdParam: string) {
+  async resolveAuthorisedEvents(userId: string, eventIdParam: string, requireFinance = false) {
     if (eventIdParam !== 'all' && !isValidUuid(eventIdParam)) {
       throw new ForbiddenException('You do not have permission to access reports for this event');
     }
@@ -130,11 +134,19 @@ export class HostReportsService {
       const m = ev.members[0];
       if (!m) return false;
       if (m.role === EventMemberRole.OWNER) return true;
-      return m.permissions.includes(CollaboratorPermission.VIEW_RSVP_REPORTS);
+      if (!m.permissions.includes(CollaboratorPermission.VIEW_RSVP_REPORTS)) return false;
+      if (requireFinance && !m.permissions.includes(CollaboratorPermission.MANAGE_FINANCE)) {
+        return false;
+      }
+      return true;
     });
 
     if (eventIdParam !== 'all' && authorised.length === 0) {
-      throw new ForbiddenException('You do not have permission to access reports for this event');
+      throw new ForbiddenException(
+        requireFinance
+          ? 'Missing MANAGE_FINANCE permission to access financial reports for this event'
+          : 'You do not have permission to access reports for this event',
+      );
     }
 
     return authorised;
@@ -209,18 +221,18 @@ export class HostReportsService {
     return flags;
   }
 
-  private async loadSnapshot(userId: string, eventIdParam: string) {
-    const events = await this.resolveAuthorisedEvents(userId, eventIdParam);
+  private async loadSnapshot(userId: string, eventIdParam: string, includeFinance = false) {
+    const events = await this.resolveAuthorisedEvents(userId, eventIdParam, includeFinance);
     const eventIds = events.map((e) => e.id);
     const featureFlags = this.mergeFeatureConfig(events);
 
     const eventMap = new Map(events.map((e) => [e.id, e]));
     if (eventIds.length === 0) {
-      return { events, featureFlags, households: [] };
+      return { events, featureFlags, households: [], expenses: [] };
     }
 
-    const households = await this.prisma.$transaction(async (tx) => {
-      return tx.guestHousehold.findMany({
+    const [households, expenses] = await this.prisma.$transaction(async (tx) => {
+      const hh = await tx.guestHousehold.findMany({
         where: { eventId: { in: eventIds }, deletedAt: null },
         include: {
           members: { orderBy: { createdAt: 'asc' } },
@@ -241,6 +253,19 @@ export class HostReportsService {
         },
         orderBy: { householdName: 'asc' },
       });
+      const exp = includeFinance
+        ? await tx.expense.findMany({
+            where: { eventId: { in: eventIds }, deletedAt: null },
+            include: {
+              eventVendor: { select: { vendorName: true } },
+              eventFunction: { select: { title: true } },
+              allocations: { include: { eventFunction: { select: { title: true } } } },
+              payments: true,
+            },
+            orderBy: [{ category: 'asc' }, { createdAt: 'asc' }],
+          })
+        : [];
+      return [hh, exp] as const;
     });
 
     return {
@@ -249,6 +274,10 @@ export class HostReportsService {
       households: households.map((h) => ({
         ...h,
         event: eventMap.get(h.eventId)!,
+      })),
+      expenses: expenses.map((e) => ({
+        ...e,
+        event: eventMap.get(e.eventId)!,
       })),
     };
   }
@@ -1199,6 +1228,61 @@ export class HostReportsService {
             this.buildHouseholdProjectedRow(h, featureFlags, includeContactDetails, includeInviteLinks),
           ),
         });
+      } else if (type === 'BUDGET_AND_EXPENSES') {
+        const cols: ReportColumn[] = [
+          { key: 'eventTitle', label: 'Event', type: 'text', width: 22 },
+          { key: 'category', label: 'Category', type: 'text', width: 18 },
+          { key: 'title', label: 'Expense Item', type: 'text', width: 28 },
+          { key: 'vendorName', label: 'Vendor', type: 'text', width: 22 },
+          { key: 'scopeLabel', label: 'Scope / Functions', type: 'text', width: 24 },
+          { key: 'status', label: 'Status', type: 'text', width: 16 },
+          { key: 'currency', label: 'Currency', type: 'text', width: 10 },
+          { key: 'plannedAmount', label: 'Planned', type: 'number', width: 14 },
+          { key: 'committedAmount', label: 'Committed', type: 'number', width: 14 },
+          { key: 'netPaid', label: 'Net Paid', type: 'number', width: 14 },
+          { key: 'outstanding', label: 'Outstanding', type: 'number', width: 14 },
+        ];
+        const rows = (snapshot.expenses || []).map((exp) => {
+          const rec = computeExpenseReconciliation({
+            status: exp.status as SharedExpenseStatus,
+            plannedAmount: Number(exp.plannedAmount),
+            estimatedAmount: Number(exp.estimatedAmount),
+            quotedAmount: exp.quotedAmount !== null ? Number(exp.quotedAmount) : null,
+            agreedAmount: exp.agreedAmount !== null ? Number(exp.agreedAmount) : null,
+            payments: (exp.payments || []).map((p) => ({
+              paymentType: p.paymentType as SharedPayType,
+              status: p.status as SharedPayStatus,
+              amount: Number(p.amount),
+            })),
+          });
+          const scopeLabel =
+            exp.scope === 'FUNCTION' && exp.eventFunction?.title
+              ? exp.eventFunction.title
+              : exp.allocations && exp.allocations.length > 0
+                ? exp.allocations.map((a) => `${a.eventFunction?.title}: ${Number(a.allocatedAmount)}`).join('; ')
+                : 'Shared Event-Wide';
+          return {
+            eventTitle: exp.event.title,
+            category: exp.category,
+            title: exp.title,
+            vendorName: exp.eventVendor?.vendorName || 'Unassigned',
+            scopeLabel,
+            status: exp.status,
+            currency: exp.currency,
+            plannedAmount: Number(exp.plannedAmount),
+            committedAmount: rec.committedAmount,
+            netPaid: rec.netPaid,
+            outstanding: rec.outstanding,
+          };
+        });
+        tables.push({
+          reportType: 'BUDGET_AND_EXPENSES',
+          sheetName: 'Budget & Expenses',
+          title: 'Budget, Commitments & Payment Ledger Report',
+          orientation: 'landscape',
+          columns: cols,
+          rows,
+        });
       }
     }
 
@@ -1206,7 +1290,11 @@ export class HostReportsService {
   }
 
   async previewReport(userId: string, dto: HostReportPreviewDto) {
-    const snapshot = await this.loadSnapshot(userId, dto.eventId);
+    const snapshot = await this.loadSnapshot(
+      userId,
+      dto.eventId,
+      dto.reportType === 'BUDGET_AND_EXPENSES',
+    );
     const filteredHouseholds = this.filterAndSortHouseholds(
       snapshot,
       dto.filters,
@@ -1261,7 +1349,11 @@ export class HostReportsService {
     format: string,
     ipAddress?: string,
   ) {
-    const snapshot = await this.loadSnapshot(userId, params.eventId);
+    const snapshot = await this.loadSnapshot(
+      userId,
+      params.eventId,
+      params.reportTypes.includes('BUDGET_AND_EXPENSES'),
+    );
     const effectiveFilters = params.scope === 'all' ? undefined : params.filters;
     const filteredHouseholds = this.filterAndSortHouseholds(
       snapshot,

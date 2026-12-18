@@ -7,6 +7,7 @@ try {
 }
 import { EventTypeSlug, PlanTier, PrismaClient } from '@prisma/client';
 import {
+  DEFAULT_BUDGET_RATE_CARDS,
   DEFAULT_CHECKLIST_TEMPLATES,
   DEFAULT_PLANNING_CATEGORIES,
   DEFAULT_WEDDING_FUNCTIONS,
@@ -252,6 +253,31 @@ async function main() {
         })),
       });
     }
+  }
+
+  const existingRateCount = await prisma.budgetRateCard.count();
+  if (existingRateCount === 0) {
+    await prisma.budgetRateCard.createMany({
+      data: DEFAULT_BUDGET_RATE_CARDS.map((card) => ({
+        id: crypto.randomUUID(),
+        country: card.country,
+        state: card.state || null,
+        city: card.city || null,
+        currency: card.currency,
+        eventType: card.eventType ?? null,
+        category: card.category,
+        itemKey: card.itemKey,
+        label: card.label,
+        serviceTier: card.serviceTier as any,
+        scopeType: card.scopeType as any,
+        unitType: card.unitType as any,
+        minRate: card.minRate,
+        typicalRate: card.typicalRate,
+        maxRate: card.maxRate,
+        sourceLabel: card.sourceLabel,
+        isActive: true,
+      })),
+    });
   }
 
   console.log(

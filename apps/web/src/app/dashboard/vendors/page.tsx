@@ -35,6 +35,7 @@ export interface EventVendorItem {
   currency: string;
   contractNotes?: string | null;
   eventFunction?: { id: string; title: string } | null;
+  functionLinks?: Array<{ eventFunctionId: string; eventFunction: { id: string; title: string } }>;
 }
 
 const VENDOR_STATUS_META: Record<
@@ -57,6 +58,7 @@ export default function EventVendorsPage() {
   const [vendorName, setVendorName] = useState('');
   const [category, setCategory] = useState<string>(EXTENDED_TASK_CATEGORIES[1] || 'Catering');
   const [eventFunctionId, setEventFunctionId] = useState('');
+  const [functionIds, setFunctionIds] = useState<string[]>([]);
   const [contactPerson, setContactPerson] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -93,6 +95,7 @@ export default function EventVendorsPage() {
     setVendorName('');
     setCategory(EXTENDED_TASK_CATEGORIES[1] || 'Catering');
     setEventFunctionId('');
+    setFunctionIds([]);
     setContactPerson('');
     setPhone('');
     setEmail('');
@@ -110,6 +113,8 @@ export default function EventVendorsPage() {
     setVendorName(v.vendorName);
     setCategory(v.category);
     setEventFunctionId(v.eventFunctionId || '');
+    const linked = (v.functionLinks || []).map((l) => l.eventFunctionId);
+    setFunctionIds(linked.length > 0 ? linked : v.eventFunctionId ? [v.eventFunctionId] : []);
     setContactPerson(v.contactPerson || '');
     setPhone(v.phone || '');
     setEmail(v.email || '');
@@ -133,7 +138,8 @@ export default function EventVendorsPage() {
       const payload = {
         vendorName: vendorName.trim(),
         category: category.trim(),
-        eventFunctionId: eventFunctionId || null,
+        eventFunctionId: functionIds.length === 1 ? functionIds[0] : eventFunctionId || null,
+        functionIds,
         contactPerson: contactPerson.trim() || null,
         phone: phone.trim() || null,
         email: email.trim() || null,
@@ -269,7 +275,11 @@ export default function EventVendorsPage() {
                     </div>
                     <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-gold-800">
                       <Building2 className="h-3.5 w-3.5" /> {v.category}
-                      {v.eventFunction ? ` • ${v.eventFunction.title}` : ''}
+                      {v.functionLinks && v.functionLinks.length > 0
+                        ? ` • ${v.functionLinks.map((l) => l.eventFunction.title).join(', ')}`
+                        : v.eventFunction
+                          ? ` • ${v.eventFunction.title}`
+                          : ' • Event-wide'}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
@@ -371,22 +381,38 @@ export default function EventVendorsPage() {
               </select>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="vendor-fn" className="text-sm font-medium">
-                Assigned Function
-              </label>
-              <select
-                id="vendor-fn"
-                value={eventFunctionId}
-                onChange={(e) => setEventFunctionId(e.target.value)}
-                className="min-h-[46px] rounded-xl border border-ivory-300 px-3 text-sm"
-              >
-                <option value="">All / Event-wide</option>
-                {functions.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.title}
-                  </option>
-                ))}
-              </select>
+              <span className="text-sm font-medium">
+                Assigned Functions (shared across selected without duplicate expenses)
+              </span>
+              <div className="flex flex-wrap gap-2 rounded-xl border border-ivory-300 bg-white p-2.5">
+                {functions.length === 0 ? (
+                  <span className="text-xs text-ink-500">All / Event-wide</span>
+                ) : (
+                  functions.map((f) => {
+                    const checked = functionIds.includes(f.id);
+                    return (
+                      <label
+                        key={f.id}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ivory-200 px-2 py-1 text-xs"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            setFunctionIds((prev) =>
+                              e.target.checked
+                                ? [...prev, f.id]
+                                : prev.filter((id) => id !== f.id),
+                            );
+                          }}
+                          className="h-3.5 w-3.5 accent-maroon-800"
+                        />
+                        {f.title}
+                      </label>
+                    );
+                  })
+                )}
+              </div>
             </div>
             <Input
               label="Contact person"

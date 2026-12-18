@@ -26,6 +26,7 @@ export const HOST_REPORT_TYPES = [
   'HOSPITALITY',
   'PENDING_RSVP',
   'DECLINED_RSVP',
+  'BUDGET_AND_EXPENSES',
   'CUSTOM',
 ] as const;
 

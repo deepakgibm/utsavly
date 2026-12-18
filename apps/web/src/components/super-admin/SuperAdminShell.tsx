@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  Tags,
   Users,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { href: '/super-admin/rsvps', label: 'RSVP Management', icon: CheckSquare },
   { href: '/super-admin/travel-hospitality', label: 'Travel & Hospitality', icon: Plane },
   { href: '/super-admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
+  { href: '/super-admin/rate-cards', label: 'Rate Cards CMS', icon: Tags },
   { href: '/super-admin/audit-logs', label: 'Activity & Audit Logs', icon: Activity },
   { href: '/super-admin/settings', label: 'Platform Settings', icon: Settings },
 ];

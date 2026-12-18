@@ -29,6 +29,8 @@ export const V2_FEATURE_FLAG_KEYS = {
   MANUAL_VENDORS: 'v2.manualVendors',
   STRICT_ENTITLEMENTS: 'v2.strictEntitlements',
   CONTACT_INBOX: 'v2.contactInbox',
+  BUDGET_CALCULATOR: 'v2.budgetCalculator',
+  EXPENSE_LEDGER: 'v2.expenseLedger',
 } as const;
 
 export const TRADITION_OPTIONS = [

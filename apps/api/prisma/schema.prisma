@@ -60,6 +60,58 @@ enum EventVendorStatus {
   CANCELLED
 }
 
+enum BudgetServiceTier {
+  BUDGET
+  STANDARD
+  PREMIUM
+  LUXURY
+}
+
+enum RateUnitType {
+  PER_GUEST
+  PER_GUEST_PER_DAY
+  PER_ROOM_NIGHT
+  PER_FUNCTION
+  PER_DAY
+  FLAT_EVENT
+}
+
+enum FinancialScope {
+  EVENT
+  FUNCTION
+}
+
+enum ExpenseStatus {
+  PLANNED
+  QUOTED
+  COMMITTED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum PaymentRecordType {
+  DEPOSIT
+  MILESTONE
+  BALANCE
+  REFUND
+  ADJUSTMENT
+}
+
+enum PaymentMethod {
+  UPI
+  BANK_TRANSFER
+  CARD
+  CASH
+  CHEQUE
+  OTHER
+}
+
+enum PaymentRecordStatus {
+  RECORDED
+  VOIDED
+}
+
 enum EventMemberRole {
   OWNER
   COLLABORATOR
@@ -311,6 +363,11 @@ model Event {
   vendors              EventVendor[]
   requirements         FunctionRequirement[]
   taskDependencies     TaskDependency[]
+  budgetEstimates      BudgetEstimate[]
+  vendorFunctions      EventVendorFunction[]
+  expenses             Expense[]
+  expenseAllocations   ExpenseFunctionAllocation[]
+  paymentRecords       PaymentRecord[]
 
   @@index([ownerId, deletedAt])
   @@index([status, deletedAt])
@@ -419,6 +476,10 @@ model EventFunction {
   planningTasks   PlanningTask[]
   requirements    FunctionRequirement[]
   vendors         EventVendor[]
+  budgetLines     BudgetLineItem[]
+  vendorLinks     EventVendorFunction[]
+  expenses        Expense[]
+  expenseSplits   ExpenseFunctionAllocation[]
 
   @@index([eventId, functionDate, deletedAt])
 }
@@ -671,6 +732,8 @@ model EventVendor {
   eventFunction         EventFunction?        @relation(fields: [eventFunctionId], references: [id], onDelete: SetNull)
   requirements          FunctionRequirement[]
   tasks                 PlanningTask[]
+  functionLinks         EventVendorFunction[]
+  expenses              Expense[]
 
   @@index([eventId, deletedAt])
   @@index([eventId, category])
@@ -861,4 +924,190 @@ model ContactInquiry {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
   @@index([status, createdAt])
+}
+
+model BudgetRateCard {
+  id              String            @id @default(uuid()) @db.Uuid
+  country         String            @default("IN") @db.VarChar(60)
+  state           String?           @db.VarChar(100)
+  city            String?           @db.VarChar(100)
+  currency        String            @default("INR") @db.VarChar(3)
+  eventType       EventTypeSlug?
+  category        String            @db.VarChar(80)
+  itemKey         String            @db.VarChar(100)
+  label           String            @db.VarChar(180)
+  serviceTier     BudgetServiceTier @default(STANDARD)
+  scopeType       FinancialScope    @default(FUNCTION)
+  unitType        RateUnitType
+  minRate         Decimal           @db.Decimal(14, 2)
+  typicalRate     Decimal           @db.Decimal(14, 2)
+  maxRate         Decimal           @db.Decimal(14, 2)
+  sourceLabel     String            @default("Hamara Utsav Benchmark Catalog") @db.VarChar(160)
+  sourceUpdatedAt DateTime          @default(now()) @db.Timestamptz(3)
+  notes           String?
+  isActive        Boolean           @default(true)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  lineItems       BudgetLineItem[]
+
+  @@index([country, state, city, serviceTier, currency, isActive])
+  @@index([category, itemKey])
+}
+
+model BudgetEstimate {
+  id                 String            @id @default(uuid()) @db.Uuid
+  eventId            String            @db.Uuid
+  createdById        String            @db.Uuid
+  scenarioName       String            @default("Primary Budget Plan") @db.VarChar(140)
+  isPrimary          Boolean           @default(true)
+  isLocked           Boolean           @default(false)
+  country            String            @default("IN") @db.VarChar(60)
+  state              String?           @db.VarChar(100)
+  city               String?           @db.VarChar(100)
+  currency           String            @default("INR") @db.VarChar(3)
+  serviceTier        BudgetServiceTier @default(STANDARD)
+  daysCount          Int               @default(1)
+  guestCount         Int               @default(0)
+  roomsCount         Int               @default(0)
+  nightsCount        Int               @default(0)
+  contingencyPercent Decimal           @default(10.00) @db.Decimal(5, 2)
+  taxPercent         Decimal           @default(0.00) @db.Decimal(5, 2)
+  subtotalMin        Decimal           @db.Decimal(14, 2)
+  subtotalTypical    Decimal           @db.Decimal(14, 2)
+  subtotalMax        Decimal           @db.Decimal(14, 2)
+  contingencyAmount  Decimal           @db.Decimal(14, 2)
+  taxAmount          Decimal           @db.Decimal(14, 2)
+  totalMin           Decimal           @db.Decimal(14, 2)
+  totalTypical       Decimal           @db.Decimal(14, 2)
+  totalMax           Decimal           @db.Decimal(14, 2)
+  inputsSnapshot     Json              @default("{}")
+  assumptionsUsed    Json              @default("[]")
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?         @db.Timestamptz(3)
+
+  event              Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  lineItems          BudgetLineItem[]
+
+  @@index([eventId, deletedAt, isPrimary])
+}
+
+model BudgetLineItem {
+  id               String          @id @default(uuid()) @db.Uuid
+  estimateId       String          @db.Uuid
+  rateCardId       String?         @db.Uuid
+  eventFunctionId  String?         @db.Uuid
+  scopeType        FinancialScope  @default(EVENT)
+  category         String          @db.VarChar(80)
+  label            String          @db.VarChar(180)
+  unitType         RateUnitType
+  quantity         Decimal         @db.Decimal(12, 2)
+  rateSourceKind   String          @default("CITY_MATCH") @db.VarChar(40)
+  rateSourceLabel  String?         @db.VarChar(160)
+  rateSnapshotAt   DateTime?       @db.Timestamptz(3)
+  unitRateMin      Decimal         @db.Decimal(14, 2)
+  unitRateTypical  Decimal         @db.Decimal(14, 2)
+  unitRateMax      Decimal         @db.Decimal(14, 2)
+  customUnitRate   Decimal?        @db.Decimal(14, 2)
+  lineTotalMin     Decimal         @db.Decimal(14, 2)
+  lineTotalTypical Decimal         @db.Decimal(14, 2)
+  lineTotalMax     Decimal         @db.Decimal(14, 2)
+  isIncluded       Boolean         @default(true)
+  notes            String?
+  sortOrder        Int             @default(0)
+
+  estimate         BudgetEstimate  @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  rateCard         BudgetRateCard? @relation(fields: [rateCardId], references: [id], onDelete: SetNull)
+  eventFunction    EventFunction?  @relation(fields: [eventFunctionId], references: [id], onDelete: SetNull)
+
+  @@index([estimateId, sortOrder])
+}
+
+model EventVendorFunction {
+  id              String        @id @default(uuid()) @db.Uuid
+  eventId         String        @db.Uuid
+  eventVendorId   String        @db.Uuid
+  eventFunctionId String        @db.Uuid
+  notes           String?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+
+  event           Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventVendor     EventVendor   @relation(fields: [eventVendorId], references: [id], onDelete: Cascade)
+  eventFunction   EventFunction @relation(fields: [eventFunctionId], references: [id], onDelete: Cascade)
+
+  @@unique([eventVendorId, eventFunctionId])
+  @@index([eventId, eventFunctionId])
+}
+
+model Expense {
+  id              String                      @id @default(uuid()) @db.Uuid
+  eventId         String                      @db.Uuid
+  eventVendorId   String?                     @db.Uuid
+  eventFunctionId String?                     @db.Uuid
+  createdById     String                      @db.Uuid
+  scope           FinancialScope              @default(EVENT)
+  category        String                      @db.VarChar(80)
+  title           String                      @db.VarChar(200)
+  status          ExpenseStatus               @default(PLANNED)
+  currency        String                      @default("INR") @db.VarChar(3)
+  plannedAmount   Decimal                     @default(0.00) @db.Decimal(14, 2)
+  estimatedAmount Decimal                     @default(0.00) @db.Decimal(14, 2)
+  quotedAmount    Decimal?                    @db.Decimal(14, 2)
+  agreedAmount    Decimal?                    @db.Decimal(14, 2)
+  dueDate         DateTime?                   @db.Timestamptz(3)
+  notes           String?
+  attachments     Json                        @default("[]")
+  createdAt       DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime                    @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?                   @db.Timestamptz(3)
+
+  event           Event                       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  eventVendor     EventVendor?                @relation(fields: [eventVendorId], references: [id], onDelete: SetNull)
+  eventFunction   EventFunction?              @relation(fields: [eventFunctionId], references: [id], onDelete: SetNull)
+  allocations     ExpenseFunctionAllocation[]
+  payments        PaymentRecord[]
+
+  @@index([eventId, status, deletedAt])
+  @@index([eventId, eventVendorId])
+}
+
+model ExpenseFunctionAllocation {
+  id               String        @id @default(uuid()) @db.Uuid
+  eventId          String        @db.Uuid
+  expenseId        String        @db.Uuid
+  eventFunctionId  String        @db.Uuid
+  allocatedPercent Decimal?      @db.Decimal(5, 2)
+  allocatedAmount  Decimal       @db.Decimal(14, 2)
+
+  event            Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expense          Expense       @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  eventFunction    EventFunction @relation(fields: [eventFunctionId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, eventFunctionId])
+  @@index([eventId, eventFunctionId])
+}
+
+model PaymentRecord {
+  id              String              @id @default(uuid()) @db.Uuid
+  eventId         String              @db.Uuid
+  expenseId       String              @db.Uuid
+  recordedById    String              @db.Uuid
+  paymentType     PaymentRecordType
+  status          PaymentRecordStatus @default(RECORDED)
+  amount          Decimal             @db.Decimal(14, 2)
+  currency        String              @default("INR") @db.VarChar(3)
+  paymentDate     DateTime            @db.Timestamptz(3)
+  paymentMethod   PaymentMethod       @default(UPI)
+  referenceNumber String?             @db.VarChar(120)
+  notes           String?
+  attachments     Json                @default("[]")
+  voidReason      String?
+  voidedAt        DateTime?           @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+
+  event           Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  expense         Expense             @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, expenseId, status])
 }

@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,7 @@ import { EventVendorStatus, Prisma } from '@prisma/client';
 import { CollaboratorPermission } from '@utsavly/shared';
 import { Type } from 'class-transformer';
 import {
+  IsArray,
   IsEmail,
   IsEnum,
   IsNumber,
@@ -28,6 +30,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import * as crypto from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { RequireEventPermissions } from '../common/decorators/auth.decorators';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
@@ -49,6 +52,11 @@ class CreateEventVendorDto {
   @IsUUID()
   @IsOptional()
   eventFunctionId?: string | null;
+
+  @IsArray()
+  @IsUUID('all', { each: true })
+  @IsOptional()
+  functionIds?: string[];
 
   @IsString()
   @IsOptional()
@@ -113,6 +121,11 @@ class UpdateEventVendorDto {
   @IsOptional()
   eventFunctionId?: string | null;
 
+  @IsArray()
+  @IsUUID('all', { each: true })
+  @IsOptional()
+  functionIds?: string[];
+
   @IsString()
   @IsOptional()
   @MaxLength(120)
@@ -159,6 +172,12 @@ class UpdateEventVendorDto {
   contractNotes?: string | null;
 }
 
+class SetVendorFunctionsDto {
+  @IsArray()
+  @IsUUID('all', { each: true })
+  functionIds!: string[];
+}
+
 @Injectable()
 export class VendorsService {
   constructor(
@@ -177,15 +196,37 @@ export class VendorsService {
     }
   }
 
+  private async assertFunctionsInEvent(eventId: string, functionIds: string[]) {
+    const uniq = Array.from(new Set(functionIds.filter(Boolean)));
+    if (uniq.length === 0) return [];
+    const count = await this.prisma.eventFunction.count({
+      where: { id: { in: uniq }, eventId, deletedAt: null },
+    });
+    if (count !== uniq.length) {
+      throw new BadRequestException('All linked functions must belong to this event');
+    }
+    return uniq;
+  }
+
   async list(eventId: string, functionId?: string) {
     const items = await this.prisma.eventVendor.findMany({
       where: {
         eventId,
         deletedAt: null,
-        ...(functionId ? { eventFunctionId: functionId } : {}),
+        ...(functionId
+          ? {
+              OR: [
+                { eventFunctionId: functionId },
+                { functionLinks: { some: { eventFunctionId: functionId } } },
+              ],
+            }
+          : {}),
       },
       include: {
         eventFunction: { select: { id: true, title: true } },
+        functionLinks: {
+          include: { eventFunction: { select: { id: true, title: true } } },
+        },
       },
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
     });
@@ -206,11 +247,19 @@ export class VendorsService {
 
   async create(eventId: string, userId: string, dto: CreateEventVendorDto) {
     await this.assertFunctionInEvent(eventId, dto.eventFunctionId);
+    const fnIds = await this.assertFunctionsInEvent(
+      eventId,
+      dto.functionIds?.length
+        ? dto.functionIds
+        : dto.eventFunctionId
+          ? [dto.eventFunctionId]
+          : [],
+    );
     const created = await this.prisma.eventVendor.create({
       data: {
         id: crypto.randomUUID(),
         eventId,
-        eventFunctionId: dto.eventFunctionId || null,
+        eventFunctionId: dto.eventFunctionId || (fnIds.length === 1 ? fnIds[0] : null),
         vendorName: dto.vendorName.trim(),
         category: dto.category.trim(),
         contactPerson: dto.contactPerson?.trim() || null,
@@ -228,8 +277,22 @@ export class VendorsService {
             : null,
         currency: (dto.currency || 'INR').toUpperCase(),
         contractNotes: dto.contractNotes?.trim() || null,
+        ...(fnIds.length > 0
+          ? {
+              functionLinks: {
+                create: fnIds.map((fid) => ({
+                  id: crypto.randomUUID(),
+                  eventId,
+                  eventFunctionId: fid,
+                })),
+              },
+            }
+          : {}),
       },
-      include: { eventFunction: { select: { id: true, title: true } } },
+      include: {
+        eventFunction: { select: { id: true, title: true } },
+        functionLinks: { include: { eventFunction: { select: { id: true, title: true } } } },
+      },
     });
 
     await this.audit.log({
@@ -283,8 +346,15 @@ export class VendorsService {
         ...(dto.currency !== undefined ? { currency: dto.currency.toUpperCase() } : {}),
         ...(dto.contractNotes !== undefined ? { contractNotes: dto.contractNotes?.trim() || null } : {}),
       },
-      include: { eventFunction: { select: { id: true, title: true } } },
+      include: {
+        eventFunction: { select: { id: true, title: true } },
+        functionLinks: { include: { eventFunction: { select: { id: true, title: true } } } },
+      },
     });
+
+    if (dto.functionIds !== undefined) {
+      return this.setFunctions(eventId, vendorId, userId, dto.functionIds);
+    }
 
     await this.audit.log({
       actorUserId: userId,
@@ -298,6 +368,54 @@ export class VendorsService {
       ...updated,
       quotedAmount: updated.quotedAmount ? Number(updated.quotedAmount) : null,
       agreedAmount: updated.agreedAmount ? Number(updated.agreedAmount) : null,
+    };
+  }
+
+  async setFunctions(eventId: string, vendorId: string, userId: string, functionIds: string[]) {
+    const existing = await this.prisma.eventVendor.findFirst({
+      where: { id: vendorId, eventId, deletedAt: null },
+    });
+    if (!existing) throw new NotFoundException('Event vendor not found');
+    const uniqIds = await this.assertFunctionsInEvent(eventId, functionIds);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.eventVendorFunction.deleteMany({ where: { eventId, eventVendorId: vendorId } });
+      if (uniqIds.length > 0) {
+        await tx.eventVendorFunction.createMany({
+          data: uniqIds.map((fid) => ({
+            id: crypto.randomUUID(),
+            eventId,
+            eventVendorId: vendorId,
+            eventFunctionId: fid,
+          })),
+        });
+      }
+      await tx.eventVendor.update({
+        where: { id: vendorId },
+        data: { eventFunctionId: uniqIds.length === 1 ? uniqIds[0] : null },
+      });
+    });
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'EVENT_VENDOR_FUNCTIONS_UPDATED',
+      entityType: 'EventVendor',
+      entityId: vendorId,
+      metadata: { functionIds: uniqIds },
+    });
+
+    const refreshed = await this.prisma.eventVendor.findFirst({
+      where: { id: vendorId, eventId },
+      include: {
+        eventFunction: { select: { id: true, title: true } },
+        functionLinks: { include: { eventFunction: { select: { id: true, title: true } } } },
+      },
+    });
+    return {
+      ...refreshed,
+      quotedAmount: refreshed?.quotedAmount ? Number(refreshed.quotedAmount) : null,
+      agreedAmount: refreshed?.agreedAmount ? Number(refreshed.agreedAmount) : null,
     };
   }
 
@@ -355,6 +473,18 @@ export class VendorsController {
     @Body() dto: UpdateEventVendorDto,
   ) {
     return this.vendorsService.update(eventId, vendorId, user.id, dto);
+  }
+
+  @Put(':vendorId/functions')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_SETTINGS)
+  @ApiOperation({ summary: 'Assign a manual vendor across one or more functions (shared services)' })
+  setFunctions(
+    @Param('eventId') eventId: string,
+    @Param('vendorId') vendorId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SetVendorFunctionsDto,
+  ) {
+    return this.vendorsService.setFunctions(eventId, vendorId, user.id, dto.functionIds);
   }
 
   @Delete(':vendorId')

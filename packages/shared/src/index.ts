@@ -29,6 +29,7 @@ export enum CollaboratorPermission {
   MANAGE_INVITATION = 'MANAGE_INVITATION',
   MANAGE_ANNOUNCEMENTS = 'MANAGE_ANNOUNCEMENTS',
   MANAGE_SETTINGS = 'MANAGE_SETTINGS',
+  MANAGE_FINANCE = 'MANAGE_FINANCE',
 }
 
 export const ALL_COLLABORATOR_PERMISSIONS = Object.values(CollaboratorPermission);
@@ -1138,4 +1139,5 @@ export * from './cinematic-hero';
 export * from './background-music';
 export * from './brand';
 export * from './v2-planning';
+export * from './v2-budget';
 

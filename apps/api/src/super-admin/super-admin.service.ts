@@ -129,6 +129,16 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: false,
     description: 'V2 Phase 1B: Enable Super Admin contact inquiry inbox management.',
   },
+  {
+    key: V2_FEATURE_FLAG_KEYS.BUDGET_CALCULATOR,
+    value: false,
+    description: 'V2 Phase 2: Enable Public Budget Calculator & saved event budget scenarios.',
+  },
+  {
+    key: V2_FEATURE_FLAG_KEYS.EXPENSE_LEDGER,
+    value: false,
+    description: 'V2 Phase 2: Enable shared event Expense & Payment Ledger and financial exports.',
+  },
 ];
 
 @Injectable()

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Download, Menu, Sparkles, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
+import { useV2FeatureFlags } from '@/lib/v2-flags';
 import { APP_BRAND } from '@utsavly/shared';
 import { BrandLogo } from '@/components/BrandLogo';
 import { usePwaInstall } from '@/components/providers';
@@ -22,8 +23,17 @@ const NAV_LINKS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const { user } = useAuth();
+  const v2Flags = useV2FeatureFlags();
   const { canInstall, promptInstall } = usePwaInstall();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const visibleLinks = v2Flags['v2.budgetCalculator']
+    ? [
+        ...NAV_LINKS.slice(0, 3),
+        { href: '/budget-calculator', label: 'Budget Calculator' },
+        ...NAV_LINKS.slice(3),
+      ]
+    : NAV_LINKS;
 
   return (
     <header className="sticky top-0 z-40 border-b border-ivory-300/80 bg-ivory-50/90 backdrop-blur-md">
@@ -33,7 +43,7 @@ export function SiteHeader() {
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((item) => {
+          {visibleLinks.map((item) => {
             const active = pathname === item.href;
             return (
               <Link

@@ -24,6 +24,7 @@ import {
   Store,
   UserPlus,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
@@ -189,6 +190,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href: '/dashboard/vendors',
                 label: 'Event Vendors',
                 icon: Store,
+              });
+            }
+            if (
+              item.href === '/dashboard/planning' &&
+              (v2Flags['v2.budgetCalculator'] || v2Flags['v2.expenseLedger'])
+            ) {
+              list.push({
+                href: '/dashboard/budget',
+                label: 'Budget & Expenses',
+                icon: Wallet,
               });
             }
             return list;

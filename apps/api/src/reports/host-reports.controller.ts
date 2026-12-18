@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { V2_FEATURE_FLAG_KEYS } from '@utsavly/shared';
 import { Request, Response } from 'express';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
@@ -32,7 +33,13 @@ export class HostReportsController {
 
   @Post('preview')
   @ApiOperation({ summary: 'Preview filtered report rows and summary totals before download' })
-  preview(@CurrentUser() user: AuthUser, @Body() dto: HostReportPreviewDto) {
+  async preview(@CurrentUser() user: AuthUser, @Body() dto: HostReportPreviewDto) {
+    if (dto.reportType === 'BUDGET_AND_EXPENSES') {
+      const enabled = await this.subscriptions.isFeatureEnabled(V2_FEATURE_FLAG_KEYS.EXPENSE_LEDGER);
+      if (!enabled) {
+        throw new ForbiddenException('Budget & Expense reports are currently disabled.');
+      }
+    }
     return this.hostReports.previewReport(user.id, dto);
   }
 
@@ -44,6 +51,12 @@ export class HostReportsController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    if (dto.reportTypes.includes('BUDGET_AND_EXPENSES')) {
+      const enabled = await this.subscriptions.isFeatureEnabled(V2_FEATURE_FLAG_KEYS.EXPENSE_LEDGER);
+      if (!enabled) {
+        throw new ForbiddenException('Budget & Expense reports are currently disabled.');
+      }
+    }
     await this.subscriptions.assertCanExportAdvancedReports(user.id, dto.format);
     const result = await this.hostReports.generateReportSnapshotForExport(
       user.id,

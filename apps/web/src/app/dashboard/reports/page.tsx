@@ -20,6 +20,7 @@ import {
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card } from '@/components/ui';
 import { apiFetch, getStoredTokens } from '@/lib/api';
+import { useV2FeatureFlags } from '@/lib/v2-flags';
 
 type HostReportType =
   | 'COMPLETE'
@@ -31,6 +32,7 @@ type HostReportType =
   | 'HOSPITALITY'
   | 'PENDING_RSVP'
   | 'DECLINED_RSVP'
+  | 'BUDGET_AND_EXPENSES'
   | 'CUSTOM';
 
 type ExportFormat = 'xlsx' | 'pdf' | 'csv';
@@ -157,6 +159,11 @@ const REPORT_CARDS: Array<{
     description: 'Households who explicitly declined along with their response date and notes.',
   },
   {
+    type: 'BUDGET_AND_EXPENSES',
+    label: 'Budget & Expenses',
+    description: 'Planned vs committed totals, vendor contracts, partial payments, and outstanding balances.',
+  },
+  {
     type: 'CUSTOM',
     label: 'Custom Report',
     description: 'Pick specific columns across guest, invitation, RSVP, travel, and hospitality fields.',
@@ -177,6 +184,7 @@ function getApiBase(): string {
 
 export default function HostReportsPage() {
   const { activeEventId } = useDashboardEvent();
+  const v2Flags = useV2FeatureFlags();
   const [selectedEventId, setSelectedEventId] = useState<string>(activeEventId || 'all');
   const [reportType, setReportType] = useState<HostReportType>('COMPLETE');
   const [format, setFormat] = useState<ExportFormat>('xlsx');
@@ -633,7 +641,9 @@ export default function HostReportsPage() {
           1. Select Report Type
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {REPORT_CARDS.map((card) => {
+          {REPORT_CARDS.filter(
+            (card) => card.type !== 'BUDGET_AND_EXPENSES' || v2Flags['v2.expenseLedger'],
+          ).map((card) => {
             const isDisabledByConfig = Boolean(
               card.requiresFlag && !featureFlags[card.requiresFlag],
             );
