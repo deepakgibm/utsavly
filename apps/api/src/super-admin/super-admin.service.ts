@@ -151,6 +151,11 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: false,
     description: 'V2 Phase 3: Enable Razorpay checkout (sandbox/live); keep false to preserve MVP Preview Mode.',
   },
+  {
+    key: V2_FEATURE_FLAG_KEYS.AGENCY_WORKSPACE,
+    value: false,
+    description: 'V2 Phase 4: Enable Professional Agency Workspaces, Clients, Portfolio, Templates & Client Portals.',
+  },
 ];
 
 @Injectable()

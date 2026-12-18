@@ -288,11 +288,12 @@ export class SubscriptionsService {
     return this.resolveEntitlements(event?.ownerId || fallbackUserId);
   }
 
-  async assertCanCreateEvent(userId: string): Promise<EffectiveEntitlements> {
-    const ent = await this.resolveEntitlements(userId);
+  async assertCanCreateEvent(userId: string, organizationOwnerId?: string | null): Promise<EffectiveEntitlements> {
+    const quotaOwnerId = organizationOwnerId || userId;
+    const ent = await this.resolveEntitlements(quotaOwnerId);
     const currentCount = await this.prisma.event.count({
       where: {
-        ownerId: userId,
+        ownerId: quotaOwnerId,
         deletedAt: null,
         status: { not: EventStatus.ARCHIVED },
       },
@@ -362,6 +363,7 @@ export class SubscriptionsService {
       [V2_FEATURE_FLAG_KEYS.BUDGET_CALCULATOR]: map.get(V2_FEATURE_FLAG_KEYS.BUDGET_CALCULATOR) ?? false,
       [V2_FEATURE_FLAG_KEYS.EXPENSE_LEDGER]: map.get(V2_FEATURE_FLAG_KEYS.EXPENSE_LEDGER) ?? false,
       [V2_FEATURE_FLAG_KEYS.LIVE_BILLING]: map.get(V2_FEATURE_FLAG_KEYS.LIVE_BILLING) ?? false,
+      [V2_FEATURE_FLAG_KEYS.AGENCY_WORKSPACE]: map.get(V2_FEATURE_FLAG_KEYS.AGENCY_WORKSPACE) ?? false,
     };
   }
 

@@ -978,6 +978,8 @@ export const RESERVED_EVENT_SLUGS = new Set([
   'api',
   'auth',
   'billing',
+  'budget-calculator',
+  'client-portal',
   'contact',
   'dashboard',
   'demo',
@@ -1141,4 +1143,5 @@ export * from './brand';
 export * from './v2-planning';
 export * from './v2-budget';
 export * from './v2-billing';
+export * from './v2-agency';
 

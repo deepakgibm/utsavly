@@ -3,6 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import {
   EventMemberRole,
   InvitationStatus,
+  OrganizationMembershipStatus,
+  OrganizationRole,
+  OrganizationStatus,
   Prisma,
   RsvpStatus,
 } from '@prisma/client';
@@ -100,12 +103,28 @@ export class HostReportsService {
       throw new ForbiddenException('You do not have permission to access reports for this event');
     }
 
+    const activeOrgMemberships = this.prisma.organizationMember?.findMany
+      ? await this.prisma.organizationMember.findMany({
+          where: {
+            userId,
+            status: OrganizationMembershipStatus.ACTIVE,
+            organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+          },
+          select: { organizationId: true, role: true },
+        })
+      : [];
+    const orgRoleMap = new Map(activeOrgMemberships.map((m) => [m.organizationId, m.role]));
+    const adminOrgIds = activeOrgMemberships
+      .filter((m) => m.role === OrganizationRole.OWNER || m.role === OrganizationRole.ADMIN)
+      .map((m) => m.organizationId);
+
     const candidates = await this.prisma.event.findMany({
       where: {
         deletedAt: null,
         ...(eventIdParam !== 'all' ? { id: eventIdParam } : {}),
         OR: [
           { ownerId: userId },
+          ...(adminOrgIds.length > 0 ? [{ organizationId: { in: adminOrgIds } }] : []),
           {
             members: {
               some: {
@@ -130,6 +149,20 @@ export class HostReportsService {
     });
 
     const authorised = candidates.filter((ev) => {
+      if (ev.organizationId) {
+        const orgRole = orgRoleMap.get(ev.organizationId);
+        if (!orgRole) return false;
+        if (orgRole === OrganizationRole.OWNER || orgRole === OrganizationRole.ADMIN) {
+          return true;
+        }
+        const m = ev.members[0];
+        if (!m) return false;
+        if (!m.permissions.includes(CollaboratorPermission.VIEW_RSVP_REPORTS)) return false;
+        if (requireFinance && !m.permissions.includes(CollaboratorPermission.MANAGE_FINANCE)) {
+          return false;
+        }
+        return true;
+      }
       if (ev.ownerId === userId) return true;
       const m = ev.members[0];
       if (!m) return false;

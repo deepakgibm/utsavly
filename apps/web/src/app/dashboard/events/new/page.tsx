@@ -20,6 +20,7 @@ import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Button, Card, Input, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
 import { getConfiguredAppHost } from '@/lib/app-url';
+import { useV2FeatureFlags } from '@/lib/v2-flags';
 
 const EVENT_TYPES: Array<{ value: EventTypeSlug; label: string; desc: string }> = [
   { value: EventTypeSlug.WEDDING, label: 'Wedding', desc: 'Multi-function ceremonies, Haldi to Reception' },
@@ -46,7 +47,15 @@ interface WizardFunctionRow {
 
 export default function NewEventWizardPage() {
   const router = useRouter();
-  const { setActiveEventId, refetchEvents } = useDashboardEvent();
+  const { setActiveEventId, refetchEvents, organizations, activeOrgId } = useDashboardEvent();
+  const v2Flags = useV2FeatureFlags();
+  const [selectedOrgId, setSelectedOrgId] = useState<string>(activeOrgId || '');
+  const [selectedClientId, setSelectedClientId] = useState<string>('');
+  const { data: orgClients = [] } = useQuery({
+    queryKey: ['wizard-org-clients', selectedOrgId],
+    queryFn: () => apiFetch<Array<{ id: string; name: string }>>(`/organizations/${selectedOrgId}/clients`),
+    enabled: Boolean(v2Flags['v2.agencyWorkspace'] && selectedOrgId),
+  });
   const [step, setStep] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -185,8 +194,16 @@ export default function NewEventWizardPage() {
 
     setSubmitting(true);
     try {
+      const orgContext =
+        v2Flags['v2.agencyWorkspace'] && selectedOrgId
+          ? {
+              organizationId: selectedOrgId,
+              clientId: selectedClientId || undefined,
+            }
+          : {};
       const payload = isWedding
         ? {
+            ...orgContext,
             eventType,
             title,
             slug: customSlug.trim() || undefined,
@@ -222,6 +239,7 @@ export default function NewEventWizardPage() {
               })),
           }
         : {
+            ...orgContext,
             eventType,
             title,
             slug: customSlug.trim() || undefined,
@@ -363,6 +381,52 @@ export default function NewEventWizardPage() {
               </p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
+              {v2Flags['v2.agencyWorkspace'] && organizations.length > 0 && (
+                <div className="sm:col-span-2 rounded-xl border border-gold-300/70 bg-ivory-50 p-3.5">
+                  <p className="text-xs font-semibold text-maroon-900">
+                    Workspace &amp; Client Context
+                  </p>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs text-ink-600">Workspace</label>
+                      <select
+                        value={selectedOrgId}
+                        onChange={(e) => {
+                          setSelectedOrgId(e.target.value);
+                          setSelectedClientId('');
+                        }}
+                        className="min-h-[38px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-xs font-medium"
+                      >
+                        <option value="">Personal Celebrations (My Account)</option>
+                        {organizations
+                          .filter((o) => o.capabilities.canCreateEvents)
+                          .map((o) => (
+                            <option key={o.id} value={o.id}>
+                              Agency: {o.name} ({o.role})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                    {selectedOrgId && (
+                      <div>
+                        <label className="mb-1 block text-xs text-ink-600">Client (optional)</label>
+                        <select
+                          value={selectedClientId}
+                          onChange={(e) => setSelectedClientId(e.target.value)}
+                          className="min-h-[38px] w-full rounded-xl border border-ivory-300 bg-white px-3 text-xs font-medium"
+                        >
+                          <option value="">No client assigned</option>
+                          {orgClients.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
               <Input
                 label={isWedding ? 'Wedding Title' : 'Event title'}
                 required

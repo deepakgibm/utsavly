@@ -17,6 +17,7 @@ import { HouseholdsModule } from './households/households.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { MediaModule } from './media/media.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OrganizationsModule } from './organizations/organizations.module';
 import { PlanningModule } from './planning/planning.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
@@ -62,6 +63,7 @@ class HealthController {
     UsersModule,
     TemplatesModule,
     EventsModule,
+    OrganizationsModule,
     FunctionsModule,
     VenuesModule,
     InvitationsModule,

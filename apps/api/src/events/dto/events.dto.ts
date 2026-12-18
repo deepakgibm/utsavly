@@ -351,6 +351,21 @@ export class CreateEventDto {
   @Type(() => WizardFunctionInputDto)
   @IsOptional()
   functions?: WizardFunctionInputDto[];
+
+  @ApiPropertyOptional({ description: 'Explicit organization workspace ID (Phase 4 Agency Workspace)' })
+  @IsUUID()
+  @IsOptional()
+  organizationId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional organization client ID' })
+  @IsUUID()
+  @IsOptional()
+  clientId?: string;
+
+  @ApiPropertyOptional({ description: 'Optional assigned lead manager user ID' })
+  @IsUUID()
+  @IsOptional()
+  leadManagerId?: string;
 }
 
 export class UpdateEventDto {

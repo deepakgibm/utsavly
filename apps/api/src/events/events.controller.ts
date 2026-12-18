@@ -28,8 +28,8 @@ export class EventsController {
 
   @Get()
   @ApiOperation({ summary: 'List all events owned by or shared with current user' })
-  list(@CurrentUser() user: AuthUser) {
-    return this.eventsService.listUserEvents(user.id);
+  list(@CurrentUser() user: AuthUser, @Query('organizationId') organizationId?: string) {
+    return this.eventsService.listUserEvents(user.id, organizationId);
   }
 
   @Post()

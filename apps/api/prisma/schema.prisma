@@ -196,6 +196,34 @@ enum PaymentTransactionStatus {
   REFUNDED
 }
 
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MANAGER
+  COORDINATOR
+  FINANCE
+}
+
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum OrganizationMembershipStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum AgencyClientStatus {
+  PROSPECT
+  ACTIVE
+  COMPLETED
+  ARCHIVED
+}
+
 model PlanConfig {
   id                     String   @id @default(uuid()) @db.Uuid
   tier                   PlanTier @unique
@@ -252,6 +280,12 @@ model User {
   abuseReports        AbuseReport[] @relation("ReportCreator")
   subscriptionRecords SubscriptionRecord[]
   paymentTransactions PaymentTransaction[]
+  createdOrganizations Organization[]        @relation("OrganizationCreator")
+  organizationMemberships OrganizationMember[] @relation("OrgMemberUser")
+  leadEvents          Event[]                @relation("EventLeadManager")
+  uploadedClientDocs  AgencyClientDocument[] @relation("ClientDocUploader")
+  createdTemplates    AgencyTemplate[]       @relation("AgencyTemplateCreator")
+  createdPortals      ClientPortalLink[]     @relation("ClientPortalCreator")
 
   @@index([email])
   @@index([role])
@@ -319,6 +353,9 @@ model InvitationTheme {
 model Event {
   id                   String        @id @default(uuid()) @db.Uuid
   ownerId              String        @db.Uuid
+  organizationId       String?       @db.Uuid
+  clientId             String?       @db.Uuid
+  leadManagerId        String?       @db.Uuid
   templateId           String?       @db.Uuid
   eventType            EventTypeSlug @default(WEDDING)
   slug                 String        @unique
@@ -370,6 +407,9 @@ model Event {
   deletedAt            DateTime?     @db.Timestamptz(3)
 
   owner                User               @relation("EventOwner", fields: [ownerId], references: [id])
+  organization         Organization?      @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  client               AgencyClient?      @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  leadManager          User?              @relation("EventLeadManager", fields: [leadManagerId], references: [id], onDelete: SetNull)
   template             EventTemplate?     @relation(fields: [templateId], references: [id])
   members              EventMember[]
   invitationDesign     InvitationDesign?
@@ -393,8 +433,11 @@ model Event {
   expenses             Expense[]
   expenseAllocations   ExpenseFunctionAllocation[]
   paymentRecords       PaymentRecord[]
+  clientPortalLinks    ClientPortalLink[]
 
   @@index([ownerId, deletedAt])
+  @@index([organizationId, deletedAt])
+  @@index([clientId])
   @@index([status, deletedAt])
   @@index([eventType])
 }
@@ -1205,4 +1248,146 @@ model GatewayWebhookEvent {
   processedAt    DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([eventType, processedAt])
+}
+
+model Organization {
+  id           String             @id @default(uuid()) @db.Uuid
+  name         String             @db.VarChar(140)
+  slug         String             @unique @db.VarChar(80)
+  description  String?
+  website      String?
+  city         String?            @db.VarChar(80)
+  brandColor   String?            @db.VarChar(20)
+  logoUrl      String?
+  status       OrganizationStatus @default(ACTIVE)
+  createdById  String             @db.Uuid
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?          @db.Timestamptz(3)
+
+  createdBy    User                 @relation("OrganizationCreator", fields: [createdById], references: [id])
+  members      OrganizationMember[]
+  clients      AgencyClient[]
+  events       Event[]
+  templates    AgencyTemplate[]
+  portalLinks  ClientPortalLink[]
+
+  @@index([status, deletedAt])
+  @@index([createdById])
+}
+
+model OrganizationMember {
+  id             String                       @id @default(uuid()) @db.Uuid
+  organizationId String                       @db.Uuid
+  userId         String?                      @db.Uuid
+  invitedEmail   String                       @db.VarChar(160)
+  role           OrganizationRole             @default(COORDINATOR)
+  permissions    String[]                     @default([])
+  status         OrganizationMembershipStatus @default(INVITED)
+  invitedById    String?                      @db.Uuid
+  invitedAt      DateTime                     @default(now()) @db.Timestamptz(3)
+  acceptedAt     DateTime?                    @db.Timestamptz(3)
+  revokedAt      DateTime?                    @db.Timestamptz(3)
+  createdAt      DateTime                     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime                     @updatedAt @db.Timestamptz(3)
+
+  organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?                        @relation("OrgMemberUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, invitedEmail])
+  @@index([userId, status])
+  @@index([organizationId, status])
+}
+
+model AgencyClient {
+  id                  String             @id @default(uuid()) @db.Uuid
+  organizationId      String             @db.Uuid
+  name                String             @db.VarChar(140)
+  companyName         String?            @db.VarChar(140)
+  primaryContactName  String             @db.VarChar(120)
+  email               String?            @db.VarChar(160)
+  phone               String?            @db.VarChar(40)
+  city                String?            @db.VarChar(80)
+  status              AgencyClientStatus @default(ACTIVE)
+  requirementsSummary String?
+  internalNotes       String?
+  createdById         String             @db.Uuid
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?          @db.Timestamptz(3)
+
+  organization        Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  events              Event[]
+  documents           AgencyClientDocument[]
+  portalLinks         ClientPortalLink[]
+
+  @@index([organizationId, deletedAt, status])
+}
+
+model AgencyClientDocument {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  clientId       String       @db.Uuid
+  title          String       @db.VarChar(140)
+  category       String?      @db.VarChar(60)
+  fileName       String       @db.VarChar(180)
+  mimeType       String       @db.VarChar(100)
+  sizeBytes      Int
+  storageKey     String       @db.VarChar(255)
+  notes          String?
+  uploadedById   String       @db.Uuid
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  deletedAt      DateTime?    @db.Timestamptz(3)
+
+  client         AgencyClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  uploadedBy     User         @relation("ClientDocUploader", fields: [uploadedById], references: [id])
+
+  @@index([organizationId, clientId, deletedAt])
+}
+
+model AgencyTemplate {
+  id              String        @id @default(uuid()) @db.Uuid
+  organizationId  String        @db.Uuid
+  name            String        @db.VarChar(140)
+  description     String?
+  eventType       EventTypeSlug @default(WEDDING)
+  traditionCode   String?       @db.VarChar(40)
+  templatePayload Json          @default("{}")
+  usageCount      Int           @default(0)
+  createdById     String        @db.Uuid
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?     @db.Timestamptz(3)
+
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy       User          @relation("AgencyTemplateCreator", fields: [createdById], references: [id])
+
+  @@index([organizationId, deletedAt])
+}
+
+model ClientPortalLink {
+  id                  String        @id @default(uuid()) @db.Uuid
+  organizationId      String        @db.Uuid
+  eventId             String        @db.Uuid
+  clientId            String?       @db.Uuid
+  label               String        @db.VarChar(120)
+  tokenHash           String        @unique @db.VarChar(64)
+  tokenLast4          String        @db.VarChar(8)
+  allowedSections     String[]      @default(["OVERVIEW", "FUNCTIONS", "MILESTONES"])
+  approvedSummaryNote String?
+  expiresAt           DateTime?     @db.Timestamptz(3)
+  isRevoked           Boolean       @default(false)
+  revokedAt           DateTime?     @db.Timestamptz(3)
+  lastAccessedAt      DateTime?     @db.Timestamptz(3)
+  createdById         String        @db.Uuid
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization        Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  event               Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  client              AgencyClient? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  createdBy           User          @relation("ClientPortalCreator", fields: [createdById], references: [id])
+
+  @@index([organizationId, eventId, isRevoked])
+  @@index([tokenHash])
 }

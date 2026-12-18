@@ -26,6 +26,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { memoryStorage } from 'multer';
 import { CollaboratorPermission } from '@utsavly/shared';
+import { OrganizationMembershipStatus, OrganizationRole, OrganizationStatus } from '@prisma/client';
 import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { isValidUuid } from '../common/utils/crypto.util';
@@ -201,11 +202,34 @@ export class MediaService {
         CollaboratorPermission.MANAGE_FUNCTIONS,
         CollaboratorPermission.MANAGE_WISHLIST,
       ];
-      const hasPerm =
-        isOwner ||
-        (member && member.permissions.some((p) => allowedMediaPerms.includes(p)));
-      if (!hasPerm) {
-        throw new BadRequestException('You do not have permission to upload media for this event');
+      if (event.organizationId) {
+        const orgMember = await this.prisma.organizationMember.findFirst({
+          where: {
+            organizationId: event.organizationId,
+            userId: user.id,
+            status: OrganizationMembershipStatus.ACTIVE,
+            organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+          },
+        });
+        if (!orgMember) {
+          throw new ForbiddenException('Active organization membership is required for event media');
+        }
+        const isOrgAdmin =
+          orgMember.role === OrganizationRole.OWNER ||
+          orgMember.role === OrganizationRole.ADMIN;
+        const hasPerm =
+          isOrgAdmin ||
+          Boolean(member && member.permissions.some((p) => allowedMediaPerms.includes(p)));
+        if (!hasPerm) {
+          throw new ForbiddenException('You do not have permission to upload media for this event');
+        }
+      } else {
+        const hasPerm =
+          isOwner ||
+          (member && member.permissions.some((p) => allowedMediaPerms.includes(p)));
+        if (!hasPerm) {
+          throw new BadRequestException('You do not have permission to upload media for this event');
+        }
       }
     }
 
@@ -281,10 +305,28 @@ export class MediaService {
     if (!asset) {
       throw new NotFoundException('Media asset not found');
     }
-    const authorized =
-      asset.userId === user.id ||
-      asset.event?.ownerId === user.id ||
-      Boolean(asset.event?.members?.length);
+    let authorized = false;
+    if (asset.event?.organizationId) {
+      const orgMember = await this.prisma.organizationMember.findFirst({
+        where: {
+          organizationId: asset.event.organizationId,
+          userId: user.id,
+          status: OrganizationMembershipStatus.ACTIVE,
+          organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+        },
+      });
+      authorized = Boolean(
+        orgMember &&
+          (orgMember.role === OrganizationRole.OWNER ||
+            orgMember.role === OrganizationRole.ADMIN ||
+            Boolean(asset.event?.members?.length)),
+      );
+    } else {
+      authorized =
+        asset.userId === user.id ||
+        asset.event?.ownerId === user.id ||
+        Boolean(asset.event?.members?.length);
+    }
     if (!authorized) {
       throw new ForbiddenException('You do not have access to this media asset');
     }
@@ -414,12 +456,37 @@ export class MediaService {
       throw new NotFoundException('Media asset not found');
     }
     const isOwner = asset.userId === user.id || asset.event?.ownerId === user.id;
-    const isPermittedMember = Boolean(
-      asset.event?.members?.some((m) =>
-        m.permissions.includes(CollaboratorPermission.MANAGE_INVITATION),
-      ),
-    );
-    if (!isOwner && !isPermittedMember) {
+    let hasDeletePerm = false;
+    if (asset.event?.organizationId) {
+      const orgMember = await this.prisma.organizationMember.findFirst({
+        where: {
+          organizationId: asset.event.organizationId,
+          userId: user.id,
+          status: OrganizationMembershipStatus.ACTIVE,
+          organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+        },
+      });
+      if (!orgMember) {
+        throw new ForbiddenException('Active organization membership is required');
+      }
+      hasDeletePerm =
+        orgMember.role === OrganizationRole.OWNER ||
+        orgMember.role === OrganizationRole.ADMIN ||
+        Boolean(
+          asset.event?.members?.some((m) =>
+            m.permissions.includes(CollaboratorPermission.MANAGE_INVITATION),
+          ),
+        );
+    } else {
+      hasDeletePerm =
+        isOwner ||
+        Boolean(
+          asset.event?.members?.some((m) =>
+            m.permissions.includes(CollaboratorPermission.MANAGE_INVITATION),
+          ),
+        );
+    }
+    if (!hasDeletePerm) {
       throw new ForbiddenException('You do not have permission to delete this media asset');
     }
 

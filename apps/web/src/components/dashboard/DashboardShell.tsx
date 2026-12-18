@@ -7,9 +7,13 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Briefcase,
+  Building2,
   CalendarDays,
   CheckSquare,
   ChevronDown,
+  CopyPlus,
+  ExternalLink,
   FileSpreadsheet,
   Gift,
   LayoutDashboard,
@@ -22,6 +26,7 @@ import {
   ShieldAlert,
   Sparkles,
   Store,
+  UserCheck,
   UserPlus,
   Users,
   Wallet,
@@ -54,6 +59,48 @@ export interface HostEventSummary {
   _count?: { households: number; functions: number };
 }
 
+export interface AgencyOrganizationSummary {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  city?: string | null;
+  brandColor?: string | null;
+  role: string;
+  capabilities: {
+    canManageOrganization: boolean;
+    canManageMembers: boolean;
+    canManageClients: boolean;
+    canManageTemplates: boolean;
+    canCreateEvents: boolean;
+    canAssignEventTeam: boolean;
+    canViewAllOrgEvents: boolean;
+    canViewFinanceRollup: boolean;
+    canManageClientPortal: boolean;
+  };
+  counts?: {
+    members: number;
+    clients: number;
+    events: number;
+    templates: number;
+  };
+  entitlements?: {
+    planCode: string;
+    planDisplayName: string;
+    maxActiveEvents: number;
+    maxSeats: number;
+    allowAdvancedReports: boolean;
+    allowCustomSlug: boolean;
+  };
+}
+
+export interface PendingOrgInvite {
+  memberId: string;
+  role: string;
+  invitedAt: string;
+  organization: { id: string; name: string; slug: string; city?: string | null };
+}
+
 interface DashboardEventContextValue {
   events: HostEventSummary[];
   activeEvent: HostEventSummary | null;
@@ -61,6 +108,12 @@ interface DashboardEventContextValue {
   setActiveEventId: (id: string) => void;
   refetchEvents: () => void;
   loadingEvents: boolean;
+  organizations: AgencyOrganizationSummary[];
+  pendingOrgInvites: PendingOrgInvite[];
+  activeOrg: AgencyOrganizationSummary | null;
+  activeOrgId: string | null;
+  setActiveOrgId: (id: string | null) => void;
+  refetchOrganizations: () => void;
 }
 
 const DashboardEventContext = createContext<DashboardEventContextValue>({
@@ -70,6 +123,12 @@ const DashboardEventContext = createContext<DashboardEventContextValue>({
   setActiveEventId: () => {},
   refetchEvents: () => {},
   loadingEvents: true,
+  organizations: [],
+  pendingOrgInvites: [],
+  activeOrg: null,
+  activeOrgId: null,
+  setActiveOrgId: () => {},
+  refetchOrganizations: () => {},
 });
 
 export function useDashboardEvent() {
@@ -97,11 +156,56 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading, logout } = useAuth();
   const v2Flags = useV2FeatureFlags();
   const [activeEventId, setActiveEventIdState] = useState<string | null>(null);
+  const [activeOrgId, setActiveOrgIdState] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem('utsavly_active_org_id') || null;
+    }
+    return null;
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const { data: orgData, refetch: refetchOrganizations } = useQuery({
+    queryKey: ['my-organizations', user?.id, v2Flags['v2.agencyWorkspace']],
+    queryFn: () =>
+      apiFetch<{ organizations: AgencyOrganizationSummary[]; pendingInvites: PendingOrgInvite[] }>(
+        '/organizations',
+      ),
+    enabled: Boolean(user && v2Flags['v2.agencyWorkspace']),
+  });
+
+  const organizations = orgData?.organizations || [];
+  const pendingOrgInvites = orgData?.pendingInvites || [];
+
+  useEffect(() => {
+    if (!v2Flags['v2.agencyWorkspace']) return;
+    if (activeOrgId && organizations.length > 0 && !organizations.some((o) => o.id === activeOrgId)) {
+      setActiveOrgIdState(null);
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem('utsavly_active_org_id');
+      }
+    }
+  }, [v2Flags, organizations, activeOrgId]);
+
+  const setActiveOrgId = (id: string | null) => {
+    setActiveOrgIdState(id);
+    if (typeof window !== 'undefined') {
+      if (id) {
+        window.localStorage.setItem('utsavly_active_org_id', id);
+      } else {
+        window.localStorage.removeItem('utsavly_active_org_id');
+      }
+    }
+  };
+
+  const effectiveOrgFilter = v2Flags['v2.agencyWorkspace']
+    ? activeOrgId
+      ? `/events?organizationId=${activeOrgId}`
+      : '/events?organizationId=personal'
+    : '/events';
+
   const { data: events = [], isLoading: loadingEvents, refetch } = useQuery({
-    queryKey: ['host-events', user?.id],
-    queryFn: () => apiFetch<HostEventSummary[]>('/events'),
+    queryKey: ['host-events', user?.id, effectiveOrgFilter],
+    queryFn: () => apiFetch<HostEventSummary[]>(effectiveOrgFilter),
     enabled: Boolean(user),
   });
 
@@ -141,6 +245,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }
 
   const activeEvent = events.find((e) => e.id === activeEventId) || events[0] || null;
+  const activeOrg = organizations.find((o) => o.id === activeOrgId) || null;
+
+  const agencyNavItems = v2Flags['v2.agencyWorkspace']
+    ? [
+        { href: '/dashboard/agency', label: 'Agency Portfolio', icon: Briefcase },
+        { href: '/dashboard/agency/clients', label: 'Client Directory', icon: Building2 },
+        { href: '/dashboard/agency/team', label: 'Team & Workload', icon: UserCheck },
+        { href: '/dashboard/agency/templates', label: 'Reusable Templates', icon: CopyPlus },
+        { href: '/dashboard/agency/portals', label: 'Client Portals', icon: ExternalLink },
+      ]
+    : [];
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -148,6 +263,43 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="flex items-center px-2 py-1.5">
           <BrandLogo variant="compact" surface="light" />
         </Link>
+
+        {/* Workspace Switcher (V2 Phase 4) */}
+        {v2Flags['v2.agencyWorkspace'] && (
+          <div className="mt-4 rounded-2xl border border-gold-300/70 bg-white p-3 shadow-sm">
+            <label
+              htmlFor="workspace-switcher"
+              className="text-[11px] font-semibold uppercase tracking-wider text-maroon-800"
+            >
+              Workspace Mode
+            </label>
+            <div className="relative mt-1.5">
+              <select
+                id="workspace-switcher"
+                value={activeOrg?.id || ''}
+                onChange={(e) => setActiveOrgId(e.target.value || null)}
+                className="min-h-[38px] w-full appearance-none rounded-xl border border-ivory-200 bg-ivory-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-maroon-900"
+              >
+                <option value="">Personal Celebrations</option>
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id}>
+                    Agency: {org.name} ({org.role})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" />
+            </div>
+            {pendingOrgInvites.length > 0 && (
+              <Link
+                href="/dashboard/agency"
+                onClick={() => setDrawerOpen(false)}
+                className="mt-2 block rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                {pendingOrgInvites.length} pending agency invite(s) →
+              </Link>
+            )}
+          </div>
+        )}
 
         {/* Event Switcher */}
         <div className="mt-5 rounded-2xl border border-ivory-300 bg-white p-3 shadow-sm">
@@ -227,6 +379,39 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             );
           })}
 
+          {agencyNavItems.length > 0 && (
+            <div className="pt-3">
+              <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-gold-700">
+                Agency Workspace
+              </p>
+              <div className="space-y-1">
+                {agencyNavItems.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === '/dashboard/agency'
+                      ? pathname === '/dashboard/agency'
+                      : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setDrawerOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`flex min-h-[40px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-gold-600 text-white shadow-sm'
+                          : 'text-ink-700 hover:bg-ivory-200/80 hover:text-maroon-900'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {user.role === 'ADMIN' && (
             <Link
               href="/admin"
@@ -290,6 +475,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           refetch();
         },
         loadingEvents,
+        organizations,
+        pendingOrgInvites,
+        activeOrg,
+        activeOrgId: activeOrg?.id || null,
+        setActiveOrgId,
+        refetchOrganizations: () => {
+          refetchOrganizations();
+        },
       }}
     >
       <div className="flex min-h-screen bg-ivory-100">

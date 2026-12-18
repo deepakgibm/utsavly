@@ -10,6 +10,9 @@ import {
   EventStatus,
   EventTypeSlug,
   EventVendorStatus,
+  OrganizationMembershipStatus,
+  OrganizationRole,
+  OrganizationStatus,
   Prisma,
   RequirementStatus,
   RsvpStatus,
@@ -22,6 +25,7 @@ import {
   getDefaultEnvelopeDesignConfig,
   getDefaultHinduWeddingCardConfig,
   getEffectiveGuestConfig,
+  getOrganizationRoleCapabilities,
   getRamMandirThemeFonts,
   getRamMandirThemePalette,
   getStandardThemeFonts,
@@ -52,12 +56,33 @@ export class EventsService {
     private readonly subscriptions: SubscriptionsService,
   ) {}
 
-  async listUserEvents(userId: string) {
-    return this.prisma.event.findMany({
+  async listUserEvents(userId: string, organizationIdFilter?: string) {
+    // Load user's active organization memberships to enforce org-level revocation
+    const activeOrgMemberships = await this.prisma.organizationMember.findMany({
+      where: {
+        userId,
+        status: OrganizationMembershipStatus.ACTIVE,
+        organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+      },
+      select: { organizationId: true, role: true },
+    });
+    const orgRoleMap = new Map(activeOrgMemberships.map((m) => [m.organizationId, m.role]));
+    const activeOrgIds = [...orgRoleMap.keys()];
+    const adminOrgIds = activeOrgMemberships
+      .filter((m) => m.role === OrganizationRole.OWNER || m.role === OrganizationRole.ADMIN)
+      .map((m) => m.organizationId);
+
+    const events = await this.prisma.event.findMany({
       where: {
         deletedAt: null,
+        ...(organizationIdFilter === 'personal'
+          ? { organizationId: null }
+          : organizationIdFilter
+            ? { organizationId: organizationIdFilter }
+            : {}),
         OR: [
           { ownerId: userId },
+          ...(adminOrgIds.length > 0 ? [{ organizationId: { in: adminOrgIds } }] : []),
           {
             members: {
               some: {
@@ -69,6 +94,12 @@ export class EventsService {
         ],
       },
       include: {
+        organization: { select: { id: true, name: true, slug: true } },
+        client: { select: { id: true, name: true } },
+        members: {
+          where: { userId, inviteStatus: 'ACCEPTED' },
+          select: { id: true, role: true },
+        },
         invitationDesign: {
           select: {
             id: true,
@@ -85,6 +116,20 @@ export class EventsService {
         },
       },
       orderBy: { createdAt: 'desc' },
+    });
+
+    return events.filter((ev) => {
+      if (!ev.organizationId) {
+        return true;
+      }
+      const role = orgRoleMap.get(ev.organizationId);
+      if (!role) {
+        return false;
+      }
+      if (role === OrganizationRole.OWNER || role === OrganizationRole.ADMIN) {
+        return true;
+      }
+      return ev.members.length > 0;
     });
   }
 
@@ -159,8 +204,50 @@ export class EventsService {
   }
 
   async createEvent(user: AuthUser, dto: CreateEventDto) {
+    let orgQuotaOwnerId: string | null = null;
+    if (dto.organizationId) {
+      const orgMember = await this.prisma.organizationMember.findFirst({
+        where: {
+          organizationId: dto.organizationId,
+          userId: user.id,
+          status: OrganizationMembershipStatus.ACTIVE,
+          organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+        },
+        include: { organization: { select: { createdById: true } } },
+      });
+      if (!orgMember || !getOrganizationRoleCapabilities(orgMember.role).canCreateEvents) {
+        throw new ForbiddenException(
+          'You do not have permission to create events in this organization',
+        );
+      }
+      orgQuotaOwnerId = orgMember.organization.createdById;
+
+      if (dto.clientId) {
+        const client = await this.prisma.agencyClient.findFirst({
+          where: { id: dto.clientId, organizationId: dto.organizationId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!client) {
+          throw new BadRequestException('Selected client does not belong to this organization');
+        }
+      }
+      if (dto.leadManagerId) {
+        const managerMember = await this.prisma.organizationMember.findFirst({
+          where: {
+            organizationId: dto.organizationId,
+            userId: dto.leadManagerId,
+            status: OrganizationMembershipStatus.ACTIVE,
+          },
+          select: { id: true },
+        });
+        if (!managerMember) {
+          throw new BadRequestException('Lead manager must be an active member of this organization');
+        }
+      }
+    }
+
     // Enforce centralized subscription limit for active events (respects expiry & event pass)
-    await this.subscriptions.assertCanCreateEvent(user.id);
+    await this.subscriptions.assertCanCreateEvent(user.id, orgQuotaOwnerId);
     if (dto.slug?.trim()) {
       await this.subscriptions.assertCanUseCustomSlug(user.id, dto.slug);
     }
@@ -285,6 +372,10 @@ export class EventsService {
       const event = await tx.event.create({
         data: {
           ownerId: user.id,
+          organizationId: dto.organizationId || null,
+          clientId: dto.organizationId ? dto.clientId || null : null,
+          leadManagerId: dto.organizationId ? dto.leadManagerId || user.id : null,
+          isProfessionalEvent: Boolean(dto.organizationId),
           templateId: template?.id || null,
           eventType: dto.eventType,
           slug,

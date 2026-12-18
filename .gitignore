@@ -20,6 +20,8 @@ deployment/.env.deploy
 # Uploads & generated local storage
 uploads/
 apps/api/uploads/
+.private-client-docs/
+apps/api/.private-client-docs/
 .runtime/
 .firebase/
 *.pid

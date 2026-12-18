@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { EventMemberRole } from '@prisma/client';
+import { EventMemberRole, OrganizationMembershipStatus, OrganizationRole, OrganizationStatus } from '@prisma/client';
 import { ALL_COLLABORATOR_PERMISSIONS } from '@utsavly/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EVENT_PERMISSIONS_KEY } from '../decorators/auth.decorators';
@@ -43,7 +43,46 @@ export class EventAccessGuard implements CanActivate {
     const isOwner = event.ownerId === user.id;
     let grantedPermissions: string[] = [];
 
-    if (isOwner) {
+    if (event.organizationId) {
+      // Phase 4: Organization events require ACTIVE organization membership PLUS event-level permissions
+      const orgMember = await this.prisma.organizationMember.findFirst({
+        where: {
+          organizationId: event.organizationId,
+          userId: user.id,
+          status: OrganizationMembershipStatus.ACTIVE,
+          organization: { deletedAt: null, status: OrganizationStatus.ACTIVE },
+        },
+      });
+      if (!orgMember) {
+        throw new ForbiddenException(
+          'Active organization membership is required to access this organization event',
+        );
+      }
+
+      if (
+        orgMember.role === OrganizationRole.OWNER ||
+        orgMember.role === OrganizationRole.ADMIN
+      ) {
+        grantedPermissions = [...ALL_COLLABORATOR_PERMISSIONS];
+      } else {
+        const membership = await this.prisma.eventMember.findFirst({
+          where: {
+            eventId: event.id,
+            userId: user.id,
+            inviteStatus: 'ACCEPTED',
+          },
+        });
+        if (!membership) {
+          throw new ForbiddenException(
+            'Event-level assignment is required in addition to organization membership',
+          );
+        }
+        grantedPermissions =
+          membership.role === EventMemberRole.OWNER
+            ? [...ALL_COLLABORATOR_PERMISSIONS]
+            : membership.permissions;
+      }
+    } else if (isOwner) {
       grantedPermissions = [...ALL_COLLABORATOR_PERMISSIONS];
     } else {
       const membership = await this.prisma.eventMember.findFirst({
@@ -79,7 +118,7 @@ export class EventAccessGuard implements CanActivate {
 
     request.eventContext = {
       event,
-      isOwner,
+      isOwner: isOwner || grantedPermissions.length === ALL_COLLABORATOR_PERMISSIONS.length,
       permissions: grantedPermissions,
     };
 
