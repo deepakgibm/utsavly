@@ -17,6 +17,8 @@ import {
 } from '@utsavly/shared';
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
+import { SaveTheDateChoiceScreen } from '@/features/wedding/save-the-date/components/SaveTheDateChoiceScreen';
+import { useSaveTheDateFlag } from '@/features/wedding/save-the-date/hooks/useSaveTheDateFlag';
 import { Button, Card, Input, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
 import { getConfiguredAppHost } from '@/lib/app-url';
@@ -47,7 +49,9 @@ interface WizardFunctionRow {
 export default function NewEventWizardPage() {
   const router = useRouter();
   const { setActiveEventId, refetchEvents } = useDashboardEvent();
+  const { enabled: saveTheDateEnabled } = useSaveTheDateFlag();
   const [step, setStep] = useState(1);
+  const [showWeddingChoice, setShowWeddingChoice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -327,7 +331,19 @@ export default function NewEventWizardPage() {
       )}
 
       <Card className="p-6 sm:p-8">
-        {step === 1 && (
+        {step === 1 && showWeddingChoice && isWedding && saveTheDateEnabled && (
+          <SaveTheDateChoiceScreen
+            onChooseInvitation={() => {
+              setShowWeddingChoice(false);
+              setStep(2);
+            }}
+            onChooseSaveTheDate={() => {
+              router.push('/dashboard/save-the-date/new');
+            }}
+          />
+        )}
+
+        {step === 1 && !(showWeddingChoice && isWedding && saveTheDateEnabled) && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
               What are we celebrating?
@@ -918,14 +934,32 @@ export default function NewEventWizardPage() {
         <div className="mt-8 flex items-center justify-between border-t border-ivory-200 pt-5">
           <Button
             variant="outline"
-            disabled={step === 1}
-            onClick={() => setStep((s) => Math.max(1, s - 1))}
+            disabled={step === 1 && !showWeddingChoice}
+            onClick={() => {
+              if (step === 1 && showWeddingChoice) {
+                setShowWeddingChoice(false);
+                return;
+              }
+              setStep((s) => Math.max(1, s - 1));
+            }}
           >
             <ArrowLeft className="h-4 w-4" /> Previous
           </Button>
 
-          {step < 6 ? (
-            <Button onClick={() => setStep((s) => Math.min(6, s + 1))}>
+          {step === 1 && showWeddingChoice && isWedding && saveTheDateEnabled ? (
+            <Button onClick={() => { setShowWeddingChoice(false); setStep(2); }}>
+              Continue to Invitation <ArrowRight className="h-4 w-4" />
+            </Button>
+          ) : step < 6 ? (
+            <Button
+              onClick={() => {
+                if (step === 1 && isWedding && saveTheDateEnabled && !showWeddingChoice) {
+                  setShowWeddingChoice(true);
+                  return;
+                }
+                setStep((s) => Math.min(6, s + 1));
+              }}
+            >
               Next Step <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (

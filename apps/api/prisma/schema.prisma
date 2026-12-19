@@ -149,6 +149,7 @@ model User {
   mediaAssets         MediaAsset[]
   auditLogs           AuditLog[]    @relation("AuditActor")
   abuseReports        AbuseReport[] @relation("ReportCreator")
+  saveTheDates        SaveTheDate[]
 
   @@index([email])
   @@index([role])
@@ -272,6 +273,7 @@ model Event {
   notifications        Notification[]
   auditLogs            AuditLog[]
   abuseReports         AbuseReport[]
+  saveTheDates         SaveTheDate[]
 
   @@index([ownerId, deletedAt])
   @@index([status, deletedAt])
@@ -699,4 +701,69 @@ model PlatformSetting {
   createdAt   DateTime @default(now())
 
   @@map("platform_settings")
+}
+
+enum SaveTheDateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model SaveTheDateTemplate {
+  id               String        @id @default(uuid()) @db.Uuid
+  slug             String        @unique
+  templateName     String        @map("template_name")
+  templateCategory String        @map("template_category")
+  description      String?
+  thumbnailUrl     String?       @map("thumbnail_url")
+  templateConfig   Json          @default("{}") @map("template_config")
+  sortOrder        Int           @default(0) @map("sort_order")
+  isActive         Boolean       @default(true) @map("is_active")
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  saveTheDates     SaveTheDate[]
+
+  @@index([isActive, sortOrder])
+  @@map("save_the_date_templates")
+}
+
+model SaveTheDate {
+  id                   String               @id @default(uuid()) @db.Uuid
+  userId               String               @map("user_id") @db.Uuid
+  eventId              String?              @map("event_id") @db.Uuid
+  slug                 String?              @unique
+  groomName            String?              @map("groom_name")
+  brideName            String?              @map("bride_name")
+  introMessage         String?              @map("intro_message")
+  weddingDate          DateTime?            @map("wedding_date") @db.Timestamptz(3)
+  weddingTime          String?              @map("wedding_time")
+  showTime             Boolean              @default(true) @map("show_time")
+  venueName            String?              @map("venue_name")
+  venueAddress         String?              @map("venue_address")
+  city                 String?
+  state                String?
+  pinCode              String?              @map("pin_code")
+  message              String?
+  familyNames          String?              @map("family_names")
+  contactDetails       String?              @map("contact_details")
+  backgroundMusicUrl   String?              @map("background_music_url")
+  selectedTemplateId   String?              @map("selected_template_id") @db.Uuid
+  customizationConfig  Json                 @default("{}") @map("customization_config")
+  status               SaveTheDateStatus    @default(DRAFT)
+  publishedUrl         String?              @map("published_url")
+  publishedAt          DateTime?            @map("published_at") @db.Timestamptz(3)
+  publishedSnapshot    Json?                @map("published_snapshot")
+  createdAt            DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt            DateTime?            @map("deleted_at") @db.Timestamptz(3)
+
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event                Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  selectedTemplate     SaveTheDateTemplate? @relation(fields: [selectedTemplateId], references: [id], onDelete: SetNull)
+
+  @@index([userId, deletedAt])
+  @@index([eventId, deletedAt])
+  @@index([status, deletedAt])
+  @@map("save_the_date")
 }

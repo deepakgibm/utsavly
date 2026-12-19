@@ -20,6 +20,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { PrismaService } from './prisma/prisma.service';
 import { ReportsModule } from './reports/reports.module';
 import { RsvpModule } from './rsvp/rsvp.module';
+import { SaveTheDateModule } from './save-the-date/save-the-date.module';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module';
 import { TemplatesModule } from './templates/templates.module';
 import { UsersModule } from './users/users.module';
@@ -70,6 +71,7 @@ class HealthController {
     MediaModule,
     CollaboratorsModule,
     ReportsModule,
+    SaveTheDateModule,
     AdminModule,
     SuperAdminModule,
   ],

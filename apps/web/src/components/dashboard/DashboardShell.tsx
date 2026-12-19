@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   CalendarDays,
+  CalendarHeart,
   CheckSquare,
   ChevronDown,
   FileSpreadsheet,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useSaveTheDateFlag } from '@/features/wedding/save-the-date/hooks/useSaveTheDateFlag';
 import { Button } from '@/components/ui';
 
 export interface HostEventSummary {
@@ -89,6 +91,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading: authLoading, logout } = useAuth();
+  const { enabled: saveTheDateEnabled } = useSaveTheDateFlag();
   const [activeEventId, setActiveEventIdState] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -176,7 +179,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <nav aria-label="Dashboard Navigation" className="mt-5 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {[
+            ...NAV_ITEMS.slice(0, 3),
+            ...(saveTheDateEnabled
+              ? [{ href: '/dashboard/save-the-date', label: 'Save the Date', icon: CalendarHeart }]
+              : []),
+            ...NAV_ITEMS.slice(3),
+          ].map((item) => {
             const Icon = item.icon;
             const active =
               item.href === '/dashboard'
