@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Card, EmptyState } from '@/components/ui';
 
 interface HostOverview {
   totalEvents: number;
@@ -94,24 +94,24 @@ export default function DashboardOverviewPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-champagne-700">
             Host Workspace
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-semibold text-maroon-900 sm:text-4xl">
+          <h1 className="mt-1 font-serif text-3xl font-semibold text-plum-950 sm:text-4xl">
             Celebration Overview
           </h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
           <Link
             href="/dashboard/events/new"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-maroon-800 px-4 py-2 text-sm font-medium text-white hover:bg-maroon-700"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-plum-800 px-4 py-2 text-sm font-medium text-white hover:bg-plum-900"
           >
             <Plus className="h-4 w-4" /> Create Event
           </Link>
           {activeEvent && (
             <Link
               href="/dashboard/designer"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-2 text-sm font-medium text-maroon-900 hover:bg-ivory-200"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-canvas-300 bg-white px-4 py-2 text-sm font-medium text-plum-900 hover:bg-mauve-100"
             >
               <Palette className="h-4 w-4" /> Edit Invitation
             </Link>
@@ -122,47 +122,47 @@ export default function DashboardOverviewPage() {
       {/* KPI GRID */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-ink-500">Total Events</p>
-          <p className="mt-2 font-serif text-4xl font-semibold text-maroon-900">
+          <p className="text-xs font-medium uppercase tracking-wider text-charcoal-500">Total Events</p>
+          <p className="mt-2 font-serif text-4xl font-semibold text-plum-900">
             {isLoading ? '—' : stats.totalEvents}
           </p>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-charcoal-500">
             {stats.publishedEvents} published • {stats.draftEvents} draft
           </p>
         </Card>
 
         <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-charcoal-500">
             Invited Households
           </p>
-          <p className="mt-2 font-serif text-4xl font-semibold text-maroon-900">
+          <p className="mt-2 font-serif text-4xl font-semibold text-plum-900">
             {isLoading ? '—' : stats.totalInvitedHouseholds}
           </p>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-charcoal-500">
             {stats.pendingResponses} awaiting response
           </p>
         </Card>
 
         <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-charcoal-500">
             Attending Headcount
           </p>
-          <p className="mt-2 font-serif text-4xl font-semibold text-maroon-900">
+          <p className="mt-2 font-serif text-4xl font-semibold text-plum-900">
             {isLoading ? '—' : stats.totalAttendingAdults + stats.totalAttendingChildren}
           </p>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-charcoal-500">
             {stats.totalAttendingAdults} adults • {stats.totalAttendingChildren} children
           </p>
         </Card>
 
         <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wider text-ink-500">
+          <p className="text-xs font-medium uppercase tracking-wider text-charcoal-500">
             Pending Tasks
           </p>
-          <p className="mt-2 font-serif text-4xl font-semibold text-maroon-900">
+          <p className="mt-2 font-serif text-4xl font-semibold text-plum-900">
             {isLoading ? '—' : stats.pendingPlanningTasks}
           </p>
-          <p className="mt-1 text-xs text-ink-500">Private checklist items</p>
+          <p className="mt-1 text-xs text-charcoal-500">Private checklist items</p>
         </Card>
       </div>
 
@@ -170,15 +170,15 @@ export default function DashboardOverviewPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         <Card className="p-6 lg:col-span-7">
           <div className="flex items-center justify-between">
-            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+            <h2 className="font-serif text-2xl font-semibold text-plum-900">
               RSVP Response Breakdown
             </h2>
-            <Link href="/dashboard/rsvp" className="text-sm font-medium text-maroon-800 hover:underline">
+            <Link href="/dashboard/rsvp" className="text-sm font-medium text-plum-800 hover:underline">
               Open RSVP Report
             </Link>
           </div>
 
-          <div className="mt-5 h-4 w-full overflow-hidden rounded-full bg-ivory-200 flex">
+          <div className="mt-5 flex h-4 w-full overflow-hidden rounded-full bg-canvas-200">
             <div
               style={{ width: `${acceptedPct}%` }}
               className="bg-emerald-600 transition-all"
@@ -215,46 +215,46 @@ export default function DashboardOverviewPage() {
               </div>
               <p className="mt-1 text-2xl font-semibold text-amber-950">{stats.pendingResponses}</p>
             </div>
-            <div className="rounded-xl bg-ivory-100 p-3">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-ink-700">
+            <div className="rounded-xl bg-canvas-100 p-3">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-charcoal-700">
                 <Users className="h-3.5 w-3.5" /> Maybe
               </div>
-              <p className="mt-1 text-2xl font-semibold text-ink-900">{stats.maybeRsvps}</p>
+              <p className="mt-1 text-2xl font-semibold text-charcoal-900">{stats.maybeRsvps}</p>
             </div>
           </div>
         </Card>
 
         <Card className="p-6 lg:col-span-5">
-          <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+          <h2 className="font-serif text-2xl font-semibold text-plum-900">
             Active Event Snapshot
           </h2>
           {activeEvent ? (
             <div className="mt-4 space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="font-serif text-xl font-semibold text-maroon-900">
+                  <p className="font-serif text-xl font-semibold text-plum-900">
                     {activeEvent.title}
                   </p>
-                  <p className="text-xs text-ink-500">
+                  <p className="text-xs text-charcoal-500">
                     {activeEvent.eventType} • {activeEvent.city || 'Location TBD'}
                   </p>
                 </div>
-                <Badge variant={activeEvent.status === 'PUBLISHED' ? 'success' : 'gold'}>
+                <Badge variant={activeEvent.status === 'PUBLISHED' ? 'success' : 'champagne'}>
                   {activeEvent.status}
                 </Badge>
               </div>
 
               {eventOverview && (
                 <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="rounded-xl border border-ivory-200 p-3">
-                    <span className="text-xs text-ink-500">Households</span>
-                    <p className="text-lg font-semibold text-maroon-900">
+                  <div className="rounded-xl border border-canvas-200 p-3">
+                    <span className="text-xs text-charcoal-500">Households</span>
+                    <p className="text-lg font-semibold text-plum-900">
                       {eventOverview.totalHouseholds}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-ivory-200 p-3">
-                    <span className="text-xs text-ink-500">Total Attending</span>
-                    <p className="text-lg font-semibold text-maroon-900">
+                  <div className="rounded-xl border border-canvas-200 p-3">
+                    <span className="text-xs text-charcoal-500">Total Attending</span>
+                    <p className="text-lg font-semibold text-plum-900">
                       {eventOverview.totalAttending}
                     </p>
                   </div>
@@ -264,28 +264,32 @@ export default function DashboardOverviewPage() {
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Link
                   href="/dashboard/guests"
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-ivory-300 px-3 text-xs font-semibold text-maroon-900 hover:bg-ivory-100"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-canvas-300 px-3 text-xs font-semibold text-plum-900 hover:bg-mauve-100"
                 >
                   <Users className="h-3.5 w-3.5" /> Manage Guests
                 </Link>
                 <Link
                   href="/dashboard/sharing"
-                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-maroon-800 px-3 text-xs font-semibold text-white hover:bg-maroon-700"
+                  className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-plum-800 px-3 text-xs font-semibold text-white hover:bg-plum-900"
                 >
                   <Send className="h-3.5 w-3.5" /> Share Invites
                 </Link>
               </div>
             </div>
           ) : (
-            <div className="mt-4 text-sm text-ink-700">
-              <p>Create your first celebration to start designing invitations and tracking RSVPs.</p>
-              <Link
-                href="/dashboard/events/new"
-                className="mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-maroon-800 px-4 text-xs font-semibold text-white"
-              >
-                <Plus className="h-4 w-4" /> Launch Event Wizard
-              </Link>
-            </div>
+            <EmptyState
+              className="mt-4 py-6"
+              title="Ready for your first event"
+              description="Create your first celebration to customize invitations, import households, and track live RSVPs."
+              action={
+                <Link
+                  href="/dashboard/events/new"
+                  className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-plum-800 px-4 text-xs font-semibold text-white hover:bg-plum-900"
+                >
+                  <Plus className="h-4 w-4" /> Launch Event Wizard
+                </Link>
+              }
+            />
           )}
         </Card>
       </div>
@@ -300,31 +304,41 @@ export default function DashboardOverviewPage() {
       <Card className="p-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-maroon-700" />
-            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+            <Calendar className="h-5 w-5 text-plum-800" />
+            <h2 className="font-serif text-2xl font-semibold text-plum-900">
               Upcoming Functions
             </h2>
           </div>
-          <Link href="/dashboard/functions" className="text-sm font-medium text-maroon-800 hover:underline">
+          <Link href="/dashboard/functions" className="text-sm font-medium text-plum-800 hover:underline">
             Manage Schedule
           </Link>
         </div>
 
         {stats.upcomingFunctions.length === 0 ? (
-          <div className="mt-4 flex items-center gap-3 rounded-xl bg-ivory-50 p-4 text-sm text-ink-500">
-            <ClipboardList className="h-5 w-5" />
-            <span>No upcoming functions scheduled yet. Add functions inside your event workspace.</span>
-          </div>
+          <EmptyState
+            className="mt-4 py-6"
+            icon={<ClipboardList className="h-5 w-5" />}
+            title="No upcoming functions scheduled yet"
+            description="Add ceremonies or schedule blocks inside your event workspace to populate guest timelines and attendance exports."
+            action={
+              <Link
+                href="/dashboard/functions"
+                className="inline-flex min-h-[38px] items-center rounded-xl border border-canvas-300 bg-white px-4 text-xs font-semibold text-plum-900 hover:bg-mauve-100"
+              >
+                Manage Schedule
+              </Link>
+            }
+          />
         ) : (
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {stats.upcomingFunctions.map((fn) => (
               <div
                 key={fn.id}
-                className="rounded-xl border border-ivory-200 bg-ivory-50/70 p-4"
+                className="rounded-xl border border-canvas-200 bg-canvas-100/70 p-4"
               >
-                <p className="text-xs font-medium text-gold-700">{fn.event?.title}</p>
-                <p className="mt-1 font-serif text-xl font-semibold text-maroon-900">{fn.title}</p>
-                <p className="mt-1 text-xs text-ink-700">
+                <p className="text-xs font-medium text-champagne-700">{fn.event?.title}</p>
+                <p className="mt-1 font-serif text-xl font-semibold text-plum-900">{fn.title}</p>
+                <p className="mt-1 text-xs text-charcoal-700">
                   {new Date(fn.functionDate).toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'short',
@@ -333,7 +347,7 @@ export default function DashboardOverviewPage() {
                   • {fn.startTime}
                 </p>
                 {fn.venueName && (
-                  <p className="mt-0.5 text-xs text-ink-500">{fn.venueName}</p>
+                  <p className="mt-0.5 text-xs text-charcoal-500">{fn.venueName}</p>
                 )}
               </div>
             ))}

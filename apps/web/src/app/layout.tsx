@@ -80,7 +80,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-ivory-100 text-ink-900 antialiased">
         <a
           href="#main-content"
-          className="visually-hidden fixed left-4 top-4 z-50 rounded-xl bg-maroon-800 px-4 py-2 text-sm font-medium text-white shadow-lg"
+          className="visually-hidden fixed left-4 top-4 z-50 rounded-xl bg-plum-800 px-4 py-2 text-sm font-medium text-white shadow-lg"
         >
           Skip to main content
         </a>

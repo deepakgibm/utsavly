@@ -181,6 +181,21 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: 'DRY_RUN',
     description: 'Safe messaging mode: DRY_RUN prevents live external sends from non-production environments.',
   },
+  {
+    key: 'marketing.whatsappEnabled',
+    value: false,
+    description: 'Phase 7: Show floating WhatsApp business support button across public marketing pages.',
+  },
+  {
+    key: 'marketing.whatsappNumber',
+    value: '',
+    description: 'Phase 7: Business WhatsApp number in international format (e.g. +919820011223).',
+  },
+  {
+    key: 'marketing.whatsappDefaultMessage',
+    value: 'Hello Hamara Utsav team! I would like to learn more about planning my celebration.',
+    description: 'Phase 7: Default prefilled message when opening business WhatsApp support.',
+  },
 ];
 
 @Injectable()
@@ -2813,9 +2828,10 @@ export class SuperAdminService {
     if (!allowed.has(status)) {
       throw new BadRequestException('Invalid inquiry status');
     }
+    const leadStatus = status === 'NEW' ? 'NEW' : status === 'REVIEWED' ? 'CONTACTED' : 'WON';
     const updated = await this.prisma.contactInquiry.update({
       where: { id },
-      data: { status },
+      data: { status, leadStatus },
     });
     await this.audit.log({
       actorUserId,
@@ -2823,9 +2839,347 @@ export class SuperAdminService {
       entityType: 'ContactInquiry',
       entityId: id,
       ipAddress,
-      metadata: { status },
+      metadata: { status, leadStatus },
     });
     return updated;
+  }
+
+  private buildLeadsWhereClause(filters: {
+    q?: string;
+    leadType?: string;
+    customerType?: string;
+    leadStatus?: string;
+    conversionStatus?: string;
+    assignedToUserId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }): Prisma.ContactInquiryWhereInput {
+    const where: Prisma.ContactInquiryWhereInput = {};
+    if (filters.leadType) where.leadType = filters.leadType;
+    if (filters.customerType) where.customerType = filters.customerType;
+    if (filters.leadStatus) where.leadStatus = filters.leadStatus;
+    if (filters.conversionStatus) where.conversionStatus = filters.conversionStatus;
+    if (filters.assignedToUserId === 'UNASSIGNED') {
+      where.assignedToUserId = null;
+    } else if (filters.assignedToUserId && isValidUuid(filters.assignedToUserId)) {
+      where.assignedToUserId = filters.assignedToUserId;
+    }
+    if (filters.dateFrom || filters.dateTo) {
+      where.createdAt = {};
+      if (filters.dateFrom) {
+        const d = new Date(filters.dateFrom);
+        if (!Number.isNaN(d.getTime())) where.createdAt.gte = d;
+      }
+      if (filters.dateTo) {
+        const d = new Date(filters.dateTo);
+        if (!Number.isNaN(d.getTime())) where.createdAt.lte = d;
+      }
+    }
+    if (filters.q?.trim()) {
+      const q = filters.q.trim();
+      where.OR = [
+        { fullName: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { companyName: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+        { eventType: { contains: q, mode: 'insensitive' } },
+        { utmCampaign: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+    return where;
+  }
+
+  async listLeads(filters: {
+    q?: string;
+    leadType?: string;
+    customerType?: string;
+    leadStatus?: string;
+    conversionStatus?: string;
+    assignedToUserId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }) {
+    const where = this.buildLeadsWhereClause(filters);
+    const [items, assignees, totalCount, newCount, qualifiedCount, wonCount, convertedCount] =
+      await Promise.all([
+        this.prisma.contactInquiry.findMany({
+          where,
+          include: {
+            assignedToUser: { select: { id: true, fullName: true, email: true } },
+            convertedUser: { select: { id: true, fullName: true, email: true } },
+            notes: {
+              include: { author: { select: { id: true, fullName: true, email: true } } },
+              orderBy: { createdAt: 'desc' },
+              take: 15,
+            },
+          },
+          orderBy: [{ lastSubmittedAt: 'desc' }, { createdAt: 'desc' }],
+          take: 200,
+        }),
+        this.prisma.user.findMany({
+          where: { role: PlatformRole.ADMIN, deletedAt: null },
+          select: { id: true, fullName: true, email: true },
+          orderBy: { fullName: 'asc' },
+        }),
+        this.prisma.contactInquiry.count({ where }),
+        this.prisma.contactInquiry.count({ where: { ...where, leadStatus: 'NEW' } }),
+        this.prisma.contactInquiry.count({ where: { ...where, leadStatus: 'QUALIFIED' } }),
+        this.prisma.contactInquiry.count({ where: { ...where, leadStatus: 'WON' } }),
+        this.prisma.contactInquiry.count({
+          where: { ...where, conversionStatus: { not: 'NOT_CONVERTED' } },
+        }),
+      ]);
+
+    // Dynamically reconcile matching registered hosts for unconverted leads
+    const emailsToCheck = Array.from(
+      new Set(items.filter((i) => i.conversionStatus === 'NOT_CONVERTED').map((i) => i.email)),
+    );
+    if (emailsToCheck.length > 0) {
+      const matchedUsers = await this.prisma.user.findMany({
+        where: { email: { in: emailsToCheck }, deletedAt: null },
+        select: {
+          id: true,
+          email: true,
+          fullName: true,
+          upgradeSource: true,
+          _count: { select: { ownedEvents: true } },
+        },
+      });
+      const userByEmail = new Map(matchedUsers.map((u) => [u.email.toLowerCase(), u]));
+      for (const lead of items) {
+        const matched = userByEmail.get(lead.email.toLowerCase());
+        if (matched) {
+          const derivedStatus =
+            matched.upgradeSource === 'GATEWAY'
+              ? 'PAID_CUSTOMER'
+              : matched._count.ownedEvents > 0
+                ? 'ACTIVE_HOST'
+                : 'REGISTERED';
+          lead.conversionStatus = derivedStatus;
+          lead.convertedUserId = matched.id;
+          lead.convertedUser = {
+            id: matched.id,
+            fullName: matched.fullName,
+            email: matched.email,
+          };
+          await this.prisma.contactInquiry
+            .update({
+              where: { id: lead.id },
+              data: { convertedUserId: matched.id, conversionStatus: derivedStatus },
+            })
+            .catch(() => {});
+        }
+      }
+    }
+
+    return {
+      items,
+      total: totalCount,
+      assignees,
+      summary: {
+        total: totalCount,
+        newCount,
+        qualifiedCount,
+        wonCount,
+        convertedCount,
+      },
+    };
+  }
+
+  async updateLead(
+    actorUserId: string,
+    leadId: string,
+    payload: {
+      leadStatus?: string;
+      conversionStatus?: string;
+      assignedToUserId?: string | null;
+      followUpAt?: string | null;
+    },
+    ipAddress?: string,
+  ) {
+    if (!isValidUuid(leadId)) {
+      throw new BadRequestException('Invalid lead ID');
+    }
+    const existing = await this.prisma.contactInquiry.findUnique({ where: { id: leadId } });
+    if (!existing) throw new NotFoundException('Lead not found');
+
+    const data: Prisma.ContactInquiryUpdateInput = {};
+    if (payload.leadStatus !== undefined) {
+      const allowedStatus = new Set([
+        'NEW',
+        'CONTACTED',
+        'QUALIFIED',
+        'PROPOSAL_SENT',
+        'WON',
+        'LOST',
+      ]);
+      if (!allowedStatus.has(payload.leadStatus)) {
+        throw new BadRequestException('Invalid leadStatus');
+      }
+      data.leadStatus = payload.leadStatus;
+      data.status =
+        payload.leadStatus === 'NEW'
+          ? 'NEW'
+          : payload.leadStatus === 'WON' || payload.leadStatus === 'LOST'
+            ? 'RESOLVED'
+            : 'REVIEWED';
+    }
+    if (payload.conversionStatus !== undefined) {
+      const allowedConversion = new Set([
+        'NOT_CONVERTED',
+        'REGISTERED',
+        'ACTIVE_HOST',
+        'PAID_CUSTOMER',
+      ]);
+      if (!allowedConversion.has(payload.conversionStatus)) {
+        throw new BadRequestException('Invalid conversionStatus');
+      }
+      data.conversionStatus = payload.conversionStatus;
+    }
+    if (payload.assignedToUserId !== undefined) {
+      if (!payload.assignedToUserId) {
+        data.assignedToUser = { disconnect: true };
+      } else {
+        if (!isValidUuid(payload.assignedToUserId)) {
+          throw new BadRequestException('Invalid assignedToUserId');
+        }
+        data.assignedToUser = { connect: { id: payload.assignedToUserId } };
+      }
+    }
+    if (payload.followUpAt !== undefined) {
+      if (!payload.followUpAt) {
+        data.followUpAt = null;
+      } else {
+        const dt = new Date(payload.followUpAt);
+        if (Number.isNaN(dt.getTime())) throw new BadRequestException('Invalid followUpAt');
+        data.followUpAt = dt;
+      }
+    }
+
+    const updated = await this.prisma.contactInquiry.update({
+      where: { id: leadId },
+      data,
+      include: {
+        assignedToUser: { select: { id: true, fullName: true, email: true } },
+        convertedUser: { select: { id: true, fullName: true, email: true } },
+        notes: {
+          include: { author: { select: { id: true, fullName: true, email: true } } },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'SUPER_ADMIN_LEAD_UPDATED',
+      entityType: 'ContactInquiry',
+      entityId: leadId,
+      ipAddress,
+      metadata: payload as Record<string, unknown>,
+    });
+    return updated;
+  }
+
+  async addLeadNote(
+    actorUserId: string,
+    leadId: string,
+    body: string,
+    ipAddress?: string,
+  ) {
+    if (!isValidUuid(leadId)) {
+      throw new BadRequestException('Invalid lead ID');
+    }
+    const trimmed = body?.trim();
+    if (!trimmed || trimmed.length < 2 || trimmed.length > 2000) {
+      throw new BadRequestException('Note must be between 2 and 2000 characters');
+    }
+    const existing = await this.prisma.contactInquiry.findUnique({ where: { id: leadId } });
+    if (!existing) throw new NotFoundException('Lead not found');
+
+    const note = await this.prisma.leadNote.create({
+      data: {
+        id: crypto.randomUUID(),
+        leadId,
+        authorUserId: actorUserId,
+        body: trimmed,
+      },
+      include: { author: { select: { id: true, fullName: true, email: true } } },
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'SUPER_ADMIN_LEAD_NOTE_ADDED',
+      entityType: 'LeadNote',
+      entityId: note.id,
+      ipAddress,
+      metadata: { leadId },
+    });
+    return note;
+  }
+
+  async exportLeadsCsv(filters: {
+    q?: string;
+    leadType?: string;
+    customerType?: string;
+    leadStatus?: string;
+    conversionStatus?: string;
+    assignedToUserId?: string;
+    dateFrom?: string;
+    dateTo?: string;
+  }) {
+    const result = await this.listLeads(filters);
+    const header = [
+      'Lead ID',
+      'Full Name',
+      'Email',
+      'Phone',
+      'Company / Brand',
+      'Lead Type',
+      'Customer Type',
+      'Event Type',
+      'Event Date',
+      'Lead Status',
+      'Conversion Status',
+      'Assigned To',
+      'Follow Up Date',
+      'Lead Source',
+      'Source Path',
+      'UTM Source',
+      'UTM Medium',
+      'UTM Campaign',
+      'Marketing Consent',
+      'Submissions',
+      'Created At',
+      'Latest Message',
+    ];
+    const rows = result.items.map((lead) => [
+      lead.id,
+      lead.fullName,
+      lead.email,
+      lead.phone || '',
+      lead.companyName || '',
+      lead.leadType,
+      lead.customerType,
+      lead.eventType || '',
+      lead.eventDate ? new Date(lead.eventDate).toISOString().slice(0, 10) : '',
+      lead.leadStatus,
+      lead.conversionStatus,
+      lead.assignedToUser?.fullName || '',
+      lead.followUpAt ? new Date(lead.followUpAt).toISOString().slice(0, 10) : '',
+      lead.leadSource,
+      lead.sourcePath || '',
+      lead.utmSource || '',
+      lead.utmMedium || '',
+      lead.utmCampaign || '',
+      lead.marketingConsent ? 'Yes' : 'No',
+      String(lead.duplicateCount),
+      new Date(lead.createdAt).toISOString(),
+      lead.message.replace(/\r?\n/g, ' '),
+    ]);
+
+    return [header, ...rows]
+      .map((line) => line.map((cell) => escapeCsvCell(cell)).join(','))
+      .join('\n');
   }
 
   async getBillingOverview() {

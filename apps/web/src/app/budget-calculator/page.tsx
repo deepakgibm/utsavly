@@ -203,14 +203,14 @@ export default function PublicBudgetCalculatorPage() {
   };
 
   return (
-    <div className="min-h-screen bg-ivory-50 text-ink-900">
+    <div className="hu-platform min-h-screen bg-canvas-100 text-charcoal-900">
       <SiteHeader />
 
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Badge variant="gold">Interactive Budget Studio</Badge>
-            <h1 className="mt-2 font-serif text-4xl font-semibold text-maroon-900">
+            <Badge variant="plum">Interactive Budget Studio</Badge>
+            <h1 className="mt-2 font-serif text-4xl font-semibold text-plum-950">
               Celebration Budget Calculator
             </h1>
             <p className="mt-2 max-w-2xl text-sm text-ink-700">

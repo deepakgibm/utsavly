@@ -7,6 +7,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { GoogleSignInButton } from '@/components/auth/GoogleSignInButton';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
 import { Button, Input } from '@/components/ui';
+import { trackConversionEvent } from '@/lib/analytics';
 import { useAuth } from '@/lib/auth';
 
 export default function RegisterPage() {
@@ -52,6 +53,8 @@ export default function RegisterPage() {
     try {
       const signedInUser = await loginWithGoogle();
       if (signedInUser) {
+        trackConversionEvent('registration_completed', { auth_method: 'google' });
+        trackConversionEvent('customer_conversion', { stage: 'registered' });
         router.push(signedInUser.role === 'ADMIN' ? '/admin' : '/dashboard');
       }
     } catch (err) {
@@ -73,6 +76,8 @@ export default function RegisterPage() {
         phone: phone || undefined,
         password,
       });
+      trackConversionEvent('registration_completed', { auth_method: 'email' });
+      trackConversionEvent('customer_conversion', { stage: 'registered' });
       router.push('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to register');
@@ -82,14 +87,14 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="hu-platform flex min-h-screen flex-col bg-canvas-100 text-charcoal-900">
       <SiteHeader />
       <main id="main-content" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-        <div className="rounded-2xl border border-ivory-300 bg-white p-6 shadow-soft sm:p-8">
-          <h1 className="font-serif text-3xl font-semibold text-maroon-900">
+        <div className="rounded-2xl border border-canvas-300 bg-white p-6 shadow-soft sm:p-8">
+          <h1 className="font-serif text-3xl font-semibold text-plum-950">
             Create your Hamara Utsav account
           </h1>
-          <p className="mt-1 text-sm text-ink-700">
+          <p className="mt-1 text-sm text-charcoal-700">
             Start crafting your digital invitation and guest list in minutes.
           </p>
 
@@ -150,10 +155,10 @@ export default function RegisterPage() {
             />
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="reg-password" className="text-sm font-medium text-ink-900">
-                Password <span className="text-maroon-700" aria-hidden="true">*</span>
+              <label htmlFor="reg-password" className="text-sm font-medium text-charcoal-900">
+                Password <span className="text-plum-800" aria-hidden="true">*</span>
               </label>
-              <span id="reg-pwd-hint" className="text-xs text-ink-500">
+              <span id="reg-pwd-hint" className="text-xs text-charcoal-500">
                 Minimum 8 characters.
               </span>
               <div className="relative">
@@ -167,14 +172,14 @@ export default function RegisterPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-ivory-300 bg-white px-3.5 py-2.5 pr-12 text-ink-900 focus:border-maroon-700"
+                  className="min-h-[46px] w-full rounded-xl border border-canvas-300 bg-white px-3.5 py-2.5 pr-12 text-charcoal-900 focus:border-plum-800"
                 />
                 <button
                   type="button"
                   aria-pressed={showPassword}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 hover:bg-ivory-200"
+                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-charcoal-500 hover:bg-mauve-100"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -186,9 +191,9 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-700">
+          <p className="mt-6 text-center text-sm text-charcoal-700">
             Already have an account?{' '}
-            <Link href="/login" className="font-semibold text-maroon-800 hover:underline">
+            <Link href="/login" className="font-semibold text-plum-800 hover:underline">
               Sign in
             </Link>
           </p>

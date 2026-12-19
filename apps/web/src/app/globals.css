@@ -7,12 +7,53 @@
   --font-jakarta: 'Plus Jakarta Sans';
   --font-devanagari-serif: 'Noto Serif Devanagari';
   --font-devanagari-sans: 'Noto Sans Devanagari';
+
+  /* Default guest-safe semantic fallbacks (Royal Maroon) */
+  --hu-bg-canvas: #FAF5EE;
+  --hu-bg-surface: #FFFFFF;
+  --hu-bg-elevated: #FCFBF8;
+  --hu-bg-tint: #F3E9DA;
+  --hu-brand-primary: #5C1124;
+  --hu-brand-hover: #6F1428;
+  --hu-brand-deep: #420B19;
+  --hu-accent-gold: #C69749;
+  --hu-accent-gold-ink: #845D20;
+  --hu-text-primary: #24181B;
+  --hu-text-secondary: #4B3A3E;
+  --hu-text-muted: #766368;
+  --hu-border-subtle: #E8D8C0;
+  --hu-border-strong: #D4BF9E;
+  --hu-focus-ring: #8A1C33;
 }
 
 @layer base {
+  /* Platform V2.0 semantic tokens (isolated from published guest invitations) */
+  .hu-platform {
+    --hu-bg-canvas: #FAF7F2;
+    --hu-bg-surface: #FFFFFF;
+    --hu-bg-elevated: #FFFDFB;
+    --hu-bg-tint: #EADDE8;
+    --hu-brand-primary: #542B52;
+    --hu-brand-hover: #3E1D3C;
+    --hu-brand-deep: #271026;
+    --hu-accent-gold: #C49A52;
+    --hu-accent-gold-ink: #7A571A;
+    --hu-text-primary: #29242D;
+    --hu-text-secondary: #4E4554;
+    --hu-text-muted: #685E70;
+    --hu-border-subtle: #E4D8E2;
+    --hu-border-strong: #C9B5C7;
+    --hu-focus-ring: #542B52;
+  }
+
+  .hu-platform :where(a:any-link, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid var(--hu-focus-ring);
+    outline-offset: 2px;
+  }
+
   html {
-    background-color: #FAF5EE;
-    color: #24181B;
+    background-color: #FAF7F2;
+    color: #29242D;
     scroll-behavior: smooth;
     scroll-padding-top: 4.5rem;
     scroll-padding-bottom: 5rem;
@@ -20,8 +61,8 @@
 
   body {
     font-family: var(--font-jakarta), var(--font-devanagari-sans), system-ui, -apple-system, sans-serif;
-    background-color: #FAF5EE;
-    color: #24181B;
+    background-color: #FAF7F2;
+    color: #29242D;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -43,6 +84,16 @@
   select:user-invalid {
     border-color: #B91C1C;
   }
+}
+
+.hu-display-h1 {
+  font-size: clamp(2.125rem, 3.8vw + 1rem, 3.75rem);
+  line-height: 1.08;
+}
+
+.hu-display-h2 {
+  font-size: clamp(1.75rem, 2.2vw + 1rem, 2.5rem);
+  line-height: 1.15;
 }
 
 /* Native top-layer modal dialog scroll containment per modern-web-guidance */

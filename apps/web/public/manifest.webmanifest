@@ -4,8 +4,8 @@
   "description": "Every celebration, beautifully connected. Create digital invitations, manage guests, collect RSVPs, and coordinate events.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF5EE",
-  "theme_color": "#5C1124",
+  "background_color": "#FAF7F2",
+  "theme_color": "#542B52",
   "orientation": "portrait-primary",
   "icons": [
     {

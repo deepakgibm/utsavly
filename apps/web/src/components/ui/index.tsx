@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -23,13 +23,13 @@ export function Button({
 }: ButtonProps) {
   const variants: Record<string, string> = {
     primary:
-      'bg-maroon-800 text-ivory-50 hover:bg-maroon-700 active:bg-maroon-900 shadow-sm border border-maroon-800',
+      'bg-[var(--hu-brand-primary)] text-white hover:bg-[var(--hu-brand-hover)] active:bg-[var(--hu-brand-deep)] shadow-sm border border-[var(--hu-brand-primary)]',
     secondary:
-      'bg-gold-500 text-ink-900 hover:bg-gold-600 hover:text-white border border-gold-500 font-semibold',
+      'bg-[var(--hu-accent-gold)] text-[var(--hu-text-primary)] hover:bg-champagne-600 hover:text-white border border-[var(--hu-accent-gold)] font-semibold',
     outline:
-      'bg-white/90 text-maroon-800 border border-ivory-300 hover:bg-ivory-100',
+      'bg-white/95 text-[var(--hu-brand-primary)] border border-[var(--hu-border-strong)] hover:bg-[var(--hu-bg-tint)]/35',
     ghost:
-      'bg-transparent text-ink-700 hover:bg-ivory-200/70',
+      'bg-transparent text-[var(--hu-text-secondary)] hover:bg-[var(--hu-bg-tint)]/45',
     danger:
       'bg-red-700 text-white hover:bg-red-800 border border-red-700',
   };
@@ -62,7 +62,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-ivory-300/80 bg-white/95 shadow-card',
+        'rounded-2xl border border-[var(--hu-border-subtle)] bg-white/95 shadow-card',
         className,
       )}
       {...props}
@@ -77,17 +77,19 @@ export function Badge({
   className,
   children,
 }: {
-  variant?: 'default' | 'success' | 'warning' | 'danger' | 'gold' | 'maroon';
+  variant?: 'default' | 'success' | 'warning' | 'danger' | 'gold' | 'maroon' | 'plum' | 'champagne';
   className?: string;
   children: React.ReactNode;
 }) {
   const styles: Record<string, string> = {
-    default: 'bg-ivory-200 text-ink-700',
-    success: 'bg-emerald-100 text-emerald-800',
-    warning: 'bg-amber-100 text-amber-800',
-    danger: 'bg-red-100 text-red-800',
-    gold: 'bg-gold-100 text-gold-700 border border-gold-300',
+    default: 'bg-[var(--hu-bg-tint)]/55 text-[var(--hu-text-secondary)]',
+    success: 'bg-emerald-100 text-emerald-900 border border-emerald-200',
+    warning: 'bg-amber-100 text-amber-900 border border-amber-200',
+    danger: 'bg-red-100 text-red-900 border border-red-200',
+    gold: 'bg-champagne-100 text-champagne-700 border border-champagne-300',
+    champagne: 'bg-champagne-100 text-champagne-700 border border-champagne-300',
     maroon: 'bg-maroon-50 text-maroon-800 border border-maroon-100',
+    plum: 'bg-plum-50 text-plum-800 border border-plum-200',
   };
   return (
     <span
@@ -118,13 +120,13 @@ export function Input({ label, hint, error, id, className, ...props }: InputProp
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-ink-900">
+        <label htmlFor={inputId} className="text-sm font-medium text-[var(--hu-text-primary)]">
           {label}
-          {props.required && <span className="text-maroon-700 ml-0.5" aria-hidden="true">*</span>}
+          {props.required && <span className="ml-0.5 text-[var(--hu-brand-primary)]" aria-hidden="true">*</span>}
         </label>
       )}
       {hint && (
-        <span id={hintId} className="text-xs text-ink-500">
+        <span id={hintId} className="text-xs text-[var(--hu-text-muted)]">
           {hint}
         </span>
       )}
@@ -133,7 +135,7 @@ export function Input({ label, hint, error, id, className, ...props }: InputProp
         aria-invalid={error ? 'true' : undefined}
         aria-describedby={describedBy}
         className={cn(
-          'min-h-[46px] w-full rounded-xl border border-ivory-300 bg-white px-3.5 py-2.5 text-ink-900 placeholder:text-ink-500/70 transition-colors focus:border-maroon-700',
+          'min-h-[46px] w-full rounded-xl border border-[var(--hu-border-subtle)] bg-white px-3.5 py-2.5 text-[var(--hu-text-primary)] placeholder:text-[var(--hu-text-muted)]/75 transition-colors focus:border-[var(--hu-brand-primary)]',
           error && 'border-red-600',
           className,
         )}
@@ -159,7 +161,7 @@ export function Textarea({ label, error, id, className, ...props }: TextareaProp
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <label htmlFor={inputId} className="text-sm font-medium text-ink-900">
+        <label htmlFor={inputId} className="text-sm font-medium text-[var(--hu-text-primary)]">
           {label}
         </label>
       )}
@@ -167,7 +169,7 @@ export function Textarea({ label, error, id, className, ...props }: TextareaProp
         id={inputId}
         aria-invalid={error ? 'true' : undefined}
         className={cn(
-          'min-h-[100px] w-full rounded-xl border border-ivory-300 bg-white px-3.5 py-2.5 text-ink-900 placeholder:text-ink-500/70 focus:border-maroon-700',
+          'min-h-[100px] w-full rounded-xl border border-[var(--hu-border-subtle)] bg-white px-3.5 py-2.5 text-[var(--hu-text-primary)] placeholder:text-[var(--hu-text-muted)]/75 focus:border-[var(--hu-brand-primary)]',
           error && 'border-red-600',
           className,
         )}
@@ -175,6 +177,108 @@ export function Textarea({ label, error, id, className, ...props }: TextareaProp
       />
       {error && <span role="alert" className="text-xs font-medium text-red-700">{error}</span>}
     </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  className,
+}: {
+  icon?: React.ReactNode;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--hu-border-strong)] bg-[var(--hu-bg-canvas)]/70 px-6 py-10 text-center',
+        className,
+      )}
+    >
+      {icon && (
+        <div className="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--hu-bg-tint)]/60 text-[var(--hu-brand-primary)]">
+          {icon}
+        </div>
+      )}
+      <h3 className="font-serif text-xl font-semibold text-[var(--hu-brand-deep)]">{title}</h3>
+      <p className="mt-1.5 max-w-md text-sm leading-relaxed text-[var(--hu-text-secondary)]">
+        {description}
+      </p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function StateBanner({
+  tone = 'info',
+  title,
+  description,
+  action,
+  className,
+}: {
+  tone?: 'info' | 'success' | 'warning' | 'error';
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  const toneClasses = {
+    info: 'border-plum-200 bg-plum-50/80 text-plum-900',
+    success: 'border-emerald-200 bg-emerald-50 text-emerald-950',
+    warning: 'border-amber-200 bg-amber-50 text-amber-950',
+    error: 'border-red-200 bg-red-50 text-red-950',
+  };
+  const Icon =
+    tone === 'success'
+      ? CheckCircle2
+      : tone === 'warning'
+        ? AlertTriangle
+        : tone === 'error'
+          ? AlertCircle
+          : Info;
+
+  return (
+    <div
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={cn(
+        'flex flex-wrap items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm',
+        toneClasses[tone],
+        className,
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+        <div>
+          <p className="font-semibold">{title}</p>
+          {description && <p className="mt-0.5 text-xs opacity-90">{description}</p>}
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+export function SkeletonCard({ lines = 3, className }: { lines?: number; className?: string }) {
+  return (
+    <Card className={cn('p-6', className)} aria-busy="true" aria-label="Loading content">
+      <div className="space-y-3 animate-pulse">
+        <div className="h-5 w-1/3 rounded-lg bg-[var(--hu-bg-tint)]/65" />
+        {Array.from({ length: lines }).map((_, idx) => (
+          <div
+            key={idx}
+            className={cn(
+              'h-3.5 rounded-lg bg-[var(--hu-bg-tint)]/45',
+              idx === lines - 1 ? 'w-3/5' : 'w-full',
+            )}
+          />
+        ))}
+      </div>
+    </Card>
   );
 }
 
@@ -220,19 +324,19 @@ export function ModalDialog({
         onClose();
       }}
       className={cn(
-        'w-[calc(100%-2rem)] rounded-2xl border border-ivory-300 bg-ivory-50 p-0 text-ink-900 shadow-2xl',
+        'w-[calc(100%-2rem)] rounded-2xl border border-[var(--hu-border-subtle)] bg-[var(--hu-bg-canvas)] p-0 text-[var(--hu-text-primary)] shadow-2xl',
         maxWidthClass,
       )}
     >
-      <div className="flex items-center justify-between border-b border-ivory-200 px-6 py-4">
-        <h1 id={titleId} className="font-serif text-2xl font-semibold text-maroon-900">
+      <div className="flex items-center justify-between border-b border-[var(--hu-border-subtle)] px-6 py-4">
+        <h1 id={titleId} className="font-serif text-2xl font-semibold text-[var(--hu-brand-deep)]">
           {title}
         </h1>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-700 hover:bg-ivory-200"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--hu-text-secondary)] hover:bg-[var(--hu-bg-tint)]/45"
         >
           <X className="h-5 w-5" />
         </button>

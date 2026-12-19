@@ -239,9 +239,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
   if (authLoading || !user) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-ivory-100 px-4 text-center">
+      <div className="hu-platform flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas-100 px-4 text-center">
         <BrandLogo variant="icon" surface="light" />
-        <p className="font-serif text-xl text-maroon-800">Loading your {APP_BRAND.name} workspace...</p>
+        <p className="font-serif text-xl text-plum-900">Loading your {APP_BRAND.name} workspace...</p>
       </div>
     );
   }
@@ -268,10 +268,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         {/* Workspace Switcher (V2 Phase 4) */}
         {v2Flags['v2.agencyWorkspace'] && (
-          <div className="mt-4 rounded-2xl border border-gold-300/70 bg-white p-3 shadow-sm">
+          <div className="mt-4 rounded-2xl border border-champagne-300 bg-canvas-100/70 p-3 shadow-sm">
             <label
               htmlFor="workspace-switcher"
-              className="text-[11px] font-semibold uppercase tracking-wider text-maroon-800"
+              className="text-[11px] font-semibold uppercase tracking-wider text-plum-900"
             >
               Workspace Mode
             </label>
@@ -280,7 +280,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 id="workspace-switcher"
                 value={activeOrg?.id || ''}
                 onChange={(e) => setActiveOrgId(e.target.value || null)}
-                className="min-h-[38px] w-full appearance-none rounded-xl border border-ivory-200 bg-ivory-50 py-1.5 pl-3 pr-8 text-xs font-semibold text-maroon-900"
+                className="min-h-[38px] w-full appearance-none rounded-xl border border-canvas-300 bg-white py-1.5 pl-3 pr-8 text-xs font-semibold text-plum-900"
               >
                 <option value="">Personal Celebrations</option>
                 {organizations.map((org) => (
@@ -289,7 +289,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal-500" />
             </div>
             {pendingOrgInvites.length > 0 && (
               <Link
@@ -304,8 +304,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Event Switcher */}
-        <div className="mt-5 rounded-2xl border border-ivory-300 bg-white p-3 shadow-sm">
-          <label htmlFor="event-switcher" className="text-[11px] font-semibold uppercase tracking-wider text-gold-700">
+        <div className="mt-4 rounded-2xl border border-canvas-300 bg-canvas-100/70 p-3 shadow-sm">
+          <label htmlFor="event-switcher" className="text-[11px] font-semibold uppercase tracking-wider text-champagne-700">
             Active Celebration
           </label>
           {events.length > 0 ? (
@@ -314,7 +314,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 id="event-switcher"
                 value={activeEvent?.id || ''}
                 onChange={(e) => setActiveEventId(e.target.value)}
-                className="min-h-[40px] w-full appearance-none rounded-xl border border-ivory-200 bg-ivory-50 py-1.5 pl-3 pr-8 text-sm font-semibold text-maroon-900"
+                className="min-h-[40px] w-full appearance-none rounded-xl border border-canvas-300 bg-white py-1.5 pl-3 pr-8 text-sm font-semibold text-plum-900"
               >
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id}>
@@ -322,15 +322,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-500" />
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal-500" />
             </div>
           ) : (
-            <p className="mt-1 text-xs text-ink-500">No events yet</p>
+            <p className="mt-1 text-xs text-charcoal-500">No events created yet</p>
           )}
           <Link
             href="/dashboard/events/new"
             onClick={() => setDrawerOpen(false)}
-            className="mt-2.5 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-maroon-800 px-3 text-xs font-semibold text-white hover:bg-maroon-700"
+            className="mt-2.5 inline-flex min-h-[36px] w-full items-center justify-center gap-1.5 rounded-xl bg-plum-800 px-3 text-xs font-semibold text-white hover:bg-plum-900"
           >
             <Plus className="h-3.5 w-3.5" /> New Event Wizard
           </Link>
@@ -393,8 +393,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 aria-current={active ? 'page' : undefined}
                 className={`flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-maroon-800 text-white shadow-sm'
-                    : 'text-ink-700 hover:bg-ivory-200/80 hover:text-maroon-900'
+                    ? 'bg-plum-800 text-white shadow-sm'
+                    : 'text-charcoal-700 hover:bg-mauve-100 hover:text-plum-900'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -405,7 +405,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
           {agencyNavItems.length > 0 && (
             <div className="pt-3">
-              <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-gold-700">
+              <p className="px-3.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-champagne-700">
                 Agency Workspace
               </p>
               <div className="space-y-1">
@@ -423,8 +423,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                       aria-current={active ? 'page' : undefined}
                       className={`flex min-h-[40px] items-center gap-3 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
                         active
-                          ? 'bg-gold-600 text-white shadow-sm'
-                          : 'text-ink-700 hover:bg-ivory-200/80 hover:text-maroon-900'
+                          ? 'bg-plum-700 text-white shadow-sm'
+                          : 'text-charcoal-700 hover:bg-mauve-100 hover:text-plum-900'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -440,7 +440,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/admin"
               onClick={() => setDrawerOpen(false)}
-              className="mt-3 flex min-h-[42px] items-center gap-3 rounded-xl border border-gold-300 bg-gold-100/70 px-3.5 py-2 text-sm font-semibold text-maroon-900"
+              className="mt-3 flex min-h-[42px] items-center gap-3 rounded-xl border border-champagne-300 bg-champagne-100/80 px-3.5 py-2 text-sm font-semibold text-plum-900"
             >
               <ShieldAlert className="h-4 w-4 shrink-0" />
               <span>Admin Console</span>
@@ -449,7 +449,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      <div className="border-t border-ivory-300 pt-4">
+      <div className="border-t border-canvas-300 pt-4">
         <div className="flex items-center gap-3 px-2">
           {user.profileImage ? (
             <img
@@ -458,25 +458,25 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               width={36}
               height={36}
               referrerPolicy="no-referrer"
-              className="h-9 w-9 shrink-0 rounded-full border border-ivory-300 object-cover"
+              className="h-9 w-9 shrink-0 rounded-full border border-canvas-300 object-cover"
             />
           ) : (
             <div
               aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon-100 text-sm font-semibold text-maroon-900"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-plum-100 text-sm font-semibold text-plum-900"
             >
               {(user.fullName || user.email || 'U').trim().charAt(0).toUpperCase()}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-maroon-900">{user.fullName}</p>
-            <p className="truncate text-xs text-ink-500">{user.email}</p>
+            <p className="truncate text-sm font-semibold text-plum-900">{user.fullName}</p>
+            <p className="truncate text-xs text-charcoal-500">{user.email}</p>
           </div>
         </div>
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2 w-full justify-start text-ink-700"
+          className="mt-2 w-full justify-start text-charcoal-700"
           onClick={async () => {
             await logout();
             router.push('/login');
@@ -509,9 +509,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         },
       }}
     >
-      <div className="flex min-h-screen bg-ivory-100">
+      <div className="hu-platform flex min-h-screen bg-canvas-100 text-charcoal-900">
         {/* Desktop Sidebar */}
-        <aside className="hidden w-72 shrink-0 border-r border-ivory-300 bg-ivory-50 lg:block">
+        <aside className="hidden w-72 shrink-0 border-r border-canvas-300 bg-white lg:block">
           <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
         </aside>
 
@@ -519,16 +519,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         {drawerOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-ink-900/50"
+              className="fixed inset-0 bg-charcoal-900/50"
               onClick={() => setDrawerOpen(false)}
             />
-            <aside className="relative z-10 w-72 max-w-[85vw] overflow-y-auto bg-ivory-50 shadow-2xl">
+            <aside className="relative z-10 w-72 max-w-[85vw] overflow-y-auto bg-white shadow-2xl">
               <div className="flex justify-end p-2">
                 <button
                   type="button"
                   aria-label="Close navigation"
                   onClick={() => setDrawerOpen(false)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-charcoal-700"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -540,22 +540,22 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile Top Bar */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-ivory-300 bg-ivory-50/95 px-4 py-3 backdrop-blur lg:hidden">
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-canvas-300 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
             <button
               type="button"
               aria-label="Open menu"
               onClick={() => setDrawerOpen(true)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-ivory-300 text-maroon-900"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-canvas-300 text-plum-900"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <span className="truncate font-serif text-xl font-bold text-maroon-900">
+            <span className="truncate font-serif text-xl font-bold text-plum-900">
               {activeEvent ? activeEvent.title : APP_BRAND.name}
             </span>
             <Link
               href="/dashboard/events/new"
               aria-label="New event"
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-maroon-800 text-white"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-plum-800 text-white"
             >
               <Plus className="h-5 w-5" />
             </Link>

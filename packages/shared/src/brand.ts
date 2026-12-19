@@ -8,12 +8,12 @@ export const APP_BRAND = {
   description:
     'Create elegant digital invitations, manage your guest households, collect RSVPs, and coordinate every celebration in one place.',
   colors: {
-    primary: '#5C1124', // Deep Royal Maroon
-    primaryDark: '#3A0915',
-    gold: '#C69749', // Antique Gold
-    goldLight: '#ECCB82',
-    ivory: '#FAF5EE', // Warm Ivory
-    champagne: '#F3E7D3',
+    primary: '#542B52', // Royal Plum
+    primaryDark: '#351833',
+    gold: '#C49A52', // Champagne Gold
+    goldLight: '#E5CE9E',
+    ivory: '#FAF7F2', // Warm Ivory
+    champagne: '#EADDE8', // Soft Mauve
   },
   assets: {
     icon: '/icons/hamara-utsav-icon.svg',

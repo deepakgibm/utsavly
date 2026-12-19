@@ -15,7 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { SubscriptionPlanCode, SubscriptionPlanDefinition } from '@utsavly/shared';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, SkeletonCard } from '@/components/ui';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import {
@@ -160,11 +160,7 @@ export function SubscriptionUsageCard() {
   };
 
   if (loading) {
-    return (
-      <Card className="p-6">
-        <div className="h-32 animate-pulse rounded-xl bg-ivory-100" />
-      </Card>
-    );
+    return <SkeletonCard lines={3} />;
   }
 
   if (!summary) {
@@ -185,8 +181,8 @@ export function SubscriptionUsageCard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <Crown className="h-5 w-5 text-maroon-700" />
-            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+            <Crown className="h-5 w-5 text-plum-800" />
+            <h2 className="font-serif text-2xl font-semibold text-plum-900">
               Subscription &amp; Plan Usage
             </h2>
             <Badge variant={summary.isExpired ? 'warning' : 'success'}>

@@ -11,13 +11,12 @@ import { BrandLogo } from '@/components/BrandLogo';
 import { usePwaInstall } from '@/components/providers';
 import { Button } from '@/components/ui';
 
-const NAV_LINKS = [
+const PRIMARY_NAV_LINKS = [
   { href: '/features', label: 'Features' },
+  { href: '/event-types', label: 'Event Types' },
   { href: '/templates', label: 'Templates' },
   { href: '/how-it-works', label: 'How It Works' },
   { href: '/pricing', label: 'Pricing' },
-  { href: '/about', label: 'About' },
-  { href: '/contact', label: 'Contact' },
 ];
 
 export function SiteHeader() {
@@ -28,22 +27,28 @@ export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const visibleLinks = [
-    ...NAV_LINKS.slice(0, 3),
+    ...PRIMARY_NAV_LINKS.slice(0, 4),
     ...(v2Flags['v2.budgetCalculator']
       ? [{ href: '/budget-calculator', label: 'Budget Calculator' }]
       : []),
-    ...(v2Flags['v2.marketplace'] ? [{ href: '/marketplace', label: 'Marketplace' }] : []),
-    ...NAV_LINKS.slice(3),
+    ...(v2Flags['v2.marketplace'] ? [{ href: '/marketplace', label: 'Vendors' }] : []),
+    ...PRIMARY_NAV_LINKS.slice(4),
+  ];
+
+  const drawerLinks = [
+    ...visibleLinks,
+    { href: '/about', label: 'About' },
+    { href: '/contact', label: 'Contact' },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ivory-300/80 bg-ivory-50/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <Link href="/" className="flex items-center text-maroon-900">
+    <header className="hu-platform sticky top-0 z-40 border-b border-canvas-300/90 bg-canvas-100/95 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center text-plum-900">
           <BrandLogo variant="horizontal" surface="light" showTagline />
         </Link>
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-0.5 xl:flex">
           {visibleLinks.map((item) => {
             const active = pathname === item.href;
             return (
@@ -51,10 +56,10 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+                className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? 'bg-maroon-50 text-maroon-800'
-                    : 'text-ink-700 hover:bg-ivory-200/70 hover:text-maroon-900'
+                    ? 'bg-plum-100 text-plum-900'
+                    : 'text-charcoal-700 hover:bg-mauve-200/70 hover:text-plum-900'
                 }`}
               >
                 {item.label}
@@ -63,16 +68,16 @@ export function SiteHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2.5 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
           {canInstall && (
-            <Button variant="outline" size="sm" onClick={promptInstall}>
+            <Button variant="outline" size="sm" onClick={promptInstall} className="whitespace-nowrap">
               <Download className="h-4 w-4" /> Install App
             </Button>
           )}
           {user ? (
             <Link
               href={user.role === 'ADMIN' ? '/admin' : '/dashboard'}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-maroon-800 px-5 py-2 text-sm font-medium text-ivory-50 hover:bg-maroon-700"
+              className="inline-flex min-h-[42px] items-center gap-2 whitespace-nowrap rounded-xl bg-plum-800 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-plum-900"
             >
               <Sparkles className="h-4 w-4" />
               {user.role === 'ADMIN' ? 'Admin Console' : 'Host Dashboard'}
@@ -81,15 +86,15 @@ export function SiteHeader() {
             <>
               <Link
                 href="/login"
-                className="inline-flex min-h-[42px] items-center rounded-xl px-4 py-2 text-sm font-medium text-maroon-800 hover:bg-ivory-200"
+                className="inline-flex min-h-[42px] items-center whitespace-nowrap rounded-xl px-3.5 py-2 text-sm font-medium text-plum-900 transition-colors hover:bg-mauve-200/70"
               >
                 Sign In
               </Link>
               <Link
                 href="/register"
-                className="inline-flex min-h-[42px] items-center rounded-xl bg-maroon-800 px-5 py-2 text-sm font-medium text-ivory-50 shadow-sm hover:bg-maroon-700"
+                className="inline-flex min-h-[42px] items-center whitespace-nowrap rounded-xl bg-plum-800 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-plum-900"
               >
-                Create Invitation
+                Start Planning
               </Link>
             </>
           )}
@@ -97,7 +102,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-ivory-300 text-maroon-900 lg:hidden"
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-canvas-300 bg-white text-plum-900 xl:hidden"
           aria-expanded={mobileOpen}
           aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           onClick={() => setMobileOpen((v) => !v)}
@@ -109,45 +114,65 @@ export function SiteHeader() {
       {mobileOpen && (
         <nav
           aria-label="Mobile Navigation"
-          className="border-t border-ivory-200 bg-ivory-50 px-4 pb-5 pt-3 lg:hidden"
+          className="border-t border-canvas-300 bg-canvas-100 px-4 pb-5 pt-3 xl:hidden"
         >
           <ul className="space-y-1">
-            {NAV_LINKS.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="block rounded-xl px-3.5 py-3 text-base font-medium text-ink-900 hover:bg-ivory-200"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
+            {drawerLinks.map((item) => {
+              const active = pathname === item.href;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => setMobileOpen(false)}
+                    className={`block rounded-xl px-3.5 py-3 text-base font-medium transition-colors ${
+                      active
+                        ? 'bg-plum-100 text-plum-900'
+                        : 'text-charcoal-900 hover:bg-mauve-200/70'
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-          <div className="mt-4 flex flex-col gap-2.5 border-t border-ivory-200 pt-4">
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-canvas-300 pt-4">
+            {canInstall && (
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => {
+                  setMobileOpen(false);
+                  promptInstall();
+                }}
+              >
+                <Download className="h-4 w-4" /> Install App
+              </Button>
+            )}
             {user ? (
               <Link
-                href="/dashboard"
+                href={user.role === 'ADMIN' ? '/admin' : '/dashboard'}
                 onClick={() => setMobileOpen(false)}
-                className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-medium text-white"
+                className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-plum-800 px-4 py-2.5 text-sm font-medium text-white"
               >
-                Open Dashboard
+                {user.role === 'ADMIN' ? 'Admin Console' : 'Open Dashboard'}
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-ivory-300 bg-white px-4 py-2.5 text-sm font-medium text-maroon-900"
+                  className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-canvas-300 bg-white px-4 py-2.5 text-sm font-medium text-plum-900"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-maroon-800 px-4 py-2.5 text-sm font-medium text-white"
+                  className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-plum-800 px-4 py-2.5 text-sm font-medium text-white"
                 >
-                  Create Your Invitation
+                  Start Planning
                 </Link>
               </>
             )}
@@ -159,49 +184,61 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const v2Flags = useV2FeatureFlags();
+
   return (
-    <footer className="border-t border-ivory-300 bg-maroon-900 text-ivory-100">
+    <footer className="hu-platform border-t border-plum-800 bg-plum-950 text-canvas-100">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
         <div>
           <BrandLogo variant="compact" surface="dark" />
-          <p className="mt-3 text-sm leading-relaxed text-ivory-200/80">
-            Every celebration, beautifully connected. Modern Indian digital invitations, household RSVPs, and collaborative planning.
+          <p className="mt-3 text-sm leading-relaxed text-mauve-200/90">
+            Every celebration, perfectly planned. Inclusive digital invitations, household RSVPs,
+            schedules, and collaborative event planning in one calm workspace.
           </p>
         </div>
 
         <div>
-          <h2 className="font-serif text-lg font-semibold text-gold-300">Platform</h2>
-          <ul className="mt-3 space-y-2 text-sm text-ivory-200/85">
+          <h2 className="font-serif text-lg font-semibold text-champagne-300">Platform</h2>
+          <ul className="mt-3 space-y-2 text-sm text-mauve-200/90">
             <li><Link href="/features" className="hover:text-white">Features</Link></li>
+            <li><Link href="/event-types" className="hover:text-white">Event Types</Link></li>
             <li><Link href="/templates" className="hover:text-white">Invitation Templates</Link></li>
-            <li><Link href="/how-it-works" className="hover:text-white">How It Works</Link></li>
-            <li><Link href="/pricing" className="hover:text-white">Plans &amp; Limits</Link></li>
+            <li><Link href="/preview" className="hover:text-white">Personalized Preview</Link></li>
+            <li><Link href="/demo" className="hover:text-white">Interactive Demo</Link></li>
+            <li><Link href="/pricing" className="hover:text-white">Plans &amp; Pricing</Link></li>
+            {v2Flags['v2.budgetCalculator'] && (
+              <li><Link href="/budget-calculator" className="hover:text-white">Budget Calculator</Link></li>
+            )}
+            {v2Flags['v2.marketplace'] && (
+              <li><Link href="/marketplace" className="hover:text-white">Service Providers</Link></li>
+            )}
           </ul>
         </div>
 
         <div>
-          <h2 className="font-serif text-lg font-semibold text-gold-300">Celebrations</h2>
-          <ul className="mt-3 space-y-2 text-sm text-ivory-200/85">
-            <li>Indian Weddings &amp; Multi-Function</li>
-            <li>Birthdays &amp; Milestone Anniversaries</li>
-            <li>Engagements &amp; Godh Bharai</li>
-            <li>Griha Pravesh &amp; Corporate Galas</li>
+          <h2 className="font-serif text-lg font-semibold text-champagne-300">Celebrations &amp; Solutions</h2>
+          <ul className="mt-3 space-y-2 text-sm text-mauve-200/90">
+            <li><Link href="/solutions/digital-wedding-invitations" className="hover:text-white">Digital Wedding Invitations</Link></li>
+            <li><Link href="/solutions/wedding-rsvp-management" className="hover:text-white">Wedding RSVP Management</Link></li>
+            <li><Link href="/solutions/wedding-guest-management" className="hover:text-white">Guest List Management</Link></li>
+            <li><Link href="/event-types#milestones" className="hover:text-white">Birthdays &amp; Anniversaries</Link></li>
           </ul>
         </div>
 
         <div>
-          <h2 className="font-serif text-lg font-semibold text-gold-300">Company</h2>
-          <ul className="mt-3 space-y-2 text-sm text-ivory-200/85">
+          <h2 className="font-serif text-lg font-semibold text-champagne-300">Company &amp; Legal</h2>
+          <ul className="mt-3 space-y-2 text-sm text-mauve-200/90">
             <li><Link href="/about" className="hover:text-white">About {APP_BRAND.name}</Link></li>
-            <li><Link href="/contact" className="hover:text-white">Contact Support</Link></li>
-            <li><Link href="/login" className="hover:text-white">Host Sign In</Link></li>
-            <li><Link href="/register" className="hover:text-white">Start Free</Link></li>
+            <li><Link href="/partners" className="hover:text-white">Become a Partner</Link></li>
+            <li><Link href="/contact" className="hover:text-white">Contact &amp; Support</Link></li>
+            <li><Link href="/privacy" className="hover:text-white">Privacy Policy</Link></li>
+            <li><Link href="/terms" className="hover:text-white">Terms of Service</Link></li>
           </ul>
         </div>
       </div>
 
-      <div className="border-t border-maroon-800 px-4 py-5 text-center text-xs text-ivory-200/70">
-        © {new Date().getFullYear()} {APP_BRAND.name}. {APP_BRAND.tagline}.
+      <div className="border-t border-plum-900 px-4 py-5 text-center text-xs text-mauve-200/80">
+        © {new Date().getFullYear()} {APP_BRAND.name}. Every celebration, perfectly planned.
       </div>
     </footer>
   );

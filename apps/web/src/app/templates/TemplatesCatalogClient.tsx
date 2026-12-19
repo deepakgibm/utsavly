@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import {
   getRamMandirThemePalette,
   getStandardThemePalette,
@@ -11,9 +10,10 @@ import {
   STANDARD_THEME_SUBTITLE,
 } from '@utsavly/shared';
 import { Eye, Sparkles } from 'lucide-react';
-import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { ActionLink, MarketingPageShell, PageContainer, PageSection } from '@/components/marketing/MarketingPrimitives';
 import { InvitationRenderer } from '@/components/themes/InvitationRenderer';
 import { Badge, Button, ModalDialog } from '@/components/ui';
+import { trackConversionEvent } from '@/lib/analytics';
 
 const TEMPLATES_CATALOG = [
   {
@@ -56,51 +56,87 @@ const TEMPLATES_CATALOG = [
 ];
 
 export function TemplatesCatalogClient() {
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | 'TRADITIONAL ARCHITECTURAL' | 'SIGNATURE EDITION'>('ALL');
   const [previewThemeSlug, setPreviewThemeSlug] = useState<string | null>(null);
+  const filteredCatalog =
+    selectedCategory === 'ALL'
+      ? TEMPLATES_CATALOG
+      : TEMPLATES_CATALOG.filter((t) => t.category === selectedCategory);
   const activePreviewTheme =
     TEMPLATES_CATALOG.find((t) => t.slug === previewThemeSlug) ?? TEMPLATES_CATALOG[0];
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-14 sm:px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-700">
-            Curated Indian Wedding Templates
+    <MarketingPageShell>
+      <PageSection surface="canvas">
+        <PageContainer>
+          <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-champagne-700">
+            Supported Invitation Gallery
           </p>
-          <h1 className="mt-2 font-serif text-4xl font-semibold text-maroon-900 sm:text-5xl">
-            Ram Mandir – Ayodhya &amp; Signature Designs
+          <h1 className="hu-display-h1 mt-2 font-serif font-semibold text-plum-950">
+            Curated &amp; Signature Invitation Designs
           </h1>
-          <p className="mt-4 text-base text-ink-700">
-            Begin with our featured Ram Mandir – Ayodhya royal temple architecture or choose the classic Emerald &amp; Ivory Signature Marble &amp; Gold edition. Every invitation supports full customization, live preview, and personalized household links.
+          <p className="mt-4 text-base text-charcoal-700">
+            Preview our featured Ram Mandir – Ayodhya architecture edition or the classic Emerald
+            &amp; Ivory Signature Marble &amp; Gold design. Every invitation supports full wording
+            customization, optional cultural elements, and personalized household links.
           </p>
+
+          <div
+            role="group"
+            aria-label="Filter invitation templates by category"
+            className="mt-6 flex flex-wrap items-center justify-center gap-2"
+          >
+            {[
+              { id: 'ALL', label: 'All Supported Designs' },
+              { id: 'TRADITIONAL ARCHITECTURAL', label: 'Architectural & Heritage' },
+              { id: 'SIGNATURE EDITION', label: 'Signature Classic' },
+            ].map((cat) => {
+              const active = selectedCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setSelectedCategory(cat.id as typeof selectedCategory)}
+                  className={`min-h-[38px] rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-plum-800 text-white'
+                      : 'border border-canvas-300 bg-white text-charcoal-700 hover:bg-mauve-100'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="mt-10 grid gap-8">
-          {TEMPLATES_CATALOG.map((themeItem) => (
+          {filteredCatalog.map((themeItem) => (
             <article
               key={themeItem.slug}
               data-testid={`template-card-${themeItem.slug}`}
-              className="grid overflow-hidden rounded-3xl border border-ivory-300 bg-white shadow-card md:grid-cols-12"
+              className="grid overflow-hidden rounded-3xl border border-canvas-300 bg-white shadow-card md:grid-cols-12"
             >
-              <div className="relative min-h-[280px] bg-ivory-100 md:col-span-6">
+              <div className="relative min-h-[280px] bg-canvas-200 md:col-span-6">
                 <img
                   src={themeItem.previewImageUrl}
                   alt={`${themeItem.name} invitation preview`}
                   className="h-full w-full object-cover"
                 />
-                <span className="absolute left-4 top-4 rounded-full bg-[#7C2923] px-3.5 py-1 text-xs font-semibold text-[#F9F3E7] shadow">
+                <span className="absolute left-4 top-4 rounded-full bg-plum-900 px-3.5 py-1 text-xs font-semibold text-canvas-100 shadow">
                   {themeItem.badgeLabel}
                 </span>
               </div>
 
               <div className="flex flex-col justify-between p-7 md:col-span-6">
                 <div>
-                  <Badge variant="gold">{themeItem.category}</Badge>
-                  <h2 className="mt-3 font-serif text-3xl font-semibold text-maroon-900">
+                  <Badge variant="plum">{themeItem.category}</Badge>
+                  <h2 className="mt-3 font-serif text-3xl font-semibold text-plum-900">
                     {themeItem.name}
                   </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-ink-700">
+                  <p className="mt-3 text-sm leading-relaxed text-charcoal-700">
                     {themeItem.description}
                   </p>
 
@@ -108,7 +144,7 @@ export function TemplatesCatalogClient() {
                     {themeItem.swatches.map((sw) => (
                       <span
                         key={sw.label}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-ivory-300 bg-ivory-50 px-2.5 py-1 text-xs font-medium text-ink-800"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-canvas-300 bg-canvas-100 px-2.5 py-1 text-xs font-medium text-charcoal-700"
                       >
                         <span
                           aria-hidden="true"
@@ -121,26 +157,32 @@ export function TemplatesCatalogClient() {
                   </div>
                 </div>
 
-                <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-ivory-200 pt-5">
+                <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-canvas-200 pt-5">
                   <Button
                     variant="outline"
-                    onClick={() => setPreviewThemeSlug(themeItem.slug)}
+                    onClick={() => {
+                      setPreviewThemeSlug(themeItem.slug);
+                      trackConversionEvent('gallery_engagement', {
+                        theme_slug: themeItem.slug,
+                      });
+                    }}
                     className="flex-1"
                   >
                     <Eye className="h-4 w-4" /> Live Preview
                   </Button>
-                  <Link
-                    href="/register"
-                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-maroon-800 px-4 text-sm font-medium text-white hover:bg-maroon-900"
-                  >
+                  <ActionLink href="/preview" variant="outline" size="md" className="flex-1">
+                    Personalize Names
+                  </ActionLink>
+                  <ActionLink href="/register" variant="primary" size="md" className="flex-1">
                     <Sparkles className="h-4 w-4" /> Use This Design
-                  </Link>
+                  </ActionLink>
                 </div>
               </div>
             </article>
           ))}
-        </div>
-      </main>
+          </div>
+        </PageContainer>
+      </PageSection>
 
       <ModalDialog
         open={Boolean(previewThemeSlug)}
@@ -199,8 +241,6 @@ export function TemplatesCatalogClient() {
           />
         </div>
       </ModalDialog>
-
-      <SiteFooter />
-    </div>
+    </MarketingPageShell>
   );
 }

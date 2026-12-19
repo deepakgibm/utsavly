@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { ArrowLeft, MessageCircle, Sparkles } from 'lucide-react';
+import { trackConversionEvent } from '@/lib/analytics';
 import {
   getRamMandirThemePalette,
   getStandardThemePalette,
@@ -353,6 +354,10 @@ export function DemoInviteClient() {
       respondedAt: new Date().toISOString(),
       functionRsvps: payload.functionRsvps,
     });
+    trackConversionEvent('demo_interaction', {
+      action: 'rsvp_submitted',
+      theme_slug: demoThemeSlug,
+    });
   };
 
   const handleDemoGift = (
@@ -408,12 +413,21 @@ export function DemoInviteClient() {
   return (
     <main id="main-content">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ivory-300 bg-white px-4 py-2.5 text-xs text-ink-700 sm:px-6">
-        <Link
-          href="/"
-          className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-maroon-800 hover:underline"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Hamara Utsav
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/"
+            className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-maroon-800 hover:underline"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" /> Back to Hamara Utsav
+          </Link>
+          <Link
+            href="/preview"
+            onClick={() => trackConversionEvent('cta_click', { cta_name: 'demo_to_preview' })}
+            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-plum-800 px-3 font-semibold text-white hover:bg-plum-900"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Personalize With Your Names
+          </Link>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-ink-600">
             <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
@@ -422,7 +436,13 @@ export function DemoInviteClient() {
           <div className="inline-flex rounded-lg border border-ivory-300 bg-ivory-50 p-0.5">
             <button
               type="button"
-              onClick={() => setDemoThemeSlug(RAM_MANDIR_THEME_SLUG)}
+              onClick={() => {
+                setDemoThemeSlug(RAM_MANDIR_THEME_SLUG);
+                trackConversionEvent('demo_interaction', {
+                  action: 'theme_switched',
+                  theme_slug: RAM_MANDIR_THEME_SLUG,
+                });
+              }}
               aria-pressed={demoThemeSlug === RAM_MANDIR_THEME_SLUG}
               className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 demoThemeSlug === RAM_MANDIR_THEME_SLUG
@@ -434,7 +454,13 @@ export function DemoInviteClient() {
             </button>
             <button
               type="button"
-              onClick={() => setDemoThemeSlug(STANDARD_THEME_SLUG)}
+              onClick={() => {
+                setDemoThemeSlug(STANDARD_THEME_SLUG);
+                trackConversionEvent('demo_interaction', {
+                  action: 'theme_switched',
+                  theme_slug: STANDARD_THEME_SLUG,
+                });
+              }}
               aria-pressed={demoThemeSlug === STANDARD_THEME_SLUG}
               className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors ${
                 demoThemeSlug === STANDARD_THEME_SLUG

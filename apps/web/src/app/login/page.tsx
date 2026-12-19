@@ -125,12 +125,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="hu-platform flex min-h-screen flex-col bg-canvas-100 text-charcoal-900">
       <SiteHeader />
       <main id="main-content" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-        <div className="rounded-2xl border border-ivory-300 bg-white p-6 shadow-soft sm:p-8">
-          <h1 className="font-serif text-3xl font-semibold text-maroon-900">Welcome back</h1>
-          <p className="mt-1 text-sm text-ink-700">
+        <div className="rounded-2xl border border-canvas-300 bg-white p-6 shadow-soft sm:p-8">
+          <h1 className="font-serif text-3xl font-semibold text-plum-950">Welcome back</h1>
+          <p className="mt-1 text-sm text-charcoal-700">
             Sign in to manage your invitations, guests, and celebrations.
           </p>
 
@@ -179,8 +179,8 @@ export default function LoginPage() {
             />
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="login-password" className="text-sm font-medium text-ink-900">
-                Password <span className="text-maroon-700" aria-hidden="true">*</span>
+              <label htmlFor="login-password" className="text-sm font-medium text-charcoal-900">
+                Password <span className="text-plum-800" aria-hidden="true">*</span>
               </label>
               <div className="relative">
                 <input
@@ -191,14 +191,14 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-[46px] w-full rounded-xl border border-ivory-300 bg-white px-3.5 py-2.5 pr-12 text-ink-900 focus:border-maroon-700"
+                  className="min-h-[46px] w-full rounded-xl border border-canvas-300 bg-white px-3.5 py-2.5 pr-12 text-charcoal-900 focus:border-plum-800"
                 />
                 <button
                   type="button"
                   aria-pressed={showPassword}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-ink-500 hover:bg-ivory-200"
+                  className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-charcoal-500 hover:bg-mauve-100"
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -209,7 +209,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setForgotOpen(true)}
-                className="text-xs font-medium text-maroon-800 hover:underline"
+                className="text-xs font-medium text-plum-800 hover:underline"
               >
                 Forgot password?
               </button>
@@ -220,9 +220,9 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-ink-700">
+          <p className="mt-6 text-center text-sm text-charcoal-700">
             New to Hamara Utsav?{' '}
-            <Link href="/register" className="font-semibold text-maroon-800 hover:underline">
+            <Link href="/register" className="font-semibold text-plum-800 hover:underline">
               Create your free account
             </Link>
           </p>

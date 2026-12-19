@@ -471,6 +471,84 @@ export class SuperAdminController {
     return this.superAdmin.updateContactInquiryStatus(actor.id, inquiryId, body.status, req.ip);
   }
 
+  @Get('leads')
+  @ApiOperation({ summary: 'List structured leads with search, filters, attribution & summary' })
+  listLeads(
+    @Query('q') q?: string,
+    @Query('leadType') leadType?: string,
+    @Query('customerType') customerType?: string,
+    @Query('leadStatus') leadStatus?: string,
+    @Query('conversionStatus') conversionStatus?: string,
+    @Query('assignedToUserId') assignedToUserId?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+  ) {
+    return this.superAdmin.listLeads({
+      q,
+      leadType,
+      customerType,
+      leadStatus,
+      conversionStatus,
+      assignedToUserId,
+      dateFrom,
+      dateTo,
+    });
+  }
+
+  @Get('leads/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="hamara-utsav-leads.csv"')
+  @ApiOperation({ summary: 'Export filtered leads as CSV' })
+  exportLeadsCsv(
+    @Query('q') q?: string,
+    @Query('leadType') leadType?: string,
+    @Query('customerType') customerType?: string,
+    @Query('leadStatus') leadStatus?: string,
+    @Query('conversionStatus') conversionStatus?: string,
+    @Query('assignedToUserId') assignedToUserId?: string,
+    @Query('dateFrom') dateFrom?: string,
+    @Query('dateTo') dateTo?: string,
+  ) {
+    return this.superAdmin.exportLeadsCsv({
+      q,
+      leadType,
+      customerType,
+      leadStatus,
+      conversionStatus,
+      assignedToUserId,
+      dateFrom,
+      dateTo,
+    });
+  }
+
+  @Patch('leads/:leadId')
+  @ApiOperation({ summary: 'Update lead status, conversion stage, assignee, or follow-up date' })
+  updateLead(
+    @CurrentUser() actor: AuthUser,
+    @Param('leadId') leadId: string,
+    @Body()
+    body: {
+      leadStatus?: string;
+      conversionStatus?: string;
+      assignedToUserId?: string | null;
+      followUpAt?: string | null;
+    },
+    @Req() req: Request,
+  ) {
+    return this.superAdmin.updateLead(actor.id, leadId, body, req.ip);
+  }
+
+  @Post('leads/:leadId/notes')
+  @ApiOperation({ summary: 'Append an internal follow-up note to a lead' })
+  addLeadNote(
+    @CurrentUser() actor: AuthUser,
+    @Param('leadId') leadId: string,
+    @Body() body: { body: string },
+    @Req() req: Request,
+  ) {
+    return this.superAdmin.addLeadNote(actor.id, leadId, body.body, req.ip);
+  }
+
   @Get('billing/overview')
   @ApiOperation({ summary: 'Get commercial billing ledger & gateway vs preview reconciliation' })
   getBillingOverview() {

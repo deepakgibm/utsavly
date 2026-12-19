@@ -9,7 +9,7 @@ import {
   SubscriptionPlanCode,
   SubscriptionPlanDefinition,
 } from '@utsavly/shared';
-import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import { MarketingPageShell, PageContainer, PageSection } from '@/components/marketing/MarketingPrimitives';
 import {
   CheckoutOrderPayload,
   RazorpayCheckoutModal,
@@ -131,8 +131,8 @@ export function PricingClient() {
           href="/register"
           className={`mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl text-sm font-semibold transition-colors ${
             isRecommended
-              ? 'bg-maroon-800 text-ivory-50 hover:bg-maroon-700'
-              : 'border border-ivory-300 bg-ivory-50 text-maroon-900 hover:bg-ivory-100'
+              ? 'bg-plum-800 text-white hover:bg-plum-900'
+              : 'border border-canvas-300 bg-canvas-100 text-plum-900 hover:bg-mauve-200/70'
           }`}
         >
           {plan.ctaLabel}
@@ -157,7 +157,7 @@ export function PricingClient() {
       return (
         <Link
           href="/dashboard"
-          className="mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-ivory-300 bg-ivory-50 text-sm font-semibold text-maroon-900 hover:bg-ivory-100"
+          className="mt-6 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-canvas-300 bg-canvas-100 text-sm font-semibold text-plum-900 hover:bg-mauve-200/70"
         >
           Manage in Dashboard
         </Link>
@@ -177,22 +177,21 @@ export function PricingClient() {
   };
 
   return (
-    <div className="min-h-screen bg-ivory-50 text-ink-900">
-      <SiteHeader />
-
-      <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
+    <MarketingPageShell>
+      <PageSection surface="canvas">
+        <PageContainer>
         <div className="mx-auto max-w-3xl text-center">
-          <Badge variant="gold">Simple, Transparent Pricing</Badge>
-          <h1 className="mt-4 font-serif text-4xl font-bold text-maroon-900 sm:text-5xl">
+          <Badge variant="champagne">Simple, Transparent Pricing</Badge>
+          <h1 className="hu-display-h1 mt-4 font-serif font-bold text-plum-950">
             Plans built for every scale of celebration
           </h1>
-          <p className="mt-4 text-base text-ink-700">
+          <p className="mt-4 text-base text-charcoal-700">
             Start free with ₹0 forever, choose an annual plan for multiple celebrations, or pick a
             one-time Single Event Pass with zero recurring commitments.
           </p>
 
-          <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-2xl border border-gold-300 bg-white/90 px-4 py-2.5 text-left text-xs text-ink-700 shadow-sm sm:inline-flex sm:items-center sm:rounded-full sm:text-center">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700 sm:mt-0" />
+          <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-2xl border border-champagne-300 bg-white/95 px-4 py-2.5 text-left text-xs text-charcoal-700 shadow-sm sm:inline-flex sm:items-center sm:rounded-full sm:text-center">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-plum-800 sm:mt-0" />
             <span className="leading-relaxed">
               {liveBillingEnabled ? (
                 <>
@@ -222,7 +221,7 @@ export function PricingClient() {
               <span>{feedback.message}</span>
             </div>
             {feedback.type === 'success' && (
-              <Link href="/dashboard" className="font-semibold text-maroon-900 underline">
+              <Link href="/dashboard" className="font-semibold text-plum-900 underline">
                 Go to Dashboard
               </Link>
             )}
@@ -242,17 +241,17 @@ export function PricingClient() {
                 data-testid={`plan-card-${plan.planCode}`}
                 className={`flex min-w-0 flex-col justify-between p-5 sm:p-7 ${
                   isRecommended
-                    ? 'border-2 border-gold-400 bg-white ring-2 ring-gold-100/70 sm:ring-4'
+                    ? 'border-2 border-champagne-500 bg-white ring-2 ring-champagne-100 sm:ring-4'
                     : 'bg-white/95'
                 }`}
               >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-serif text-3xl font-bold text-maroon-900">
+                    <h2 className="font-serif text-3xl font-bold text-plum-900">
                       {plan.displayName}
                     </h2>
                     {isRecommended && (
-                      <Badge variant="gold">
+                      <Badge variant="champagne">
                         <Sparkles className="h-3 w-3" /> Recommended
                       </Badge>
                     )}
@@ -260,26 +259,26 @@ export function PricingClient() {
 
                   <div className="mt-4">
                     <div className="flex items-baseline gap-2">
-                      <span className="font-serif text-3xl font-bold text-maroon-900">
+                      <span className="font-serif text-3xl font-bold text-plum-900">
                         {plan.priceDisplay}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-maroon-700">
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-plum-800">
                       {plan.billingLabel}
                     </p>
                     {plan.equivalentMonthlyDisplay && (
-                      <p className="mt-1 text-sm font-medium text-ink-700">
+                      <p className="mt-1 text-sm font-medium text-charcoal-700">
                         {plan.equivalentMonthlyDisplay}
                       </p>
                     )}
                   </div>
 
-                  <p className="mt-3 text-sm leading-relaxed text-ink-600">{plan.description}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-charcoal-700">{plan.description}</p>
 
-                  <ul className="mt-6 space-y-3 border-t border-ivory-200 pt-5 text-sm text-ink-800">
+                  <ul className="mt-6 space-y-3 border-t border-canvas-200 pt-5 text-sm text-charcoal-900">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700" />
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-plum-800" />
                         <span>{feat}</span>
                       </li>
                     ))}
@@ -296,42 +295,42 @@ export function PricingClient() {
         <section aria-label="One-Time Event Pass" className="mx-auto mt-12 max-w-4xl">
           <Card
             data-testid="plan-card-SINGLE_EVENT_PASS"
-            className="border border-maroon-200/80 bg-gradient-to-br from-ivory-50 via-white to-gold-50/40 p-5 sm:p-8"
+            className="border border-plum-200 bg-gradient-to-br from-canvas-100 via-white to-champagne-100/40 p-5 sm:p-8"
           >
             <div className="grid grid-cols-1 gap-6 md:grid-cols-[1.2fr_1fr] md:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="maroon" className="max-w-full whitespace-normal text-left">
+                  <Badge variant="plum" className="max-w-full whitespace-normal text-left">
                     <Ticket className="h-3.5 w-3.5 shrink-0" />
                     <span>{eventPass.billingLabel}</span>
                   </Badge>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="font-serif text-2xl font-bold text-maroon-900 sm:text-3xl">
+                  <h2 className="font-serif text-2xl font-bold text-plum-900 sm:text-3xl">
                     {eventPass.displayName}
                   </h2>
-                  <span className="font-serif text-2xl font-bold text-maroon-800 sm:text-3xl">
+                  <span className="font-serif text-2xl font-bold text-plum-800 sm:text-3xl">
                     – {eventPass.priceDisplay}
                   </span>
                 </div>
 
-                <p className="mt-1.5 text-sm font-medium text-maroon-700">
+                <p className="mt-1.5 text-sm font-medium text-plum-800">
                   {eventPass.equivalentMonthlyDisplay || 'Valid for 90 days from activation'}
                 </p>
-                <p className="mt-2 text-sm text-ink-600">{eventPass.description}</p>
+                <p className="mt-2 text-sm text-charcoal-700">{eventPass.description}</p>
 
                 <div className="max-w-xs">{renderPlanAction(eventPass, false)}</div>
               </div>
 
-              <div className="rounded-2xl border border-ivory-200 bg-white/90 p-5">
-                <p className="text-xs font-semibold uppercase tracking-wider text-ink-500">
+              <div className="rounded-2xl border border-canvas-200 bg-white/90 p-5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-charcoal-500">
                   What&apos;s Included
                 </p>
-                <ul className="mt-3 space-y-2.5 text-sm text-ink-800">
+                <ul className="mt-3 space-y-2.5 text-sm text-charcoal-900">
                   {eventPass.features.map((feat) => (
                     <li key={feat} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700" />
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-plum-800" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -340,7 +339,8 @@ export function PricingClient() {
             </div>
           </Card>
         </section>
-      </main>
+        </PageContainer>
+      </PageSection>
 
       <RazorpayCheckoutModal
         order={checkoutOrder}
@@ -352,8 +352,6 @@ export function PricingClient() {
           await refreshUser();
         }}
       />
-
-      <SiteFooter />
-    </div>
+    </MarketingPageShell>
   );
 }

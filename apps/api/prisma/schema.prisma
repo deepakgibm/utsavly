@@ -344,6 +344,9 @@ model User {
   notificationPrefs    NotificationPreference?
   aiProposals          AiSuggestionProposal[] @relation("AiProposalCreator")
   aiUsageLogs          AiUsageLog[]          @relation("AiUsageUser")
+  assignedLeads        ContactInquiry[]      @relation("LeadAssignee")
+  convertedLeads       ContactInquiry[]      @relation("LeadConverter")
+  leadNotes            LeadNote[]            @relation("LeadNoteAuthor")
 
   @@index([email])
   @@index([role])
@@ -1044,17 +1047,56 @@ model PlatformSetting {
 }
 
 model ContactInquiry {
-  id        String   @id @default(uuid()) @db.Uuid
-  fullName  String
-  email     String
-  eventType String?
-  message   String
-  status    String   @default("NEW")
-  ipAddress String?
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  id               String     @id @default(uuid()) @db.Uuid
+  fullName         String
+  email            String
+  phone            String?    @db.VarChar(40)
+  companyName      String?    @db.VarChar(160)
+  eventType        String?
+  eventDate        DateTime?  @db.Timestamptz(3)
+  message          String
+  status           String     @default("NEW")
+  leadType         String     @default("GENERAL")
+  customerType     String     @default("INDIVIDUAL")
+  leadSource       String     @default("WEBSITE")
+  sourcePath       String?    @db.VarChar(255)
+  utmSource        String?    @db.VarChar(120)
+  utmMedium        String?    @db.VarChar(120)
+  utmCampaign      String?    @db.VarChar(120)
+  utmContent       String?    @db.VarChar(120)
+  utmTerm          String?    @db.VarChar(120)
+  marketingConsent Boolean    @default(false)
+  leadStatus       String     @default("NEW")
+  conversionStatus String     @default("NOT_CONVERTED")
+  convertedUserId  String?    @db.Uuid
+  convertedUser    User?      @relation("LeadConverter", fields: [convertedUserId], references: [id], onDelete: SetNull)
+  assignedToUserId String?    @db.Uuid
+  assignedToUser   User?      @relation("LeadAssignee", fields: [assignedToUserId], references: [id], onDelete: SetNull)
+  followUpAt       DateTime?  @db.Timestamptz(3)
+  duplicateCount   Int        @default(1)
+  lastSubmittedAt  DateTime   @default(now()) @db.Timestamptz(3)
+  ipAddress        String?
+  createdAt        DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(3)
+
+  notes            LeadNote[]
 
   @@index([status, createdAt])
+  @@index([leadStatus, createdAt])
+  @@index([leadType, customerType])
+  @@index([email, leadType])
+}
+
+model LeadNote {
+  id           String         @id @default(uuid()) @db.Uuid
+  leadId       String         @db.Uuid
+  lead         ContactInquiry @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  authorUserId String         @db.Uuid
+  author       User           @relation("LeadNoteAuthor", fields: [authorUserId], references: [id], onDelete: Cascade)
+  body         String
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+
+  @@index([leadId, createdAt])
 }
 
 model BudgetRateCard {

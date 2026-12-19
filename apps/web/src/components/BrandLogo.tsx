@@ -24,10 +24,10 @@ export function HamaraUtsavEmblem({
     : isDark
       ? 'url(#huBgDark-' + uid + ')'
       : 'url(#huBgLight-' + uid + ')';
-  const archStroke = isMono ? 'currentColor' : isDark ? '#ECCB82' : '#D4A54F';
-  const frameStroke = isMono ? 'currentColor' : isDark ? '#C69749' : '#C69749';
+  const archStroke = isMono ? 'currentColor' : isDark ? '#E5CE9E' : '#D2AA62';
+  const frameStroke = isMono ? 'currentColor' : '#C49A52';
   const flameFill = isMono ? 'currentColor' : '#FBE5A2';
-  const diyaFill = isMono ? 'currentColor' : isDark ? '#ECCB82' : '#D9AB54';
+  const diyaFill = isMono ? 'currentColor' : isDark ? '#E5CE9E' : '#D8B16B';
 
   return (
     <svg
@@ -41,13 +41,13 @@ export function HamaraUtsavEmblem({
       {!isMono && (
         <defs>
           <linearGradient id={`huBgLight-${uid}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#76152D" />
-            <stop offset="60%" stopColor="#5C1124" />
-            <stop offset="100%" stopColor="#380814" />
+            <stop offset="0%" stopColor="#6B3868" />
+            <stop offset="60%" stopColor="#542B52" />
+            <stop offset="100%" stopColor="#351833" />
           </linearGradient>
           <linearGradient id={`huBgDark-${uid}`} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#3B0B17" />
-            <stop offset="100%" stopColor="#23060D" />
+            <stop offset="0%" stopColor="#3E1D3C" />
+            <stop offset="100%" stopColor="#271026" />
           </linearGradient>
         </defs>
       )}
@@ -113,14 +113,14 @@ export function BrandLogo({
     surface === 'mono'
       ? 'text-current'
       : surface === 'dark'
-        ? 'text-ivory-50'
-        : 'text-maroon-900';
+        ? 'text-canvas-100'
+        : 'text-[color:var(--hu-brand-deep,#420B19)]';
   const taglineColor =
     surface === 'mono'
       ? 'text-current opacity-75'
       : surface === 'dark'
-        ? 'text-gold-300'
-        : 'text-gold-700';
+        ? 'text-champagne-300'
+        : 'text-[color:var(--hu-accent-gold-ink,#7A571A)]';
 
   if (variant === 'icon') {
     return (

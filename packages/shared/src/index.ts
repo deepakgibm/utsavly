@@ -983,6 +983,7 @@ export const RESERVED_EVENT_SLUGS = new Set([
   'contact',
   'dashboard',
   'demo',
+  'event-types',
   'events',
   'favicon.ico',
   'features',
@@ -997,16 +998,21 @@ export const RESERVED_EVENT_SLUGS = new Set([
   'manifest.webmanifest',
   'marketplace',
   'offline.html',
+  'partners',
+  'preview',
   'pricing',
   'privacy',
+  'professionals',
   'provider',
   'providers',
   'public',
   'register',
+  'request-demo',
   'robots.txt',
   'rsvp',
   'settings',
   'sitemap.xml',
+  'solutions',
   'static',
   'support',
   'sw.js',
@@ -1149,4 +1155,5 @@ export * from './v2-billing';
 export * from './v2-agency';
 export * from './v2-marketplace';
 export * from './v2-automation';
+export * from './v2-leads';
 

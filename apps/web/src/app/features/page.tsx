@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import {
   CalendarCheck,
   CheckCircle2,
@@ -11,7 +10,13 @@ import {
   Shield,
   Users,
 } from 'lucide-react';
-import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import {
+  ActionLink,
+  MarketingPageShell,
+  PageContainer,
+  PageSection,
+  SectionHeader,
+} from '@/components/marketing/MarketingPrimitives';
 import { buildPublicMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildPublicMetadata({
@@ -107,21 +112,15 @@ const MODULES = [
 
 export default function FeaturesPage() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main id="main-content" className="flex-1">
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-700">
-              Platform Capabilities
-            </p>
-            <h1 className="mt-2 font-serif text-4xl font-semibold text-maroon-900 sm:text-5xl">
-              Everything needed to host memorable celebrations
-            </h1>
-            <p className="mt-4 text-base text-ink-700">
-              Designed for Indian multi-day weddings and versatile enough for birthdays, anniversaries, engagements, housewarmings, and corporate gatherings.
-            </p>
-          </div>
+    <MarketingPageShell>
+      <PageSection surface="canvas">
+        <PageContainer>
+          <SectionHeader
+            titleAs="h1"
+            eyebrow="Platform Capabilities"
+            title="Everything needed to host memorable celebrations"
+            description="Designed for multi-day Indian weddings across traditions and versatile enough for birthdays, anniversaries, engagements, housewarmings, and corporate gatherings."
+          />
 
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {MODULES.map((m) => {
@@ -129,18 +128,23 @@ export default function FeaturesPage() {
               return (
                 <article
                   key={m.title}
-                  className="rounded-2xl border border-ivory-300 bg-white p-6 shadow-card"
+                  className="rounded-2xl border border-canvas-300 bg-white p-6 shadow-card"
                 >
-                  <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-maroon-50 text-maroon-800">
-                    <Icon className="h-5 w-5" />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-plum-50 text-plum-800">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-900">
+                      Released Today
+                    </span>
                   </div>
-                  <h2 className="mt-4 font-serif text-2xl font-semibold text-maroon-900">
+                  <h2 className="mt-4 font-serif text-2xl font-semibold text-plum-900">
                     {m.title}
                   </h2>
-                  <ul className="mt-3 space-y-2 text-sm text-ink-700">
+                  <ul className="mt-3 space-y-2 text-sm text-charcoal-700">
                     {m.points.map((p) => (
                       <li key={p} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold-500" />
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-champagne-500" />
                         <span>{p}</span>
                       </li>
                     ))}
@@ -150,17 +154,16 @@ export default function FeaturesPage() {
             })}
           </div>
 
-          <div className="mt-12 text-center">
-            <Link
-              href="/register"
-              className="inline-flex min-h-[48px] items-center rounded-xl bg-maroon-800 px-6 py-3 text-base font-medium text-white hover:bg-maroon-700"
-            >
+          <div className="mt-12 flex flex-wrap justify-center gap-3">
+            <ActionLink href="/register" variant="primary" size="lg">
               Start Organizing Free
-            </Link>
+            </ActionLink>
+            <ActionLink href="/demo" variant="outline" size="lg">
+              Preview Live Invitation
+            </ActionLink>
           </div>
-        </section>
-      </main>
-      <SiteFooter />
-    </div>
+        </PageContainer>
+      </PageSection>
+    </MarketingPageShell>
   );
 }

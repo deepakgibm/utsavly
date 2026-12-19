@@ -405,6 +405,46 @@ export const superAdminApi = {
       body: JSON.stringify({ status }),
     }),
 
+  listLeads: (filters: Record<string, string | undefined> = {}) => {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v) params.set(k, v);
+    });
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return apiFetch<{
+      items: Array<any>;
+      total: number;
+      assignees: Array<{ id: string; fullName: string; email: string }>;
+      summary: {
+        total: number;
+        newCount: number;
+        qualifiedCount: number;
+        wonCount: number;
+        convertedCount: number;
+      };
+    }>(`/super-admin/leads${qs}`);
+  },
+
+  updateLead: (
+    leadId: string,
+    payload: {
+      leadStatus?: string;
+      conversionStatus?: string;
+      assignedToUserId?: string | null;
+      followUpAt?: string | null;
+    },
+  ) =>
+    apiFetch<any>(`/super-admin/leads/${leadId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  addLeadNote: (leadId: string, body: string) =>
+    apiFetch<any>(`/super-admin/leads/${leadId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+
   downloadCsv: async (path: string, filename: string) => {
     const base =
       process.env.NEXT_PUBLIC_API_URL &&

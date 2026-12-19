@@ -69,17 +69,17 @@ export default function MarketplaceDiscoveryPage() {
   });
 
   return (
-    <div className="min-h-screen bg-ivory-100">
+    <div className="hu-platform min-h-screen bg-canvas-100 text-charcoal-900">
       <SiteHeader />
 
       <main id="main-content" className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         {!v2Flags['v2.marketplace'] ? (
           <Card className="mx-auto max-w-xl p-8 text-center">
-            <Store className="mx-auto h-10 w-10 text-maroon-700" />
-            <h1 className="mt-3 font-serif text-3xl font-bold text-maroon-900">
+            <Store className="mx-auto h-10 w-10 text-plum-800" />
+            <h1 className="mt-3 font-serif text-3xl font-bold text-plum-900">
               Service Provider Marketplace
             </h1>
-            <p className="mt-2 text-sm text-ink-600">
+            <p className="mt-2 text-sm text-charcoal-700">
               Our curated celebration vendor directory is launching soon. Existing manual event
               vendor tracking remains available in your Host Dashboard.
             </p>
@@ -96,13 +96,13 @@ export default function MarketplaceDiscoveryPage() {
           <div className="space-y-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-gold-700">
+                <p className="text-xs font-semibold uppercase tracking-widest text-champagne-700">
                   Hamara Utsav Service Directory
                 </p>
-                <h1 className="mt-1 font-serif text-3xl font-bold text-maroon-900 sm:text-4xl">
+                <h1 className="mt-1 font-serif text-3xl font-bold text-plum-950 sm:text-4xl">
                   Discover Celebration Vendors &amp; Specialists
                 </h1>
-                <p className="mt-2 max-w-2xl text-sm text-ink-600">
+                <p className="mt-2 max-w-2xl text-sm text-charcoal-700">
                   Search vetted catering, decor, photography, entertainment, and hospitality
                   partners across India. Trust verification is independently audited via admin KYC.
                 </p>

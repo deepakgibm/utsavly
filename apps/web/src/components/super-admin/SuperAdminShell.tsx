@@ -23,6 +23,7 @@ import {
   ShieldAlert,
   Store,
   Tags,
+  Target,
   Users,
   X,
 } from 'lucide-react';
@@ -37,6 +38,7 @@ const NAV_ITEMS = [
   { href: '/super-admin/invitations', label: 'Invitation Management', icon: Mail },
   { href: '/super-admin/guests', label: 'Guest Management', icon: Users },
   { href: '/super-admin/rsvps', label: 'RSVP Management', icon: CheckSquare },
+  { href: '/super-admin/leads', label: 'Lead Management', icon: Target },
   { href: '/super-admin/travel-hospitality', label: 'Travel & Hospitality', icon: Plane },
   { href: '/super-admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
   { href: '/super-admin/billing', label: 'Billing & Revenue', icon: CreditCard },

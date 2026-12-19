@@ -35,10 +35,46 @@ const config: Config = {
           700: '#4B3A3E',
           500: '#766368',
         },
+        /* V2.0 Platform Brand System — Royal Plum, Champagne Gold, Warm Ivory */
+        plum: {
+          50: '#F9F3F9',
+          100: '#F2E7F2',
+          200: '#EADDE8',
+          300: '#D6BED3',
+          600: '#6B3868',
+          700: '#5E305C',
+          800: '#542B52',
+          900: '#3E1D3C',
+          950: '#271026',
+        },
+        champagne: {
+          100: '#FBF5E8',
+          300: '#E5CE9E',
+          500: '#C49A52',
+          600: '#A57B35',
+          700: '#7A571A',
+        },
+        mauve: {
+          50: '#FBF8FB',
+          100: '#F5EFF5',
+          200: '#EADDE8',
+          300: '#D9C2D6',
+        },
+        canvas: {
+          50: '#FFFFFF',
+          100: '#FAF7F2',
+          200: '#F3ECF1',
+          300: '#E4D8E2',
+        },
+        charcoal: {
+          900: '#29242D',
+          700: '#4E4554',
+          500: '#685E70',
+        },
       },
       fontFamily: {
-        serif: ['var(--font-cormorant)', 'Georgia', 'serif'],
-        sans: ['var(--font-jakarta)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-cormorant)', 'var(--font-devanagari-serif)', 'Georgia', 'serif'],
+        sans: ['var(--font-jakarta)', 'var(--font-devanagari-sans)', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         soft: '0 8px 30px -8px rgba(42, 24, 27, 0.08)',
