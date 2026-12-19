@@ -1,9 +1,9 @@
 /* Isolated CSS namespace for the independent Save the Date feature.
- * Every selector is strictly scoped under `.std-root` or `.std-*`.
+ * Every selector is strictly scoped under `.std-*`.
  * Does NOT alter global styles or any existing Wedding Invitation page.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=DM+Serif+Display:ital@0;1&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600;700&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Bodoni+Moda:ital,wght@0,400;0,600;0,700;1,400&family=Cinzel:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=DM+Serif+Display:ital@0;1&family=Great+Vibes&family=Inter:wght@400;500;600;700&family=Italiana&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Marcellus&family=Montserrat:wght@300;400;500;600;700&family=Oswald:wght@400;500;600;700&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Rozha+One&family=Sacramento&family=Space+Mono:wght@400;700&family=Tangerine:wght@400;700&family=Yeseva+One&display=swap');
 
 .std-card-shell {
   position: relative;
@@ -25,6 +25,13 @@
   aspect-ratio: 9 / 16;
 }
 
+/* Defer rendering cost for off-screen catalogue cards */
+.std-catalog-card-defer {
+  content-visibility: auto;
+  contain-intrinsic-size: 300px 440px;
+}
+
+/* Textures */
 .std-texture-paper::before {
   content: '';
   position: absolute;
@@ -44,7 +51,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.22;
+  opacity: 0.24;
   background-image:
     repeating-linear-gradient(
       0deg,
@@ -68,7 +75,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.26;
+  opacity: 0.3;
   background:
     radial-gradient(circle at 18% 12%, rgba(255, 240, 198, 0.36) 0%, transparent 45%),
     radial-gradient(circle at 82% 88%, rgba(218, 178, 92, 0.22) 0%, transparent 48%);
@@ -80,13 +87,122 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.32;
+  opacity: 0.34;
   background:
     radial-gradient(ellipse at 14% 26%, rgba(232, 138, 28, 0.16) 0%, transparent 24%),
     radial-gradient(ellipse at 86% 22%, rgba(212, 92, 42, 0.12) 0%, transparent 22%),
     radial-gradient(ellipse at 16% 78%, rgba(232, 138, 28, 0.12) 0%, transparent 24%),
     radial-gradient(ellipse at 85% 74%, rgba(165, 39, 38, 0.1) 0%, transparent 24%);
   z-index: 0;
+}
+
+.std-texture-marble::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.4;
+  background:
+    linear-gradient(125deg, transparent 22%, rgba(138, 126, 112, 0.11) 24%, transparent 27%),
+    linear-gradient(142deg, transparent 48%, rgba(180, 162, 132, 0.14) 50%, transparent 53%),
+    linear-gradient(110deg, transparent 68%, rgba(130, 120, 108, 0.1) 70%, transparent 74%),
+    radial-gradient(ellipse at 25% 15%, rgba(255, 255, 255, 0.6) 0%, transparent 52%);
+  z-index: 0;
+}
+
+.std-texture-velvet::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.12) 0%, transparent 58%),
+    radial-gradient(circle at 80% 90%, rgba(0, 0, 0, 0.25) 0%, transparent 50%),
+    repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.02) 0 1px, transparent 1px 4px);
+  z-index: 0;
+}
+
+.std-texture-foil::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.36;
+  background:
+    linear-gradient(135deg, rgba(255, 240, 194, 0.28) 0%, transparent 28%, rgba(212, 175, 90, 0.18) 52%, transparent 74%, rgba(255, 243, 204, 0.25) 100%),
+    radial-gradient(circle at 22% 18%, rgba(255, 250, 224, 0.35) 0%, transparent 28%),
+    radial-gradient(circle at 84% 78%, rgba(212, 175, 90, 0.22) 0%, transparent 32%);
+  z-index: 0;
+}
+
+.std-texture-newsprint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.26;
+  background-image:
+    radial-gradient(rgba(30, 26, 20, 0.14) 0.75px, transparent 0),
+    linear-gradient(180deg, rgba(160, 140, 100, 0.08) 0%, transparent 30%, rgba(160, 140, 100, 0.09) 100%);
+  background-size: 9px 9px, 100% 100%;
+  z-index: 0;
+}
+
+.std-texture-watercolor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background:
+    radial-gradient(ellipse at 12% 14%, rgba(224, 152, 162, 0.26) 0%, transparent 40%),
+    radial-gradient(ellipse at 88% 18%, rgba(154, 184, 158, 0.22) 0%, transparent 36%),
+    radial-gradient(ellipse at 18% 88%, rgba(182, 158, 206, 0.2) 0%, transparent 38%),
+    radial-gradient(ellipse at 86% 84%, rgba(232, 182, 164, 0.24) 0%, transparent 40%);
+  z-index: 0;
+}
+
+.std-texture-stars::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    radial-gradient(rgba(255, 240, 205, 0.85) 1px, transparent 1.4px),
+    radial-gradient(rgba(255, 240, 205, 0.5) 0.8px, transparent 1.2px),
+    radial-gradient(rgba(255, 224, 160, 0.65) 1.2px, transparent 1.8px);
+  background-size: 83px 97px, 53px 67px, 127px 113px;
+  background-position: 12px 18px, 34px 41px, 60px 22px;
+  z-index: 0;
+}
+
+.std-texture-botanical-shadow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  background:
+    linear-gradient(118deg, rgba(64, 92, 68, 0.14) 0%, transparent 24%),
+    linear-gradient(148deg, transparent 58%, rgba(64, 92, 68, 0.12) 72%, transparent 90%),
+    radial-gradient(ellipse at 88% 12%, rgba(92, 120, 88, 0.18) 0%, transparent 36%);
+  z-index: 0;
+}
+
+.std-airmail-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #9e342d 0px,
+    #9e342d 12px,
+    #fbf4e4 12px,
+    #fbf4e4 20px,
+    #224163 20px,
+    #224163 32px,
+    #fbf4e4 32px,
+    #fbf4e4 40px
+  );
 }
 
 .std-safe-guides {
@@ -99,7 +215,7 @@
 }
 
 .std-fade-in {
-  animation: stdFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: stdFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes stdFadeUp {

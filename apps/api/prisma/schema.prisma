@@ -714,10 +714,22 @@ model SaveTheDateTemplate {
   slug             String        @unique
   templateName     String        @map("template_name")
   templateCategory String        @map("template_category")
+  designStyle      String?       @map("design_style")
+  primaryColour    String?       @map("primary_colour")
   description      String?
   thumbnailUrl     String?       @map("thumbnail_url")
+  previewImage     String?       @map("preview_image")
+  assetReferences  Json          @default("[]") @map("asset_references")
   templateConfig   Json          @default("{}") @map("template_config")
+  sampleData       Json?         @map("sample_data")
+  tags             String[]      @default([])
+  accentSwatch     String?       @map("accent_swatch")
+  backgroundSwatch String?       @map("background_swatch")
   sortOrder        Int           @default(0) @map("sort_order")
+  popularityScore  Int           @default(0) @map("popularity_score")
+  isFeatured       Boolean       @default(false) @map("is_featured")
+  isPopular        Boolean       @default(false) @map("is_popular")
+  isTrending       Boolean       @default(false) @map("is_trending")
   isActive         Boolean       @default(true) @map("is_active")
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -725,6 +737,8 @@ model SaveTheDateTemplate {
   saveTheDates     SaveTheDate[]
 
   @@index([isActive, sortOrder])
+  @@index([templateCategory, isActive])
+  @@index([isFeatured, isActive])
   @@map("save_the_date_templates")
 }
 

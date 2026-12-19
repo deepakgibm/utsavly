@@ -8,9 +8,14 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Prisma, SaveTheDateStatus } from '@prisma/client';
 import {
+  filterAndSortSaveTheDateTemplates,
   getSaveTheDateTemplateBySlug,
   isValidSaveTheDateSlug,
   normalizeSaveTheDateCustomization,
+  SAVE_THE_DATE_CATEGORIES,
+  SAVE_THE_DATE_COLLECTIONS,
+  SAVE_THE_DATE_COLOR_FAMILIES,
+  SAVE_THE_DATE_DESIGN_STYLES,
   SAVE_THE_DATE_TEMPLATES,
   suggestSaveTheDateSlug,
 } from '@utsavly/shared';
@@ -22,8 +27,20 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateSaveTheDateDto,
   PublishSaveTheDateDto,
+  SaveTheDateTemplateQueryDto,
   UpdateSaveTheDateDto,
 } from './dto/save-the-date.dto';
+
+const LEGACY_TEMPLATE_SLUGS = new Set([
+  'floral-romance',
+  'royal-indian-wedding',
+  'minimalist-elegance',
+  'pastel-garden',
+  'royal-mughal',
+  'modern-luxury',
+  'traditional-indian',
+  'destination-wedding',
+]);
 
 function parseWeddingDate(raw?: string | null): Date | null {
   if (!raw) return null;
@@ -72,10 +89,19 @@ export class SaveTheDateService {
     }
   }
 
+  isCatalogV2Enabled(): boolean {
+    const raw = (this.config.get<string>('SAVE_THE_DATE_CATALOG_V2_ENABLED') || '').trim().toLowerCase();
+    if (raw === 'false' || raw === '0' || raw === 'no') return false;
+    return true;
+  }
+
   getFeatureStatus() {
+    const catalogV2Enabled = this.isCatalogV2Enabled();
     return {
       enabled: this.isEnabled(),
-      templateCount: SAVE_THE_DATE_TEMPLATES.length,
+      catalogV2Enabled,
+      templateCount: catalogV2Enabled ? SAVE_THE_DATE_TEMPLATES.length : LEGACY_TEMPLATE_SLUGS.size,
+      canvaRuntimeRequired: false,
     };
   }
 
@@ -92,18 +118,41 @@ export class SaveTheDateService {
           slug: tpl.slug,
           templateName: tpl.templateName,
           templateCategory: tpl.templateCategory,
+          designStyle: tpl.designStyle,
+          primaryColour: tpl.primaryColour,
           description: tpl.description,
-          thumbnailUrl: null,
+          thumbnailUrl: tpl.previewImageUrl ?? null,
+          previewImage: tpl.previewImageUrl ?? null,
+          assetReferences: (tpl.assetReferences ?? []) as unknown as Prisma.InputJsonValue,
           templateConfig: tpl.templateConfig as unknown as Prisma.InputJsonValue,
+          sampleData: tpl.sampleData as unknown as Prisma.InputJsonValue,
+          tags: tpl.tags,
+          accentSwatch: tpl.accentSwatch,
+          backgroundSwatch: tpl.backgroundSwatch,
           sortOrder: tpl.sortOrder,
+          popularityScore: tpl.popularityScore,
+          isFeatured: tpl.isFeatured,
+          isPopular: tpl.isPopular,
+          isTrending: tpl.isTrending,
           isActive: true,
         },
         update: {
           templateName: tpl.templateName,
           templateCategory: tpl.templateCategory,
+          designStyle: tpl.designStyle,
+          primaryColour: tpl.primaryColour,
           description: tpl.description,
+          assetReferences: (tpl.assetReferences ?? []) as unknown as Prisma.InputJsonValue,
           templateConfig: tpl.templateConfig as unknown as Prisma.InputJsonValue,
+          sampleData: tpl.sampleData as unknown as Prisma.InputJsonValue,
+          tags: tpl.tags,
+          accentSwatch: tpl.accentSwatch,
+          backgroundSwatch: tpl.backgroundSwatch,
           sortOrder: tpl.sortOrder,
+          popularityScore: tpl.popularityScore,
+          isFeatured: tpl.isFeatured,
+          isPopular: tpl.isPopular,
+          isTrending: tpl.isTrending,
           isActive: true,
         },
       });
@@ -111,24 +160,120 @@ export class SaveTheDateService {
     this.templatesSeeded = true;
   }
 
-  async listTemplates() {
+  private enrichTemplateRow(row: {
+    id: string;
+    slug: string;
+    templateName: string;
+    templateCategory: string;
+    description: string | null;
+    thumbnailUrl: string | null;
+    templateConfig: unknown;
+    sortOrder: number;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    designStyle?: string | null;
+    primaryColour?: string | null;
+    previewImage?: string | null;
+    assetReferences?: unknown;
+    sampleData?: unknown;
+    tags?: string[];
+    accentSwatch?: string | null;
+    backgroundSwatch?: string | null;
+    popularityScore?: number;
+    isFeatured?: boolean;
+    isPopular?: boolean;
+    isTrending?: boolean;
+  }) {
+    const meta = getSaveTheDateTemplateBySlug(row.slug);
+    const hasMetaMatch = meta.slug === row.slug;
+    const rawTags = Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : meta.tags;
+    const rawAssets = Array.isArray(row.assetReferences) && row.assetReferences.length > 0
+      ? row.assetReferences
+      : (meta.assetReferences ?? []);
+    const rawSample =
+      row.sampleData && typeof row.sampleData === 'object'
+        ? row.sampleData
+        : meta.sampleData;
+
+    return {
+      id: row.id,
+      slug: row.slug,
+      templateName: row.templateName,
+      templateCategory: row.templateCategory,
+      designStyle: row.designStyle || (hasMetaMatch ? meta.designStyle : 'Classic'),
+      primaryColour: row.primaryColour || (hasMetaMatch ? meta.primaryColour : 'Ivory & White'),
+      description: row.description,
+      thumbnailUrl: row.thumbnailUrl,
+      previewImageUrl: row.previewImage || row.thumbnailUrl || meta.previewImageUrl || null,
+      assetReferences: rawAssets,
+      tags: rawTags,
+      accentSwatch: row.accentSwatch || meta.accentSwatch,
+      backgroundSwatch: row.backgroundSwatch || meta.backgroundSwatch,
+      sortOrder: row.sortOrder,
+      popularityScore: row.popularityScore || meta.popularityScore,
+      isFeatured: row.isFeatured ?? meta.isFeatured,
+      isPopular: row.isPopular ?? meta.isPopular,
+      isTrending: row.isTrending ?? meta.isTrending,
+      addedAt: meta.addedAt,
+      isActive: row.isActive,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      sampleData: rawSample,
+      templateConfig: normalizeSaveTheDateCustomization(row.templateConfig, row.slug),
+    };
+  }
+
+  private async fetchEnrichedTemplates(query?: SaveTheDateTemplateQueryDto) {
     this.assertEnabled();
     await this.ensureTemplatesSeeded();
     const rows = await this.prisma.saveTheDateTemplate.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return rows.map((row) => {
-      const meta = getSaveTheDateTemplateBySlug(row.slug);
-      return {
-        ...row,
-        tags: meta.tags,
-        accentSwatch: meta.accentSwatch,
-        backgroundSwatch: meta.backgroundSwatch,
-        sampleData: meta.sampleData,
-        templateConfig: normalizeSaveTheDateCustomization(row.templateConfig, row.slug),
-      };
+
+    const v2Enabled = this.isCatalogV2Enabled();
+    const scopedRows = v2Enabled
+      ? rows
+      : rows.filter((r) => LEGACY_TEMPLATE_SLUGS.has(r.slug));
+
+    const enriched = scopedRows.map((row) => this.enrichTemplateRow(row));
+    const filtered = filterAndSortSaveTheDateTemplates(enriched, {
+      search: query?.search,
+      category: query?.category,
+      style: query?.style,
+      color: query?.color,
+      collection: query?.collection,
+      sort: query?.sort,
     });
+
+    const total = filtered.length;
+    const parsedOffset = query?.offset ? Math.max(0, Number.parseInt(query.offset, 10) || 0) : 0;
+    const parsedLimit = query?.limit ? Math.max(1, Math.min(100, Number.parseInt(query.limit, 10) || 100)) : undefined;
+    const items = parsedLimit !== undefined
+      ? filtered.slice(parsedOffset, parsedOffset + parsedLimit)
+      : filtered.slice(parsedOffset);
+
+    return { items, total, catalogV2Enabled: v2Enabled };
+  }
+
+  async listTemplates(query?: SaveTheDateTemplateQueryDto) {
+    const { items } = await this.fetchEnrichedTemplates(query);
+    return items;
+  }
+
+  async browseCatalogue(query?: SaveTheDateTemplateQueryDto) {
+    const { items, total, catalogV2Enabled } = await this.fetchEnrichedTemplates(query);
+    return {
+      items,
+      total,
+      catalogV2Enabled,
+      canvaRuntimeRequired: false,
+      categories: SAVE_THE_DATE_CATEGORIES,
+      styles: SAVE_THE_DATE_DESIGN_STYLES,
+      colors: SAVE_THE_DATE_COLOR_FAMILIES,
+      collections: SAVE_THE_DATE_COLLECTIONS,
+    };
   }
 
   private async resolveTemplate(templateId?: string, templateSlug?: string) {

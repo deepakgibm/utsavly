@@ -125,3 +125,42 @@ export class PublishSaveTheDateDto {
   })
   slug?: string;
 }
+
+export class SaveTheDateTemplateQueryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  search?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  category?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  style?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  color?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(60)
+  collection?: string;
+
+  @IsOptional()
+  @IsIn(['featured', 'popular', 'recent', 'name'])
+  sort?: 'featured' | 'popular' | 'recent' | 'name';
+
+  @IsOptional()
+  @IsString()
+  limit?: string;
+
+  @IsOptional()
+  @IsString()
+  offset?: string;
+}

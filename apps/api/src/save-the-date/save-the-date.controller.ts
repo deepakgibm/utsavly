@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -18,6 +19,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import {
   CreateSaveTheDateDto,
   PublishSaveTheDateDto,
+  SaveTheDateTemplateQueryDto,
   UpdateSaveTheDateDto,
 } from './dto/save-the-date.dto';
 import { SaveTheDateService } from './save-the-date.service';
@@ -34,9 +36,15 @@ export class SaveTheDateController {
   }
 
   @Get('templates')
-  @ApiOperation({ summary: 'List active Save the Date templates' })
-  listTemplates() {
-    return this.service.listTemplates();
+  @ApiOperation({ summary: 'List active Save the Date templates with optional catalogue filtering' })
+  listTemplates(@Query() query: SaveTheDateTemplateQueryDto) {
+    return this.service.listTemplates(query);
+  }
+
+  @Get('catalogue')
+  @ApiOperation({ summary: 'Browse the Save the Date template catalogue with facets and pagination' })
+  browseCatalogue(@Query() query: SaveTheDateTemplateQueryDto) {
+    return this.service.browseCatalogue(query);
   }
 
   @Get('public/:slug')

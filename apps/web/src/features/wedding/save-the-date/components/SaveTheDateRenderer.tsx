@@ -12,6 +12,10 @@ import {
   DecorativeElementIcon,
   WreathArtwork,
 } from '../assets/ArtworkLibrary';
+import {
+  SPECIAL_COMPOSITIONS,
+  SpecialCompositionBody,
+} from './SaveTheDateCompositions';
 import '../styles/save-the-date.css';
 
 export interface SaveTheDateRenderData {
@@ -87,15 +91,9 @@ export function SaveTheDateRenderer({
         };
 
   const textureClass =
-    background.texture === 'paper'
-      ? 'std-texture-paper'
-      : background.texture === 'linen'
-        ? 'std-texture-linen'
-        : background.texture === 'shimmer'
-          ? 'std-texture-shimmer'
-          : background.texture === 'petals'
-            ? 'std-texture-petals'
-            : '';
+    background.texture && background.texture !== 'none'
+      ? `std-texture-${background.texture}`
+      : '';
 
   const borderStyleCss: React.CSSProperties =
     decorations.borderStyle === 'none'
@@ -208,22 +206,24 @@ export function SaveTheDateRenderer({
       />
 
       {/* User-added decorative elements */}
-      {decorations.elements.map((el) => (
-        <div
-          key={el.id}
-          style={{
-            position: 'absolute',
-            left: `${50 + el.x}%`,
-            top: `${50 + el.y}%`,
-            transform: `translate(-50%, -50%) scale(${el.scale}) rotate(${el.rotation}deg)`,
-            opacity: el.opacity,
-            pointerEvents: 'none',
-            zIndex: 6,
-          }}
-        >
-          <DecorativeElementIcon element={el} />
-        </div>
-      ))}
+      {decorations.elements
+        .filter((el) => el.visible !== false)
+        .map((el) => (
+          <div
+            key={el.id}
+            style={{
+              position: 'absolute',
+              left: `${50 + Math.max(-46, Math.min(46, el.x))}%`,
+              top: `${50 + Math.max(-46, Math.min(46, el.y))}%`,
+              transform: `translate(-50%, -50%) scale(${el.scale}) rotate(${el.rotation}deg)`,
+              opacity: el.opacity,
+              pointerEvents: 'none',
+              zIndex: el.zIndex ?? 6,
+            }}
+          >
+            <DecorativeElementIcon element={el} />
+          </div>
+        ))}
 
       {/* Optional background music button */}
       {interactiveAudio && visibility.showMusicToggle && data.backgroundMusicUrl && (
@@ -243,7 +243,31 @@ export function SaveTheDateRenderer({
       {/* Safe area guide overlay (editor only) */}
       {(showSafeGuides || layout.showSafeGuides) && <div className="std-safe-guides" />}
 
-      {/* Main vertical composition: TOP -> CENTER -> MIDDLE -> BOTTOM -> FOOTER */}
+      {/* Specialized layout composition OR classic framed vertical layout */}
+      {layout.composition && SPECIAL_COMPOSITIONS.has(layout.composition) ? (
+        <SpecialCompositionBody
+          ctx={{
+            groomDisplay,
+            brideDisplay,
+            initials: `${(groomDisplay[0] || 'G').toUpperCase()} & ${(brideDisplay[0] || 'B').toUpperCase()}`,
+            groomCode: (groomDisplay.replace(/[^a-zA-Z]/g, '').slice(0, 3) || 'LVU').toUpperCase(),
+            cityCode: ((data.city || data.venueName || 'WED').replace(/[^a-zA-Z]/g, '').slice(0, 3) || 'WED').toUpperCase(),
+            dateParts,
+            fullAddress,
+            venueName: data.venueName || '',
+            weddingTime: data.weddingTime || '',
+            introMessage: data.introMessage || '',
+            message: data.message || '',
+            familyNames: data.familyNames || '',
+            contactDetails: data.contactDetails || '',
+            shouldShowTime,
+            shouldShowVenue,
+            shouldShowAddress,
+            config,
+            textCss,
+          }}
+        />
+      ) : (
       <div
         className="relative z-10 flex h-full w-full flex-col items-center justify-between"
         style={{
@@ -608,6 +632,7 @@ export function SaveTheDateRenderer({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 
