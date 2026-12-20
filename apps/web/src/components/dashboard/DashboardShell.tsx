@@ -10,6 +10,7 @@ import {
   CalendarDays,
   CheckSquare,
   ChevronDown,
+  CreditCard,
   FileSpreadsheet,
   Gift,
   LayoutDashboard,
@@ -122,6 +123,7 @@ const NAV_ITEMS = [
   { href: '/dashboard/planning', label: 'Planning Checklist', icon: CheckSquare },
   { href: '/dashboard/wishlist', label: 'Gift Wishlist', icon: Gift },
   { href: '/dashboard/collaborators', label: 'Collaborators', icon: UserPlus },
+  { href: '/dashboard/billing', label: 'Account & Billing', icon: CreditCard },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];
 
