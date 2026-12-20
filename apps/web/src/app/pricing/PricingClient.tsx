@@ -30,6 +30,7 @@ interface CatalogV2Response {
   currency: string;
   paymentsEnabled: boolean;
   razorpayConfigured: boolean;
+  sandboxMode?: boolean;
   environment: 'test' | 'live';
   gst: {
     enabled: boolean;
@@ -113,6 +114,7 @@ export function PricingClient() {
   const [addons, setAddons] = useState<PricingAddonSeed[]>(PRICING_ADDONS_SEED);
   const [gst, setGst] = useState({ enabled: false, inclusive: true, ratePercent: 18 });
   const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const [sandboxMode, setSandboxMode] = useState(false);
   const [environment, setEnvironment] = useState<'test' | 'live'>('test');
   const [checkoutItem, setCheckoutItem] = useState<CheckoutTargetItem | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -125,6 +127,7 @@ export function PricingClient() {
         if (data.addons?.length) setAddons(data.addons);
         if (data.gst) setGst(data.gst);
         setPaymentsEnabled(Boolean(data.paymentsEnabled));
+        setSandboxMode(Boolean(data.sandboxMode));
         setEnvironment(data.environment || 'test');
       })
       .catch(() => {
@@ -456,6 +459,7 @@ export function PricingClient() {
         item={checkoutItem}
         gst={gst}
         paymentsEnabled={paymentsEnabled}
+        sandboxMode={sandboxMode}
         userEmail={user?.email || ''}
         userName={user?.fullName || ''}
         onClose={() => setCheckoutItem(null)}

@@ -45,6 +45,7 @@ interface RazorpayCheckoutModalProps {
   item: CheckoutTargetItem | null;
   gst: GstConfig;
   paymentsEnabled: boolean;
+  sandboxMode?: boolean;
   userEmail?: string;
   userName?: string;
   onClose: () => void;
@@ -54,6 +55,7 @@ interface RazorpayCheckoutModalProps {
 type CheckoutState =
   | { phase: 'SUMMARY' }
   | { phase: 'CREATING' }
+  | { phase: 'SANDBOX'; orderId: string; orderNumber: string }
   | { phase: 'PENDING'; orderId: string; orderNumber: string; message: string }
   | { phase: 'SUCCESS'; orderId: string; orderNumber: string; invoiceNumber?: string; paymentId?: string }
   | { phase: 'FAILED'; message: string };
@@ -75,6 +77,7 @@ export function RazorpayCheckoutModal({
   item,
   gst,
   paymentsEnabled,
+  sandboxMode = false,
   userEmail = '',
   userName = '',
   onClose,
@@ -148,16 +151,12 @@ export function RazorpayCheckoutModal({
 
     setState({ phase: 'CREATING' });
     try {
-      const sdkLoaded = await loadRazorpayScript();
-      if (!sdkLoaded || !window.Razorpay) {
-        throw new Error('Unable to load Razorpay Checkout. Please check your internet connection.');
-      }
-
       const orderRes = await apiFetch<{
         orderId: string;
         orderNumber: string;
         razorpayOrderId: string;
         razorpayKeyId: string;
+        sandboxMode?: boolean;
         currency: string;
         amountPaise: number;
         itemDescription: string;
@@ -174,6 +173,20 @@ export function RazorpayCheckoutModal({
           billingPhone: billingPhone.trim() || undefined,
         }),
       });
+
+      if (orderRes.sandboxMode || sandboxMode) {
+        setState({
+          phase: 'SANDBOX',
+          orderId: orderRes.orderId,
+          orderNumber: orderRes.orderNumber,
+        });
+        return;
+      }
+
+      const sdkLoaded = await loadRazorpayScript();
+      if (!sdkLoaded || !window.Razorpay) {
+        throw new Error('Unable to load Razorpay Checkout. Please check your internet connection.');
+      }
 
       const rzp = new window.Razorpay({
         key: orderRes.razorpayKeyId,
@@ -251,6 +264,53 @@ export function RazorpayCheckoutModal({
           err instanceof ApiError || err instanceof Error
             ? err.message
             : 'Unable to initiate checkout. Please try again.',
+      });
+    }
+  };
+
+  const handleSandboxOutcome = async (
+    orderId: string,
+    orderNumber: string,
+    outcome: 'CAPTURED' | 'PENDING' | 'FAILED',
+  ) => {
+    setState({ phase: 'CREATING' });
+    try {
+      const res = await apiFetch<{
+        status: string;
+        razorpayPaymentId?: string;
+        invoice?: { invoiceNumber: string } | null;
+        message?: string;
+      }>('/payments/sandbox/complete', {
+        method: 'POST',
+        body: JSON.stringify({ orderId, outcome, method: 'upi' }),
+      });
+
+      if (res.status === 'CAPTURED') {
+        setState({
+          phase: 'SUCCESS',
+          orderId,
+          orderNumber,
+          invoiceNumber: res.invoice?.invoiceNumber,
+          paymentId: res.razorpayPaymentId,
+        });
+        onSuccess?.();
+      } else if (res.status === 'PENDING') {
+        setState({
+          phase: 'PENDING',
+          orderId,
+          orderNumber,
+          message: res.message || 'Simulated pending verification state.',
+        });
+      } else {
+        setState({
+          phase: 'FAILED',
+          message: res.message || 'Simulated payment failure.',
+        });
+      }
+    } catch (err) {
+      setState({
+        phase: 'FAILED',
+        message: err instanceof ApiError ? err.message : 'Sandbox checkout error.',
       });
     }
   };
@@ -367,6 +427,42 @@ export function RazorpayCheckoutModal({
                 )}
               </Button>
             </>
+          )}
+
+          {state.phase === 'SANDBOX' && (
+            <div className="space-y-4 py-2 text-center">
+              <Badge variant="warning">Local Test Sandbox — No Real Charge</Badge>
+              <h3 className="font-serif text-2xl font-semibold text-maroon-900">
+                Simulate Razorpay Checkout
+              </h3>
+              <p className="text-xs text-ink-600">
+                Order <span className="font-mono font-semibold">{state.orderNumber}</span> created in
+                PostgreSQL. Choose a simulated payment outcome to test the real fulfilment, invoice,
+                and entitlement activation flow:
+              </p>
+              <div className="flex flex-col gap-2.5 pt-1">
+                <Button
+                  className="w-full"
+                  onClick={() => handleSandboxOutcome(state.orderId, state.orderNumber, 'CAPTURED')}
+                >
+                  <CheckCircle2 className="h-4 w-4" /> Simulate Successful Payment ({breakdown.displayTotalInr})
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => handleSandboxOutcome(state.orderId, state.orderNumber, 'PENDING')}
+                >
+                  Simulate Pending Verification
+                </Button>
+                <Button
+                  variant="outline"
+                  className="w-full text-red-700 hover:bg-red-50"
+                  onClick={() => handleSandboxOutcome(state.orderId, state.orderNumber, 'FAILED')}
+                >
+                  Simulate Failed Payment
+                </Button>
+              </div>
+            </div>
           )}
 
           {state.phase === 'PENDING' && (

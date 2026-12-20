@@ -76,12 +76,23 @@ export class PaymentsService implements OnModuleInit {
     const webhookSecret = (this.config.get<string>('RAZORPAY_WEBHOOK_SECRET') || '').trim();
     const environment = (this.config.get<string>('RAZORPAY_ENVIRONMENT') || 'test').trim();
     const paymentsEnabledRaw = (this.config.get<string>('PAYMENTS_ENABLED') || '').trim().toLowerCase();
+    const sandboxFlagRaw = (this.config.get<string>('RAZORPAY_LOCAL_SANDBOX') || '').trim().toLowerCase();
     const gstEnabledRaw = (this.config.get<string>('GST_ENABLED') || '').trim().toLowerCase();
     const gstInclusiveRaw = (this.config.get<string>('GST_INCLUSIVE') || 'true').trim().toLowerCase();
     const gstRateRaw = Number(this.config.get<string>('GST_RATE_PERCENT') || '18');
 
     const paymentsEnabled =
       paymentsEnabledRaw === 'true' || paymentsEnabledRaw === '1' || paymentsEnabledRaw === 'yes';
+    const isProduction = process.env.NODE_ENV === 'production';
+    const razorpayConfigured = Boolean(keyId && keySecret);
+    const sandboxRequested =
+      sandboxFlagRaw === 'true' || sandboxFlagRaw === '1' || sandboxFlagRaw === 'yes';
+    const sandboxMode =
+      !isProduction &&
+      environment !== 'live' &&
+      paymentsEnabled &&
+      sandboxRequested &&
+      !razorpayConfigured;
     const gstEnabled = gstEnabledRaw === 'true' || gstEnabledRaw === '1' || gstEnabledRaw === 'yes';
     const gstInclusive = gstInclusiveRaw !== 'false' && gstInclusiveRaw !== '0' && gstInclusiveRaw !== 'no';
     const gstRatePercent = Number.isFinite(gstRateRaw) && gstRateRaw >= 0 ? gstRateRaw : 18;
@@ -92,7 +103,8 @@ export class PaymentsService implements OnModuleInit {
       webhookSecret,
       environment: environment === 'live' ? 'live' : 'test',
       paymentsEnabled,
-      razorpayConfigured: Boolean(keyId && keySecret),
+      razorpayConfigured,
+      sandboxMode,
       gstEnabled,
       gstInclusive,
       gstRatePercent,
@@ -198,8 +210,9 @@ export class PaymentsService implements OnModuleInit {
 
     return {
       currency: 'INR',
-      paymentsEnabled: cfg.paymentsEnabled && cfg.razorpayConfigured,
+      paymentsEnabled: cfg.paymentsEnabled && (cfg.razorpayConfigured || cfg.sandboxMode),
       razorpayConfigured: cfg.razorpayConfigured,
+      sandboxMode: cfg.sandboxMode,
       environment: cfg.environment,
       gst: {
         enabled: cfg.gstEnabled,
@@ -296,21 +309,22 @@ export class PaymentsService implements OnModuleInit {
       gstInclusive: cfg.gstInclusive,
     });
 
-    const razorpay = this.getRazorpayClient();
     const orderNumber = generateOrderNumber();
 
-    const rzpOrder = await razorpay.orders.create({
-      amount: breakdown.totalAmountPaise,
-      currency: 'INR',
-      receipt: orderNumber,
-      notes: {
-        orderNumber,
-        userId: user.id,
-        itemType: dto.itemType,
-        planCode: plan?.code || '',
-        addonCode: addon?.code || '',
-      },
-    });
+    const rzpOrder = cfg.sandboxMode
+      ? { id: `order_sandbox_${crypto.randomBytes(6).toString('hex')}` }
+      : await this.getRazorpayClient().orders.create({
+          amount: breakdown.totalAmountPaise,
+          currency: 'INR',
+          receipt: orderNumber,
+          notes: {
+            orderNumber,
+            userId: user.id,
+            itemType: dto.itemType,
+            planCode: plan?.code || '',
+            addonCode: addon?.code || '',
+          },
+        });
 
     const dbOrder = await this.prisma.paymentOrder.create({
       data: {
@@ -363,7 +377,8 @@ export class PaymentsService implements OnModuleInit {
       orderId: dbOrder.id,
       orderNumber: dbOrder.orderNumber,
       razorpayOrderId: rzpOrder.id,
-      razorpayKeyId: cfg.keyId,
+      razorpayKeyId: cfg.sandboxMode ? 'rzp_local_sandbox' : cfg.keyId,
+      sandboxMode: cfg.sandboxMode,
       environment: cfg.environment,
       currency: 'INR',
       amountPaise: breakdown.totalAmountPaise,
@@ -662,6 +677,77 @@ export class PaymentsService implements OnModuleInit {
         invoice,
       };
     });
+  }
+
+  /**
+   * Strictly non-production local sandbox completion helper.
+   * Refuses to execute in production, live mode, or when real Razorpay keys are configured.
+   */
+  async completeSandboxOrder(
+    user: AuthUser,
+    orderId: string,
+    outcome: 'CAPTURED' | 'PENDING' | 'FAILED',
+    method = 'upi',
+  ) {
+    const cfg = this.getPaymentsConfig();
+    if (!cfg.sandboxMode) {
+      throw new ForbiddenException(
+        'Local sandbox mode is disabled. It is only available in non-production test mode without live keys.',
+      );
+    }
+
+    const order = await this.prisma.paymentOrder.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Payment order not found.');
+    if (order.userId !== user.id) {
+      throw new ForbiddenException('You do not own this payment order.');
+    }
+
+    if (outcome === 'FAILED') {
+      await this.prisma.paymentOrder.update({
+        where: { id: order.id },
+        data: { status: 'FAILED', failureReason: 'Simulated failure in local sandbox' },
+      });
+      return {
+        status: 'FAILED',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        message: 'Simulated payment failure. No charge was made; you can retry.',
+      };
+    }
+
+    if (outcome === 'PENDING') {
+      await this.prisma.paymentOrder.update({
+        where: { id: order.id },
+        data: { status: 'PENDING' },
+      });
+      return {
+        status: 'PENDING',
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        message: 'Simulated pending state. Verification is in progress.',
+      };
+    }
+
+    const fakePaymentId = `pay_sandbox_${crypto.randomBytes(6).toString('hex')}`;
+    const result = await this.fulfillCapturedOrder({
+      orderId: order.id,
+      razorpayOrderId: order.razorpayOrderId || `order_sandbox_${order.id.slice(0, 8)}`,
+      razorpayPaymentId: fakePaymentId,
+      amountPaise: order.totalAmountPaise,
+      currency: order.currency,
+      method,
+      signatureVerified: true,
+      rawSummary: { source: 'local_sandbox', outcome: 'CAPTURED', method },
+      actorUserId: user.id,
+    });
+
+    return {
+      ...result,
+      status: 'CAPTURED',
+      razorpayPaymentId: fakePaymentId,
+      sandboxMode: true,
+      message: 'Sandbox payment completed and plan activated (no real money charged).',
+    };
   }
 
   async verifyCheckoutPayment(user: AuthUser, dto: VerifyPaymentDto) {

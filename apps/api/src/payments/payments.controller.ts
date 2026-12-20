@@ -58,6 +58,23 @@ export class PaymentsController {
     return this.payments.verifyCheckoutPayment(user, dto);
   }
 
+  @Post('sandbox/complete')
+  @UseGuards(JwtAuthGuard)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Non-production local sandbox checkout simulator (disabled in production)' })
+  completeSandbox(
+    @CurrentUser() user: AuthUser,
+    @Body() body: { orderId: string; outcome: 'CAPTURED' | 'PENDING' | 'FAILED'; method?: string },
+  ) {
+    return this.payments.completeSandboxOrder(
+      user,
+      body.orderId,
+      body.outcome || 'CAPTURED',
+      body.method || 'upi',
+    );
+  }
+
   @Post('webhook')
   @Throttle({ default: { limit: 120, ttl: 60000 } })
   @ApiOperation({ summary: 'Razorpay webhook handler (raw-body HMAC verification & idempotency)' })
