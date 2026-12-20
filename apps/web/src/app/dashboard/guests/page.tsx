@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_GUEST_GROUPS } from '@utsavly/shared';
-import { Download, Edit3, Plus, RefreshCw, Search, ShieldOff, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, Download, Edit3, Plus, RefreshCw, Search, ShieldOff, Trash2, Upload } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card, Input, ModalDialog, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
@@ -25,7 +26,27 @@ interface HouseholdRow {
 }
 
 export default function GuestsPage() {
-  const { activeEventId, activeEvent } = useDashboardEvent();
+  const queryClient = useQueryClient();
+  const { activeEventId, activeEvent, refetchEvents } = useDashboardEvent();
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('returnTo');
+    if (raw && raw.startsWith('/dashboard/')) {
+      setReturnTo(raw);
+    }
+  }, []);
+
+  const invalidateSharedGuestViews = async () => {
+    await Promise.all([
+      refetch(),
+      queryClient.invalidateQueries({ queryKey: ['save-the-date-share-households'] }),
+      queryClient.invalidateQueries({ queryKey: ['sharing-households'] }),
+      queryClient.invalidateQueries({ queryKey: ['household-share'] }),
+    ]);
+    await refetchEvents();
+  };
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
   const [rsvpFilter, setRsvpFilter] = useState('');
@@ -143,7 +164,7 @@ export default function GuestsPage() {
         setStatusMsg('Household added with a unique invitation token.');
       }
       setAddOpen(false);
-      await refetch();
+      await invalidateSharedGuestViews();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to save household');
     }
@@ -164,7 +185,7 @@ export default function GuestsPage() {
       setStatusMsg(
         `Imported ${res.importedCount} households (${res.duplicateCount} duplicates skipped).`,
       );
-      await refetch();
+      await invalidateSharedGuestViews();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'CSV import failed');
     }
@@ -186,7 +207,7 @@ export default function GuestsPage() {
       method: 'POST',
     });
     setStatusMsg('Invitation link regenerated.');
-    await refetch();
+    await invalidateSharedGuestViews();
   };
 
   const handleRevoke = async (id: string) => {
@@ -195,13 +216,13 @@ export default function GuestsPage() {
       method: 'POST',
     });
     setStatusMsg('Invitation link revoked.');
-    await refetch();
+    await invalidateSharedGuestViews();
   };
 
   const handleDelete = async (id: string) => {
     if (!window.confirm('Delete this household from the guest list?')) return;
     await apiFetch(`/events/${activeEventId}/households/${id}`, { method: 'DELETE' });
-    await refetch();
+    await invalidateSharedGuestViews();
   };
 
   const items = data?.items || [];
@@ -210,6 +231,14 @@ export default function GuestsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
+          {returnTo && (
+            <Link
+              href={returnTo}
+              className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-maroon-800 hover:underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Selected Invitation
+            </Link>
+          )}
           <h1 className="font-serif text-3xl font-semibold text-maroon-900">
             Guests &amp; Households
           </h1>

@@ -1136,4 +1136,5 @@ export * from './cinematic-hero';
 export * from './background-music';
 export * from './brand';
 export * from './save-the-date';
+export * from './couple-ordering';
 

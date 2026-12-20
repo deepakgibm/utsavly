@@ -8,6 +8,7 @@ import {
   getEffectiveGuestConfig,
   normalizeGuestExperienceConfig,
   ReorderableSectionKey,
+  resolveOrderedCoupleNames,
 } from '@utsavly/shared';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
 import type { InvitationRendererProps } from '@/components/themes/InvitationRenderer';
@@ -70,12 +71,29 @@ export function RamMandirAyodhyaTemplate({
   const effectiveMainDate = event.mainEventDate || event.startDate;
   const formattedDate = formatDateInTz(effectiveMainDate, event.timezone);
 
+  const orderedCouple =
+    design.orderedCoupleNames ||
+    resolveOrderedCoupleNames({
+      brideName: event.honoreeSecondaryName,
+      groomName: event.honoreePrimaryName,
+      hostSide: design.hostSide ?? event.defaultHostSide,
+      coupleNameOrder: design.coupleNameOrder ?? event.defaultCoupleNameOrder,
+      fallbackCombined: design.coupleOrHostNames,
+      preserveLegacyWhenUnset: true,
+    });
+  const hasExplicitOrdering = Boolean(
+    design.orderedCoupleNames ||
+      design.hostSide ||
+      design.coupleNameOrder ||
+      event.defaultHostSide ||
+      event.defaultCoupleNameOrder,
+  );
   const { first, second, monogram } = extractCoupleParts(
-    design.coupleOrHostNames,
-    event.honoreePrimaryName,
-    event.honoreeSecondaryName,
-    config.content.brideFullName,
-    config.content.groomFullName,
+    hasExplicitOrdering ? orderedCouple.combined : design.coupleOrHostNames,
+    hasExplicitOrdering ? orderedCouple.firstName : event.honoreePrimaryName,
+    hasExplicitOrdering ? orderedCouple.secondName || undefined : event.honoreeSecondaryName,
+    hasExplicitOrdering ? orderedCouple.firstName : config.content.brideFullName,
+    hasExplicitOrdering ? orderedCouple.secondName || undefined : config.content.groomFullName,
   );
   const coupleTitle = second ? `${first} & ${second}` : first;
 

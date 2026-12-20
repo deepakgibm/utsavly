@@ -44,7 +44,7 @@ export function SaveTheDateChoiceScreen({
               </span>
             </div>
             <h3 className="mt-5 font-serif text-2xl font-semibold text-maroon-900">
-              Wedding Invitation
+              Full Wedding Invitation
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-ink-700">
               Create a complete wedding invitation with ceremonies, event schedules, family details, venue, guest management and RSVP.
@@ -57,7 +57,7 @@ export function SaveTheDateChoiceScreen({
           </div>
 
           <div className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-maroon-800 transition-transform group-hover:translate-x-1">
-            Create Invitation <ArrowRight className="h-4 w-4" />
+            Create Full Wedding Invitation <ArrowRight className="h-4 w-4" />
           </div>
         </button>
 

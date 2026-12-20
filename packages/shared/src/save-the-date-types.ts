@@ -1,8 +1,24 @@
 export type SaveTheDateStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export const SAVE_THE_DATE_CATEGORIES = [
-  'Traditional Indian Wedding',
+  'Royal Indian Heritage',
+  'Traditional Wedding',
   'Modern Minimalist',
+  'Floral and Botanical',
+  'Luxury and Elegant',
+  'Couple Photography',
+  'Illustrated Couple',
+  'Caricature',
+  'Destination Wedding',
+  'Vintage and Editorial',
+  'Contemporary',
+  'Cultural and Religious',
+  'Neutral and Generic',
+  'Custom Design',
+] as const;
+
+export const SAVE_THE_DATE_LEGACY_CATEGORIES = [
+  'Traditional Indian Wedding',
   'Royal and Luxury',
   'Floral and Nature',
   'Romantic and Couple',
@@ -10,6 +26,8 @@ export const SAVE_THE_DATE_CATEGORIES = [
 ] as const;
 
 export type SaveTheDateCategory = (typeof SAVE_THE_DATE_CATEGORIES)[number];
+export type SaveTheDateLegacyCategory = (typeof SAVE_THE_DATE_LEGACY_CATEGORIES)[number];
+export type SaveTheDateAnyCategory = SaveTheDateCategory | SaveTheDateLegacyCategory;
 
 export const SAVE_THE_DATE_DESIGN_STYLES = [
   'Traditional',
@@ -267,7 +285,32 @@ export type SaveTheDateFontFamily =
   | 'Courier Prime';
 
 export type SaveTheDateTextAlign = 'left' | 'center' | 'right';
-export type SaveTheDateOrientation = 'portrait' | 'square' | 'story';
+export type SaveTheDateOrientation =
+  | 'portrait'
+  | 'square'
+  | 'story'
+  | 'social-portrait'
+  | 'landscape'
+  | 'custom';
+
+export interface SaveTheDateCustomTextBlock {
+  id: string;
+  text: string;
+  /** Percentage X offset from center (-46 to 46) */
+  x: number;
+  /** Percentage Y offset from center (-46 to 46) */
+  y: number;
+  fontFamily: SaveTheDateFontFamily;
+  fontSize: number;
+  color: string;
+  fontWeight: 300 | 400 | 500 | 600 | 700;
+  textAlign: SaveTheDateTextAlign;
+  rotation: number;
+  opacity: number;
+  zIndex: number;
+  locked?: boolean;
+  visible?: boolean;
+}
 
 export interface SaveTheDateDecorativeElement {
   id: string;
@@ -300,6 +343,8 @@ export interface SaveTheDateDecorativeElement {
   zIndex?: number;
   /** Optional visibility toggle */
   visible?: boolean;
+  /** Optional lock toggle preventing drag/edits */
+  locked?: boolean;
 }
 
 export interface SaveTheDateTextStyle {
@@ -312,6 +357,9 @@ export interface SaveTheDateTextStyle {
   letterSpacing: number;
   italic?: boolean;
   uppercase?: boolean;
+  offsetX?: number;
+  offsetY?: number;
+  visible?: boolean;
 }
 
 export interface SaveTheDateBackgroundConfig {
@@ -361,6 +409,9 @@ export interface SaveTheDateCoupleConfig {
 export interface SaveTheDateVisibilityConfig {
   showHeading: boolean;
   showIntro: boolean;
+  showCoupleNames?: boolean;
+  showDate?: boolean;
+  showCountdown?: boolean;
   showMessage: boolean;
   showDayOfWeek: boolean;
   showTime: boolean;
@@ -369,6 +420,8 @@ export interface SaveTheDateVisibilityConfig {
   showFamilyNames: boolean;
   showContactDetails: boolean;
   showMusicToggle: boolean;
+  showAddToCalendar?: boolean;
+  showFormalToFollow?: boolean;
 }
 
 export interface SaveTheDateContentLabels {
@@ -376,10 +429,15 @@ export interface SaveTheDateContentLabels {
   timePrefix: string;
   venuePrefix: string;
   footerNote: string;
+  formalToFollowText?: string;
+  rsvpButtonLabel?: string;
+  monogramText?: string;
 }
 
 export interface SaveTheDatePhotoConfig {
   imageUrl: string;
+  secondaryImageUrl?: string;
+  layoutMode?: 'single' | 'duo-side' | 'duo-arch';
   frameShape: 'arch' | 'circle' | 'rect' | 'polaroid' | 'oval';
   scale: number;
   posX: number;
@@ -390,11 +448,14 @@ export interface SaveTheDatePhotoConfig {
 
 export interface SaveTheDateLayoutConfig {
   orientation: SaveTheDateOrientation;
+  customWidth?: number;
+  customHeight?: number;
   paddingX: number;
   paddingY: number;
   contentOffsetY: number;
   dateLayout: 'editorial-bar' | 'stacked-hero' | 'split-columns' | 'pill-badge';
   showSafeGuides?: boolean;
+  showQrOnExport?: boolean;
   composition?: SaveTheDateComposition;
   accentBarColor?: string;
   cardSurfaceColor?: string;
@@ -420,6 +481,7 @@ export interface SaveTheDateCustomizationConfig {
   labels: SaveTheDateContentLabels;
   layout: SaveTheDateLayoutConfig;
   photo?: SaveTheDatePhotoConfig;
+  customTexts?: SaveTheDateCustomTextBlock[];
 }
 
 export interface SaveTheDateSampleData {
@@ -451,6 +513,7 @@ export interface SaveTheDateTemplateDefinition {
   isFeatured: boolean;
   isPopular: boolean;
   isTrending: boolean;
+  isPremium?: boolean;
   popularityScore: number;
   addedAt: string;
   previewImageUrl?: string | null;

@@ -252,6 +252,8 @@ model Event {
   travelNotes             String?
   guestContactPhone    String?
   guestContactEmail    String?
+  defaultHostSide      String?       @map("default_host_side")
+  defaultCoupleNameOrder String?     @map("default_couple_name_order")
   metadata             Json          @default("{}")
   createdAt            DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime      @updatedAt @db.Timestamptz(3)
@@ -261,10 +263,12 @@ model Event {
   template             EventTemplate?     @relation(fields: [templateId], references: [id])
   members              EventMember[]
   invitationDesign     InvitationDesign?
+  invitationVariants   InvitationVariant[]
   venues               Venue[]
   functions            EventFunction[]
   households           GuestHousehold[]
   rsvps                RSVP[]
+  saveTheDateRsvps     SaveTheDateRsvp[]
   planningCategories   PlanningCategory[]
   planningTasks        PlanningTask[]
   giftItems            GiftItem[]
@@ -311,6 +315,8 @@ model InvitationDesign {
   invitationMessage    String
   coupleOrHostNames    String
   familyBlessings      String?
+  hostSide             String?         @map("host_side")
+  coupleNameOrder      String?         @map("couple_name_order")
   customPalette        Json?
   customFonts          Json?
   coverImageUrl        String?
@@ -406,14 +412,17 @@ model GuestHousehold {
   lastOpenedAt        DateTime?            @db.Timestamptz(3)
   whatsappConsent     Boolean              @default(true)
   emailConsent        Boolean              @default(true)
+  invitationVariantId String?              @map("invitation_variant_id") @db.Uuid
   createdAt           DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt           DateTime             @updatedAt @db.Timestamptz(3)
   deletedAt           DateTime?            @db.Timestamptz(3)
 
   event               Event                @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  invitationVariant   InvitationVariant?   @relation(fields: [invitationVariantId], references: [id], onDelete: SetNull)
   members             GuestMember[]
   deliveries          InvitationDelivery[]
   rsvp                RSVP?
+  saveTheDateRsvps    SaveTheDateRsvp[]
   giftIntents         GiftIntent[]
   notifications       Notification[]
 
@@ -482,6 +491,7 @@ model RSVP {
   departureMode       String?
   departureAssistance String?
   submittedByGuest    Boolean        @default(false)
+  rsvpStage           String         @default("FINAL_INVITATION") @map("rsvp_stage")
   lastModifiedBy    String?
   respondedAt       DateTime?      @db.Timestamptz(3)
   createdAt         DateTime       @default(now()) @db.Timestamptz(3)
@@ -730,6 +740,7 @@ model SaveTheDateTemplate {
   isFeatured       Boolean       @default(false) @map("is_featured")
   isPopular        Boolean       @default(false) @map("is_popular")
   isTrending       Boolean       @default(false) @map("is_trending")
+  isPremium        Boolean       @default(false) @map("is_premium")
   isActive         Boolean       @default(true) @map("is_active")
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -765,6 +776,15 @@ model SaveTheDate {
   selectedTemplateId   String?              @map("selected_template_id") @db.Uuid
   customizationConfig  Json                 @default("{}") @map("customization_config")
   status               SaveTheDateStatus    @default(DRAFT)
+  hostSide             String               @default("BOTH_FAMILIES") @map("host_side")
+  coupleNameOrder      String               @default("BRIDE_FIRST") @map("couple_name_order")
+  variantLabel         String?              @map("variant_label")
+  rsvpEnabled          Boolean              @default(false) @map("rsvp_enabled")
+  rsvpConfig           Json                 @default("{}") @map("rsvp_config")
+  showFormalInviteLink Boolean              @default(false) @map("show_formal_invite_link")
+  viewCount            Int                  @default(0) @map("view_count")
+  shareCount           Int                  @default(0) @map("share_count")
+  autosavedAt          DateTime?            @map("autosaved_at") @db.Timestamptz(3)
   publishedUrl         String?              @map("published_url")
   publishedAt          DateTime?            @map("published_at") @db.Timestamptz(3)
   publishedSnapshot    Json?                @map("published_snapshot")
@@ -775,9 +795,64 @@ model SaveTheDate {
   user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   event                Event?               @relation(fields: [eventId], references: [id], onDelete: SetNull)
   selectedTemplate     SaveTheDateTemplate? @relation(fields: [selectedTemplateId], references: [id], onDelete: SetNull)
+  rsvps                SaveTheDateRsvp[]
 
   @@index([userId, deletedAt])
   @@index([eventId, deletedAt])
   @@index([status, deletedAt])
   @@map("save_the_date")
+}
+
+model InvitationVariant {
+  id               String           @id @default(uuid()) @db.Uuid
+  eventId          String           @map("event_id") @db.Uuid
+  variantKey       String           @map("variant_key")
+  label            String
+  hostSide         String           @default("BOTH_FAMILIES") @map("host_side")
+  coupleNameOrder  String           @default("BRIDE_FIRST") @map("couple_name_order")
+  overrides        Json             @default("{}")
+  isDefault        Boolean          @default(false) @map("is_default")
+  isActive         Boolean          @default(true) @map("is_active")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event            Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  households       GuestHousehold[]
+
+  @@unique([eventId, variantKey])
+  @@index([eventId, isActive])
+  @@map("invitation_variants")
+}
+
+model SaveTheDateRsvp {
+  id                  String          @id @default(uuid()) @db.Uuid
+  saveTheDateId       String          @map("save_the_date_id") @db.Uuid
+  eventId             String?         @map("event_id") @db.Uuid
+  householdId         String?         @map("household_id") @db.Uuid
+  tokenHash           String?         @map("token_hash")
+  respondentName      String?         @map("respondent_name")
+  respondentPhone     String?         @map("respondent_phone")
+  respondentEmail     String?         @map("respondent_email")
+  responseStatus      String          @default("PLANNING_TO_ATTEND") @map("response_status")
+  adultsCount         Int             @default(1) @map("adults_count")
+  childrenCount       Int             @default(0) @map("children_count")
+  expectedArrivalDate DateTime?       @map("expected_arrival_date") @db.Timestamptz(3)
+  guestMessage        String?         @map("guest_message")
+  customAnswers       Json            @default("[]") @map("custom_answers")
+  rsvpStage           String          @default("SAVE_THE_DATE") @map("rsvp_stage")
+  matchedStatus       String          @default("LINKED") @map("matched_status")
+  submittedByGuest    Boolean         @default(true) @map("submitted_by_guest")
+  respondedAt         DateTime        @default(now()) @map("responded_at") @db.Timestamptz(3)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  saveTheDate         SaveTheDate     @relation(fields: [saveTheDateId], references: [id], onDelete: Cascade)
+  event               Event?          @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  household           GuestHousehold? @relation(fields: [householdId], references: [id], onDelete: SetNull)
+
+  @@unique([saveTheDateId, householdId])
+  @@index([saveTheDateId, responseStatus])
+  @@index([eventId, householdId])
+  @@index([saveTheDateId, matchedStatus])
+  @@map("save_the_date_rsvps")
 }

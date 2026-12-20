@@ -27,6 +27,7 @@ async function main() {
         isFeatured: tpl.isFeatured,
         isPopular: tpl.isPopular,
         isTrending: tpl.isTrending,
+        isPremium: Boolean(tpl.isPremium),
         isActive: true,
       },
       update: {
@@ -46,6 +47,7 @@ async function main() {
         isFeatured: tpl.isFeatured,
         isPopular: tpl.isPopular,
         isTrending: tpl.isTrending,
+        isPremium: Boolean(tpl.isPremium),
         isActive: true,
       },
     });

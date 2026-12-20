@@ -1,6 +1,12 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SaveTheDateStatus } from '@prisma/client';
+import {
+  buildSaveTheDateCalendarLinks,
+  resolveOrderedCoupleNames,
+  resolveSaveTheDateDimensions,
+  toggleCoupleNameOrder,
+} from '@utsavly/shared';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { MediaService } from '../media/media.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -47,6 +53,19 @@ function makeMocks(enabled = true) {
     rSVP: {
       update: jest.fn(),
       delete: jest.fn(),
+    },
+    saveTheDateRsvp: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findUnique: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
+      upsert: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    guestHousehold: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      findMany: jest.fn().mockResolvedValue([]),
     },
   } as unknown as PrismaService;
 
@@ -166,5 +185,255 @@ describe('SaveTheDateService', () => {
     expect(res).toEqual({ deleted: true, id: STD_ID });
     expect((prisma.invitationDesign.delete as jest.Mock)).not.toHaveBeenCalled();
     expect((prisma.rSVP.delete as jest.Mock)).not.toHaveBeenCalled();
+  });
+
+  it('orders bride & groom names per hostSide while preserving untouched legacy invitations', () => {
+    const brideSide = resolveOrderedCoupleNames({
+      brideName: 'Anjali',
+      groomName: 'Yash',
+      hostSide: 'BRIDE_FAMILY',
+    });
+    expect(brideSide.firstName).toBe('Anjali');
+    expect(brideSide.secondName).toBe('Yash');
+    expect(brideSide.combined).toBe('Anjali & Yash');
+
+    const groomSide = resolveOrderedCoupleNames({
+      brideName: 'Anjali',
+      groomName: 'Yash',
+      hostSide: 'GROOM_FAMILY',
+    });
+    expect(groomSide.firstName).toBe('Yash');
+    expect(groomSide.secondName).toBe('Anjali');
+    expect(groomSide.combined).toBe('Yash & Anjali');
+
+    const toggled = toggleCoupleNameOrder(brideSide.effectiveOrder);
+    expect(toggled).toBe('GROOM_FIRST');
+
+    const legacy = resolveOrderedCoupleNames({
+      brideName: 'Anjali',
+      groomName: 'Yash',
+      hostSide: null,
+      coupleNameOrder: null,
+      fallbackCombined: 'Yash weds Anjali',
+      preserveLegacyWhenUnset: true,
+    });
+    expect(legacy.combined).toBe('Yash weds Anjali');
+  });
+
+  it('builds Google, Outlook, and ICS calendar links with timed and all-day fallback', () => {
+    const timed = buildSaveTheDateCalendarLinks({
+      title: 'Save the Date: Anjali & Yash',
+      weddingDate: '2027-02-14',
+      weddingTime: '6:30 PM onwards',
+      showTime: true,
+      timezone: 'Asia/Kolkata',
+      venueName: 'Rambagh Palace',
+      city: 'Jaipur',
+    });
+    expect(timed).not.toBeNull();
+    expect(timed!.isAllDay).toBe(false);
+    expect(timed!.googleCalendarUrl).toContain('20270214T183000');
+    expect(timed!.icsContent).toContain('DTSTART;TZID=Asia/Kolkata:20270214T183000');
+
+    const allDay = buildSaveTheDateCalendarLinks({
+      title: 'Save the Date: Anjali & Yash',
+      weddingDate: '2027-02-14',
+      weddingTime: '',
+      showTime: false,
+      timezone: 'Asia/Kolkata',
+    });
+    expect(allDay!.isAllDay).toBe(true);
+    expect(allDay!.icsContent).toContain('DTSTART;VALUE=DATE:20270214');
+  });
+
+  it('resolves supported social, print, and custom card dimensions', () => {
+    expect(resolveSaveTheDateDimensions({ orientation: 'portrait' })).toMatchObject({
+      canvasWidth: 420,
+      canvasHeight: 588,
+      exportWidth: 1080,
+      exportHeight: 1512,
+    });
+    expect(resolveSaveTheDateDimensions({ orientation: 'square' })).toMatchObject({
+      canvasWidth: 420,
+      canvasHeight: 420,
+      exportWidth: 1080,
+      exportHeight: 1080,
+    });
+    expect(resolveSaveTheDateDimensions({ orientation: 'landscape' })).toMatchObject({
+      canvasWidth: 640,
+      canvasHeight: 360,
+      exportWidth: 1920,
+      exportHeight: 1080,
+      isLandscape: true,
+    });
+    expect(
+      resolveSaveTheDateDimensions({ orientation: 'custom', customWidth: 1200, customHeight: 1600 }),
+    ).toMatchObject({ exportWidth: 1200, exportHeight: 1600, isLandscape: false });
+  });
+
+  it('stores early Save the Date RSVP in SaveTheDateRsvp without touching authoritative RSVP and isolates generic PII', async () => {
+    const { prisma, service } = makeMocks(true);
+    (prisma.saveTheDate.findFirst as jest.Mock).mockResolvedValue({
+      id: STD_ID,
+      userId: MOCK_USER.id,
+      eventId: null,
+      slug: 'anjali-yash',
+      groomName: 'Yash',
+      brideName: 'Anjali',
+      hostSide: 'BRIDE_FAMILY',
+      coupleNameOrder: 'BRIDE_FIRST',
+      weddingDate: new Date('2027-02-14T12:00:00.000Z'),
+      status: SaveTheDateStatus.PUBLISHED,
+      deletedAt: null,
+      rsvpEnabled: true,
+      rsvpConfig: { mode: 'COUNT', allowPublicSubmissions: true },
+      customizationConfig: {},
+      publishedSnapshot: null,
+      selectedTemplate: { slug: 'floral-romance', templateName: 'Floral Romance' },
+    });
+
+    (prisma.saveTheDateRsvp.create as jest.Mock).mockResolvedValue({
+      id: '99999999-9999-4999-8999-999999999999',
+      responseStatus: 'PLANNING_TO_ATTEND',
+      adultsCount: 3,
+      childrenCount: 1,
+      matchedStatus: 'PENDING_REVIEW',
+      respondedAt: new Date(),
+    });
+
+    const submitted = await service.submitPublicRsvp('anjali-yash', {
+      respondentName: 'Sharma Family',
+      responseStatus: 'PLANNING_TO_ATTEND',
+      adultsCount: 3,
+      childrenCount: 1,
+    });
+    expect(submitted.rsvpStage).toBe('SAVE_THE_DATE');
+    expect(submitted.matchedStatus).toBe('PENDING_REVIEW');
+    expect((prisma.rSVP.update as jest.Mock)).not.toHaveBeenCalled();
+
+    const pub = await service.getPublicBySlug('anjali-yash');
+    expect(pub.household).toBeNull();
+    expect(pub.earlyRsvp).toBeNull();
+  });
+
+  it('zeroes attendance fields and custom answers when Save the Date guest selects UNABLE_TO_ATTEND', async () => {
+    const { prisma, service } = makeMocks(true);
+    (prisma.saveTheDate.findFirst as jest.Mock).mockResolvedValue({
+      id: STD_ID,
+      userId: MOCK_USER.id,
+      eventId: null,
+      slug: 'anjali-yash',
+      groomName: 'Yash',
+      brideName: 'Anjali',
+      hostSide: 'BRIDE_FAMILY',
+      coupleNameOrder: 'BRIDE_FIRST',
+      weddingDate: new Date('2027-02-14T12:00:00.000Z'),
+      status: SaveTheDateStatus.PUBLISHED,
+      deletedAt: null,
+      rsvpEnabled: true,
+      rsvpConfig: { mode: 'CUSTOM', allowPublicSubmissions: true, hideDeclineOption: false },
+      customizationConfig: {},
+      publishedSnapshot: null,
+      selectedTemplate: { slug: 'floral-romance', templateName: 'Floral Romance' },
+    });
+
+    (prisma.saveTheDateRsvp.create as jest.Mock).mockImplementation(async ({ data }) => ({
+      id: '99999999-9999-4999-8999-999999999998',
+      ...data,
+      respondedAt: new Date(),
+    }));
+
+    const declined = await service.submitPublicRsvp('anjali-yash', {
+      respondentName: 'Mehta Family',
+      responseStatus: 'UNABLE_TO_ATTEND',
+      adultsCount: 4,
+      childrenCount: 2,
+      expectedArrivalDate: '2027-02-13',
+      guestMessage: 'Sending warm blessings from afar!',
+      customAnswers: [{ questionId: 'q1', answer: 'Yes' }],
+    });
+
+    expect(declined.adultsCount).toBe(0);
+    expect(declined.childrenCount).toBe(0);
+    expect((prisma.saveTheDateRsvp.create as jest.Mock)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          responseStatus: 'UNABLE_TO_ATTEND',
+          adultsCount: 0,
+          childrenCount: 0,
+          expectedArrivalDate: null,
+          customAnswers: [],
+          guestMessage: 'Sending warm blessings from afar!',
+        }),
+      }),
+    );
+  });
+
+  it('preserves publishedSnapshot during draft update() on a PUBLISHED card and keeps groomName/brideName intact across order swaps', async () => {
+    const { prisma, service } = makeMocks(true);
+    const frozenSnapshot = {
+      id: STD_ID,
+      slug: 'meera-aarav',
+      groomName: 'Aarav',
+      brideName: 'Meera',
+      hostSide: 'BRIDE_FAMILY',
+      coupleNameOrder: 'BRIDE_FIRST',
+      orderedCoupleNames: {
+        firstName: 'Meera',
+        secondName: 'Aarav',
+        combined: 'Meera & Aarav',
+        effectiveOrder: 'BRIDE_FIRST',
+        hostSide: 'BRIDE_FAMILY',
+      },
+      selectedTemplateSlug: 'floral-romance',
+      selectedTemplateName: 'Floral Romance',
+      customizationConfig: {},
+    };
+
+    (prisma.saveTheDate.findFirst as jest.Mock).mockResolvedValue({
+      id: STD_ID,
+      userId: MOCK_USER.id,
+      eventId: null,
+      slug: 'meera-aarav',
+      groomName: 'Aarav',
+      brideName: 'Meera',
+      hostSide: 'BRIDE_FAMILY',
+      coupleNameOrder: 'BRIDE_FIRST',
+      weddingDate: new Date('2027-11-18T12:00:00.000Z'),
+      status: SaveTheDateStatus.PUBLISHED,
+      deletedAt: null,
+      customizationConfig: {},
+      publishedSnapshot: frozenSnapshot,
+      selectedTemplateId: TPL_ID,
+      selectedTemplate: { id: TPL_ID, slug: 'floral-romance', templateName: 'Floral Romance' },
+    });
+
+    (prisma.saveTheDate.update as jest.Mock).mockImplementation(async ({ data }) => ({
+      id: STD_ID,
+      userId: MOCK_USER.id,
+      slug: data.slug || 'meera-aarav',
+      groomName: data.groomName ?? 'Aarav',
+      brideName: data.brideName ?? 'Meera',
+      hostSide: data.hostSide ?? 'GROOM_FAMILY',
+      coupleNameOrder: data.coupleNameOrder ?? 'GROOM_FIRST',
+      weddingDate: new Date('2027-11-18T12:00:00.000Z'),
+      status: SaveTheDateStatus.PUBLISHED,
+      deletedAt: null,
+      customizationConfig: data.customizationConfig || {},
+      publishedSnapshot: frozenSnapshot,
+      selectedTemplate: { id: TPL_ID, slug: 'floral-romance', templateName: 'Floral Romance' },
+    }));
+
+    const updated = await service.update(MOCK_USER, STD_ID, {
+      hostSide: 'GROOM_FAMILY',
+      coupleNameOrder: 'GROOM_FIRST',
+      isAutosave: true,
+    });
+
+    expect((prisma.saveTheDate.update as jest.Mock)).toHaveBeenCalledTimes(1);
+    expect(updated.groomName).toBe('Aarav');
+    expect(updated.brideName).toBe('Meera');
+    expect(updated.orderedCoupleNames.combined).toBe('Aarav & Meera');
+    expect(updated.publishedSnapshot).toEqual(frozenSnapshot);
   });
 });

@@ -11,6 +11,8 @@ import {
   Param,
   Patch,
   Post,
+  Delete,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import * as dns from 'node:dns/promises';
@@ -21,6 +23,7 @@ import { Throttle } from '@nestjs/throttler';
 import { EventStatus, GiftIntentType, InvitationStatus, Prisma } from '@prisma/client';
 import {
   CollaboratorPermission,
+  COUPLE_NAME_ORDERS,
   CoverAspectPreset,
   CoverFitMode,
   CoverImageLayout,
@@ -31,16 +34,21 @@ import {
   getRamMandirThemePalette,
   getStandardThemeFonts,
   getStandardThemePalette,
+  INVITATION_HOST_SIDES,
   MUSIC_LIBRARY_CATEGORIES,
   normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCinematicHeroConfig,
+  normalizeCoupleNameOrder,
   normalizeCoverImageSettings,
   normalizeEnvelopeDesignConfig,
   normalizeGuestExperienceConfig,
   normalizeHinduWeddingCardConfig,
+  normalizeInvitationHostSide,
   normalizeTemplateCustomConfig,
   RAM_MANDIR_THEME_META,
+  resolveEffectiveCoupleNameOrder,
+  resolveOrderedCoupleNames,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
   validateExternalAudioUrlFormat,
@@ -67,7 +75,7 @@ import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorat
 import { RequireEventPermissions } from '../common/decorators/auth.decorators';
 import { EventAccessGuard } from '../common/guards/event-access.guard';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { hashTokenWithPepper } from '../common/utils/crypto.util';
+import { hashTokenWithPepper, isValidUuid } from '../common/utils/crypto.util';
 import { PrismaService } from '../prisma/prisma.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 
@@ -249,6 +257,47 @@ class UpdateInvitationDesignDto {
   @IsObject()
   @IsOptional()
   backgroundMusic?: Record<string, unknown> | null;
+
+  @IsIn([...INVITATION_HOST_SIDES])
+  @IsOptional()
+  hostSide?: string | null;
+
+  @IsIn([...COUPLE_NAME_ORDERS])
+  @IsOptional()
+  coupleNameOrder?: string | null;
+}
+
+class UpsertInvitationVariantDto {
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  label!: string;
+
+  @IsString()
+  @MinLength(2)
+  @MaxLength(48)
+  @IsOptional()
+  variantKey?: string;
+
+  @IsIn([...INVITATION_HOST_SIDES])
+  @IsOptional()
+  hostSide?: string;
+
+  @IsIn([...COUPLE_NAME_ORDERS])
+  @IsOptional()
+  coupleNameOrder?: string;
+
+  @IsObject()
+  @IsOptional()
+  overrides?: Record<string, unknown>;
+
+  @IsBoolean()
+  @IsOptional()
+  isDefault?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  isActive?: boolean;
 }
 
 class ValidateMusicUrlDto {
@@ -308,6 +357,10 @@ export class InvitationsService {
             giftItems: {
               where: { deletedAt: null, isVisible: true },
               orderBy: { sortOrder: 'asc' },
+            },
+            invitationVariants: {
+              where: { isActive: true },
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
             },
           },
         },
@@ -579,6 +632,23 @@ export class InvitationsService {
           ...(dto.visibleSections !== undefined
             ? { visibleSections: dto.visibleSections as Prisma.InputJsonValue }
             : {}),
+          ...(dto.hostSide !== undefined || dto.coupleNameOrder !== undefined
+            ? {
+                ...(dto.hostSide !== undefined
+                  ? { hostSide: normalizeInvitationHostSide(dto.hostSide) }
+                  : {}),
+                coupleNameOrder: resolveEffectiveCoupleNameOrder({
+                  hostSide:
+                    dto.hostSide !== undefined
+                      ? dto.hostSide
+                      : existing.hostSide,
+                  coupleNameOrder:
+                    dto.coupleNameOrder !== undefined
+                      ? normalizeCoupleNameOrder(dto.coupleNameOrder)
+                      : existing.coupleNameOrder,
+                }),
+              }
+            : {}),
           ...(nextDraftPayload !== undefined
             ? {
                 draftPayload: nextDraftPayload as unknown as Prisma.InputJsonValue,
@@ -630,6 +700,8 @@ export class InvitationsService {
       invitationMessage: design.invitationMessage,
       coupleOrHostNames: design.coupleOrHostNames,
       familyBlessings: design.familyBlessings,
+      hostSide: design.hostSide ?? null,
+      coupleNameOrder: design.coupleNameOrder ?? null,
       customPalette: publishPalette,
       customFonts: publishFonts,
       coverImageUrl: design.coverImageUrl,
@@ -697,16 +769,158 @@ export class InvitationsService {
     return updatedDesign;
   }
 
-  async resolvePublicGuestInvitation(rawToken: string) {
+  async listVariants(eventId: string) {
+    return this.prisma.invitationVariant.findMany({
+      where: { eventId, isActive: true },
+      orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  async createVariant(eventId: string, userId: string, dto: UpsertInvitationVariantDto) {
+    const hostSide = normalizeInvitationHostSide(dto.hostSide) || 'BOTH_FAMILIES';
+    const coupleNameOrder = resolveEffectiveCoupleNameOrder({
+      hostSide,
+      coupleNameOrder: dto.coupleNameOrder,
+    });
+    const baseKeyRaw = (dto.variantKey || dto.label)
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'variant';
+    const existing = await this.prisma.invitationVariant.findUnique({
+      where: { eventId_variantKey: { eventId, variantKey: baseKeyRaw } },
+    });
+    const variantKey = existing
+      ? `${baseKeyRaw.slice(0, 32)}-${Date.now().toString(36)}`
+      : baseKeyRaw;
+
+    const variant = await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.invitationVariant.updateMany({
+          where: { eventId },
+          data: { isDefault: false },
+        });
+      }
+      return tx.invitationVariant.create({
+        data: {
+          eventId,
+          variantKey,
+          label: dto.label.trim(),
+          hostSide,
+          coupleNameOrder,
+          overrides: (dto.overrides || {}) as Prisma.InputJsonValue,
+          isDefault: Boolean(dto.isDefault),
+          isActive: dto.isActive ?? true,
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'INVITATION_VARIANT_CREATED',
+      entityType: 'InvitationVariant',
+      entityId: variant.id,
+      metadata: { variantKey: variant.variantKey, hostSide, coupleNameOrder },
+    });
+    return variant;
+  }
+
+  async updateVariant(
+    eventId: string,
+    variantId: string,
+    userId: string,
+    dto: Partial<UpsertInvitationVariantDto>,
+  ) {
+    if (!isValidUuid(variantId)) {
+      throw new BadRequestException('Invalid variant ID');
+    }
+    const existing = await this.prisma.invitationVariant.findFirst({
+      where: { id: variantId, eventId },
+    });
+    if (!existing) throw new NotFoundException('Invitation variant not found');
+
+    const hostSide =
+      dto.hostSide !== undefined
+        ? normalizeInvitationHostSide(dto.hostSide) || 'BOTH_FAMILIES'
+        : existing.hostSide;
+    const coupleNameOrder = resolveEffectiveCoupleNameOrder({
+      hostSide,
+      coupleNameOrder:
+        dto.coupleNameOrder !== undefined ? dto.coupleNameOrder : existing.coupleNameOrder,
+    });
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) {
+        await tx.invitationVariant.updateMany({
+          where: { eventId, id: { not: variantId } },
+          data: { isDefault: false },
+        });
+      }
+      return tx.invitationVariant.update({
+        where: { id: variantId },
+        data: {
+          ...(dto.label !== undefined ? { label: dto.label.trim() } : {}),
+          hostSide,
+          coupleNameOrder,
+          ...(dto.overrides !== undefined
+            ? { overrides: dto.overrides as Prisma.InputJsonValue }
+            : {}),
+          ...(dto.isDefault !== undefined ? { isDefault: dto.isDefault } : {}),
+          ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'INVITATION_VARIANT_UPDATED',
+      entityType: 'InvitationVariant',
+      entityId: updated.id,
+    });
+    return updated;
+  }
+
+  async deleteVariant(eventId: string, variantId: string, userId: string) {
+    if (!isValidUuid(variantId)) {
+      throw new BadRequestException('Invalid variant ID');
+    }
+    const existing = await this.prisma.invitationVariant.findFirst({
+      where: { id: variantId, eventId },
+    });
+    if (!existing) throw new NotFoundException('Invitation variant not found');
+
+    await this.prisma.invitationVariant.delete({ where: { id: variantId } });
+    await this.audit.log({
+      actorUserId: userId,
+      eventId,
+      action: 'INVITATION_VARIANT_DELETED',
+      entityType: 'InvitationVariant',
+      entityId: variantId,
+    });
+    return { deleted: true, id: variantId };
+  }
+
+  async resolvePublicGuestInvitation(rawToken: string, variantKey?: string) {
     const tokenHash = hashTokenWithPepper(rawToken, this.pepper);
     const household = await this.prisma.guestHousehold.findUnique({
       where: { tokenHash },
       include: {
+        invitationVariant: true,
+        saveTheDateRsvps: {
+          orderBy: { respondedAt: 'desc' },
+          take: 1,
+        },
         members: { orderBy: { createdAt: 'asc' } },
         rsvp: { include: { functionRsvps: true } },
         event: {
           include: {
             invitationDesign: { include: { theme: true } },
+            invitationVariants: {
+              where: { isActive: true },
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+            },
             functions: {
               where: { deletedAt: null, isPublished: true },
               include: { venue: true },
@@ -735,10 +949,14 @@ export class InvitationsService {
         },
       },
     });
-    return this.buildPublicGuestPayload(household, true);
+    return this.buildPublicGuestPayload(household, true, variantKey);
   }
 
-  async resolvePublicGuestInvitationBySlug(eventSlug: string, guestSlug: string) {
+  async resolvePublicGuestInvitationBySlug(
+    eventSlug: string,
+    guestSlug: string,
+    variantKey?: string,
+  ) {
     const household = await this.prisma.guestHousehold.findFirst({
       where: {
         inviteSlug: guestSlug,
@@ -746,11 +964,20 @@ export class InvitationsService {
         event: { slug: eventSlug, deletedAt: null },
       },
       include: {
+        invitationVariant: true,
+        saveTheDateRsvps: {
+          orderBy: { respondedAt: 'desc' },
+          take: 1,
+        },
         members: { orderBy: { createdAt: 'asc' } },
         rsvp: { include: { functionRsvps: true } },
         event: {
           include: {
             invitationDesign: { include: { theme: true } },
+            invitationVariants: {
+              where: { isActive: true },
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+            },
             functions: {
               where: { deletedAt: null, isPublished: true },
               include: { venue: true },
@@ -779,14 +1006,18 @@ export class InvitationsService {
         },
       },
     });
-    return this.buildPublicGuestPayload(household, true);
+    return this.buildPublicGuestPayload(household, true, variantKey);
   }
 
-  async resolvePublicEventBySlug(eventSlug: string) {
+  async resolvePublicEventBySlug(eventSlug: string, variantKey?: string) {
     const event = await this.prisma.event.findUnique({
       where: { slug: eventSlug },
       include: {
         invitationDesign: { include: { theme: true } },
+        invitationVariants: {
+          where: { isActive: true },
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+        },
         functions: {
           where: { deletedAt: null, isPublished: true },
           include: { venue: true },
@@ -845,10 +1076,14 @@ export class InvitationsService {
         publishedNotes: fn.publishedNotes,
       }));
 
-    return this.formatPublicInvitationResponse(event, publicFunctions, null, now);
+    return this.formatPublicInvitationResponse(event, publicFunctions, null, now, variantKey);
   }
 
-  private async buildPublicGuestPayload(household: any, trackOpen: boolean) {
+  private async buildPublicGuestPayload(
+    household: any,
+    trackOpen: boolean,
+    variantKey?: string,
+  ) {
 
     if (!household || household.deletedAt) {
       throw new NotFoundException('Invitation not found');
@@ -913,7 +1148,7 @@ export class InvitationsService {
         publishedNotes: fn.publishedNotes,
       }));
 
-    return this.formatPublicInvitationResponse(event, permittedFunctions, household, now);
+    return this.formatPublicInvitationResponse(event, permittedFunctions, household, now, variantKey);
   }
 
   private formatPublicInvitationResponse(
@@ -921,6 +1156,7 @@ export class InvitationsService {
     functionsList: any[],
     household: any | null,
     now: Date,
+    variantKey?: string,
   ) {
 
     // Strict guest-facing DTO: serve publishedSnapshot & enforce event guest configuration
@@ -975,8 +1211,89 @@ export class InvitationsService {
       draftObj.backgroundMusic ??
       null;
 
+    // Resolve active variant (explicit ?variant= param > household assigned variant > default variant)
+    const variantsList: any[] = Array.isArray(event.invitationVariants)
+      ? event.invitationVariants
+      : [];
+    const activeVariant =
+      (variantKey
+        ? variantsList.find((v) => v.variantKey === variantKey)
+        : null) ||
+      household?.invitationVariant ||
+      variantsList.find((v) => v.isDefault) ||
+      null;
+    const variantOverrides =
+      activeVariant?.overrides && typeof activeVariant.overrides === 'object'
+        ? (activeVariant.overrides as Record<string, unknown>)
+        : {};
+
+    const resolvedHostSide =
+      activeVariant?.hostSide ??
+      (snap?.hostSide as string | null | undefined) ??
+      design.hostSide ??
+      event.defaultHostSide ??
+      null;
+    const resolvedCoupleOrder =
+      activeVariant?.coupleNameOrder ??
+      (snap?.coupleNameOrder as string | null | undefined) ??
+      design.coupleNameOrder ??
+      event.defaultCoupleNameOrder ??
+      null;
+    const rawCoupleOrHost =
+      (typeof variantOverrides.coupleOrHostNames === 'string' &&
+      variantOverrides.coupleOrHostNames.trim()
+        ? variantOverrides.coupleOrHostNames.trim()
+        : null) ||
+      (snap?.coupleOrHostNames as string) ||
+      design.coupleOrHostNames;
+
+    const orderedCoupleNames = resolveOrderedCoupleNames({
+      brideName: event.honoreeSecondaryName,
+      groomName: event.honoreePrimaryName,
+      hostSide: resolvedHostSide,
+      coupleNameOrder: resolvedCoupleOrder,
+      fallbackCombined: rawCoupleOrHost,
+      preserveLegacyWhenUnset: true,
+    });
+
+    const normalizedEnvelope = rawEnvelope
+      ? normalizeEnvelopeDesignConfig(rawEnvelope as Record<string, unknown>)
+      : null;
+    if (
+      normalizedEnvelope &&
+      typeof variantOverrides.envelopeFamilyName === 'string' &&
+      variantOverrides.envelopeFamilyName.trim()
+    ) {
+      normalizedEnvelope.familyNameText = variantOverrides.envelopeFamilyName.trim();
+      normalizedEnvelope.showFamilyName = true;
+    }
+
+    const latestEarlyRsvp =
+      household && Array.isArray(household.saveTheDateRsvps) && household.saveTheDateRsvps.length > 0
+        ? household.saveTheDateRsvps[0]
+        : null;
+    const earlyRsvpPrefill = latestEarlyRsvp
+      ? {
+          id: latestEarlyRsvp.id,
+          responseStatus: latestEarlyRsvp.responseStatus,
+          suggestedFinalStatus:
+            latestEarlyRsvp.responseStatus === 'PLANNING_TO_ATTEND'
+              ? 'ACCEPTED'
+              : latestEarlyRsvp.responseStatus === 'TENTATIVE'
+                ? 'MAYBE'
+                : 'DECLINED',
+          adultsCount: latestEarlyRsvp.adultsCount,
+          childrenCount: latestEarlyRsvp.childrenCount,
+          expectedArrivalDate: latestEarlyRsvp.expectedArrivalDate,
+          guestMessage: latestEarlyRsvp.guestMessage,
+          rsvpStage: 'SAVE_THE_DATE',
+          respondedAt: latestEarlyRsvp.respondedAt,
+        }
+      : null;
+
     return {
       guestConfig,
+      earlyRsvpPrefill,
       event: {
         id: event.id,
         slug: event.slug,
@@ -1027,14 +1344,40 @@ export class InvitationsService {
       design: {
         themeSlug: (snap?.themeSlug as string) || design.theme?.slug || STANDARD_THEME_SLUG,
         themeName: (snap?.themeName as string) || design.theme?.name || STANDARD_THEME_NAME,
-        headline: (snap?.headline as string) || design.headline,
+        headline:
+          (typeof variantOverrides.headline === 'string' && variantOverrides.headline.trim()) ||
+          (snap?.headline as string) ||
+          design.headline,
         subheadline:
-          snap && 'subheadline' in snap
+          (typeof variantOverrides.subheadline === 'string' && variantOverrides.subheadline.trim()) ||
+          (snap && 'subheadline' in snap
             ? (snap.subheadline as string | null)
-            : design.subheadline,
-        invitationMessage: (snap?.invitationMessage as string) || design.invitationMessage,
-        coupleOrHostNames: (snap?.coupleOrHostNames as string) || design.coupleOrHostNames,
-        familyBlessings: familyBlessingsVal,
+            : design.subheadline),
+        invitationMessage:
+          (typeof variantOverrides.invitationMessage === 'string' &&
+            variantOverrides.invitationMessage.trim()) ||
+          (snap?.invitationMessage as string) ||
+          design.invitationMessage,
+        coupleOrHostNames:
+          resolvedHostSide || resolvedCoupleOrder || typeof variantOverrides.coupleOrHostNames === 'string'
+            ? orderedCoupleNames.combined
+            : rawCoupleOrHost,
+        hostSide: orderedCoupleNames.hostSide,
+        coupleNameOrder: orderedCoupleNames.effectiveOrder,
+        orderedCoupleNames,
+        activeVariant: activeVariant
+          ? {
+              id: activeVariant.id,
+              variantKey: activeVariant.variantKey,
+              label: activeVariant.label,
+              hostSide: activeVariant.hostSide,
+              coupleNameOrder: activeVariant.coupleNameOrder,
+            }
+          : null,
+        familyBlessings:
+          (typeof variantOverrides.familyBlessings === 'string' &&
+            variantOverrides.familyBlessings.trim()) ||
+          familyBlessingsVal,
         customPalette:
           (snap?.customPalette as Record<string, string>) ||
           (design.customPalette as Record<string, string>) ||
@@ -1063,7 +1406,7 @@ export class InvitationsService {
         cardBackground:
           (snap && 'cardBackground' in snap ? snap.cardBackground : undefined) ??
           ((design.draftPayload as Record<string, unknown> | null)?.cardBackground ?? null),
-        envelopeConfig: rawEnvelope ? normalizeEnvelopeDesignConfig(rawEnvelope as Record<string, unknown>) : null,
+        envelopeConfig: normalizedEnvelope,
         cardConfig: rawCard ? normalizeHinduWeddingCardConfig(rawCard as Record<string, unknown>) : null,
         heroConfig: rawHero ? normalizeCinematicHeroConfig(rawHero as Record<string, unknown>) : null,
         backgroundMusic: rawMusic
@@ -1298,6 +1641,46 @@ export class InvitationsController {
   validateMusicUrl(@Body() dto: ValidateMusicUrlDto) {
     return this.invitationsService.validateExternalAudioUrl(dto.url);
   }
+
+  @Get('variants')
+  @ApiOperation({ summary: 'List active invitation variants (Bride family / Groom family / Custom) for an event' })
+  listVariants(@Param('eventId') eventId: string) {
+    return this.invitationsService.listVariants(eventId);
+  }
+
+  @Post('variants')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Create an invitation variant under the same event' })
+  createVariant(
+    @Param('eventId') eventId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpsertInvitationVariantDto,
+  ) {
+    return this.invitationsService.createVariant(eventId, user.id, dto);
+  }
+
+  @Patch('variants/:variantId')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Update an invitation variant under the same event' })
+  updateVariant(
+    @Param('eventId') eventId: string,
+    @Param('variantId') variantId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: UpsertInvitationVariantDto,
+  ) {
+    return this.invitationsService.updateVariant(eventId, variantId, user.id, dto);
+  }
+
+  @Delete('variants/:variantId')
+  @RequireEventPermissions(CollaboratorPermission.MANAGE_INVITATION)
+  @ApiOperation({ summary: 'Remove an invitation variant' })
+  deleteVariant(
+    @Param('eventId') eventId: string,
+    @Param('variantId') variantId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.invitationsService.deleteVariant(eventId, variantId, user.id);
+  }
 }
 
 @ApiTags('Public Music Library')
@@ -1322,8 +1705,11 @@ export class PublicInvitationController {
   @Get(':token')
   @Throttle({ default: { limit: 2000, ttl: 60000 } })
   @ApiOperation({ summary: 'Load guest-facing invitation via secure household token (no login)' })
-  getPublicInvitation(@Param('token') token: string) {
-    return this.invitationsService.resolvePublicGuestInvitation(token);
+  getPublicInvitation(
+    @Param('token') token: string,
+    @Query('variant') variantKey?: string,
+  ) {
+    return this.invitationsService.resolvePublicGuestInvitation(token, variantKey);
   }
 }
 
@@ -1335,8 +1721,11 @@ export class PublicEventController {
   @Get(':slug')
   @Throttle({ default: { limit: 2000, ttl: 60000 } })
   @ApiOperation({ summary: 'Load public branded event invitation by custom event slug' })
-  getPublicEventBySlug(@Param('slug') slug: string) {
-    return this.invitationsService.resolvePublicEventBySlug(slug);
+  getPublicEventBySlug(
+    @Param('slug') slug: string,
+    @Query('variant') variantKey?: string,
+  ) {
+    return this.invitationsService.resolvePublicEventBySlug(slug, variantKey);
   }
 
   @Get(':slug/guest/:guestSlug')
@@ -1345,8 +1734,9 @@ export class PublicEventController {
   getPublicGuestBySlug(
     @Param('slug') slug: string,
     @Param('guestSlug') guestSlug: string,
+    @Query('variant') variantKey?: string,
   ) {
-    return this.invitationsService.resolvePublicGuestInvitationBySlug(slug, guestSlug);
+    return this.invitationsService.resolvePublicGuestInvitationBySlug(slug, guestSlug, variantKey);
   }
 }
 

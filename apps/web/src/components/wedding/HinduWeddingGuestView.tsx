@@ -17,6 +17,7 @@ import {
   normalizeEnvelopeDesignConfig,
   normalizeGuestExperienceConfig,
   normalizeHinduWeddingCardConfig,
+  resolveOrderedCoupleNames,
   SacredDeityKey,
   WelcomingMembersBlockData,
 } from '@utsavly/shared';
@@ -123,10 +124,33 @@ export function HinduWeddingGuestView({
     }
   }, [introKey, forceEnvelopePreview, showEnvelopeFirst]);
 
-  const coupleNames =
-    event.honoreePrimaryName && event.honoreeSecondaryName
-      ? `${event.honoreePrimaryName} & ${event.honoreeSecondaryName}`
-      : design.coupleOrHostNames || event.title;
+  const orderedCouple =
+    design.orderedCoupleNames ||
+    resolveOrderedCoupleNames({
+      brideName: event.honoreeSecondaryName,
+      groomName: event.honoreePrimaryName,
+      hostSide: design.hostSide ?? event.defaultHostSide,
+      coupleNameOrder: design.coupleNameOrder ?? event.defaultCoupleNameOrder,
+      fallbackCombined: design.coupleOrHostNames || event.title,
+      preserveLegacyWhenUnset: true,
+    });
+  const coupleNames = orderedCouple.combined;
+  const heroPrimaryDisplay =
+    design.orderedCoupleNames ||
+    design.hostSide ||
+    design.coupleNameOrder ||
+    event.defaultHostSide ||
+    event.defaultCoupleNameOrder
+      ? orderedCouple.firstName
+      : event.honoreePrimaryName;
+  const heroSecondaryDisplay =
+    design.orderedCoupleNames ||
+    design.hostSide ||
+    design.coupleNameOrder ||
+    event.defaultHostSide ||
+    event.defaultCoupleNameOrder
+      ? orderedCouple.secondName || null
+      : event.honoreeSecondaryName;
 
   const eventCtx: CardEventLiveContext = {
     title: event.title,
@@ -299,8 +323,8 @@ export function HinduWeddingGuestView({
           envelopeConfig={envelope}
           eventCtx={{
             title: event.title,
-            honoreePrimaryName: event.honoreePrimaryName,
-            honoreeSecondaryName: event.honoreeSecondaryName,
+            honoreePrimaryName: heroPrimaryDisplay,
+            honoreeSecondaryName: heroSecondaryDisplay,
             coupleOrHostNames: coupleNames,
             mainEventDate: event.mainEventDate || event.startDate,
             startDate: event.startDate,

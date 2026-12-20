@@ -4,21 +4,30 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
+  COUPLE_NAME_ORDERS,
   DEFAULT_WEDDING_FUNCTIONS,
   EventTypeSlug,
   HINDU_WEDDING_TEMPLATES,
+  INVITATION_HOST_SIDES,
+  INVITATION_HOST_SIDE_LABELS,
   isValidHttpUrl,
   normalizeCustomSlug,
   RAM_MANDIR_THEME_META,
+  resolveEffectiveCoupleNameOrder,
+  resolveOrderedCoupleNames,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
   STANDARD_THEME_SUBTITLE,
   suggestEventSlug,
+  toggleCoupleNameOrder,
+  type CoupleNameOrder,
+  type InvitationHostSide,
 } from '@utsavly/shared';
-import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, ArrowRight, Check, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { SaveTheDateChoiceScreen } from '@/features/wedding/save-the-date/components/SaveTheDateChoiceScreen';
 import { useSaveTheDateFlag } from '@/features/wedding/save-the-date/hooks/useSaveTheDateFlag';
+import { saveTheDateApi } from '@/features/wedding/save-the-date/services/saveTheDateApi';
 import { Button, Card, Input, Textarea } from '@/components/ui';
 import { apiFetch } from '@/lib/api';
 import { getConfiguredAppHost } from '@/lib/app-url';
@@ -52,6 +61,9 @@ export default function NewEventWizardPage() {
   const { enabled: saveTheDateEnabled } = useSaveTheDateFlag();
   const [step, setStep] = useState(1);
   const [showWeddingChoice, setShowWeddingChoice] = useState(false);
+  const [weddingFlowMode, setWeddingFlowMode] = useState<'invitation' | 'save_the_date'>('invitation');
+  const [stdHostSide, setStdHostSide] = useState<InvitationHostSide>('BOTH_FAMILIES');
+  const [stdCoupleOrder, setStdCoupleOrder] = useState<CoupleNameOrder>('BRIDE_FIRST');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -268,8 +280,8 @@ export default function NewEventWizardPage() {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      refetchEvents();
       setActiveEventId(created.id);
+      await refetchEvents();
       router.push('/dashboard/designer');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create event');
@@ -278,20 +290,94 @@ export default function NewEventWizardPage() {
     }
   };
 
-  const STEP_LABELS = [
-    'Event Type',
-    'Basic Details',
-    'Functions',
-    'Invitation Theme',
-    'Guest Settings',
-    'Review & Save',
-  ];
+  const handleCreateSaveTheDateEvent = async () => {
+    setError(null);
+    if (!honoreePrimaryName.trim() && !honoreeSecondaryName.trim()) {
+      setError('Please enter at least the Groom Name or Bride Name.');
+      return;
+    }
+    if (!mainEventDate) {
+      setError('Wedding Date is required.');
+      return;
+    }
+
+    const ordered = resolveOrderedCoupleNames({
+      brideName: honoreeSecondaryName,
+      groomName: honoreePrimaryName,
+      hostSide: stdHostSide,
+      coupleNameOrder: stdCoupleOrder,
+    });
+    const derivedTitle =
+      title.trim() || `${ordered.combined} Wedding`.trim();
+    const derivedHosts =
+      honoreePrimaryName.trim() && honoreeSecondaryName.trim()
+        ? `${ordered.combined} Families`
+        : derivedTitle;
+
+    setSubmitting(true);
+    try {
+      const createdEvent = await apiFetch<{ id: string }>('/events', {
+        method: 'POST',
+        body: JSON.stringify({
+          eventType: EventTypeSlug.WEDDING,
+          title: derivedTitle,
+          slug: customSlug.trim() || undefined,
+          hostNames: derivedHosts,
+          honoreePrimaryName: honoreePrimaryName.trim() || undefined,
+          honoreeSecondaryName: honoreeSecondaryName.trim() || undefined,
+          defaultHostSide: stdHostSide,
+          defaultCoupleNameOrder: stdCoupleOrder,
+          mainEventDate: new Date(`${mainEventDate}T12:00:00`).toISOString(),
+          mainWeddingTime: mainWeddingTime.trim() || undefined,
+          city: city.trim() || undefined,
+          primaryVenueName: primaryVenueName.trim() || undefined,
+          rsvpEnabled: true,
+          functions: [],
+        }),
+      });
+
+      setActiveEventId(createdEvent.id);
+      await refetchEvents();
+
+      const createdStd = await saveTheDateApi.create({
+        eventId: createdEvent.id,
+        groomName: honoreePrimaryName.trim(),
+        brideName: honoreeSecondaryName.trim(),
+        hostSide: stdHostSide,
+        coupleNameOrder: stdCoupleOrder,
+        weddingDate: mainEventDate,
+        weddingTime: mainWeddingTime.trim() || undefined,
+        showTime: true,
+        venueName: primaryVenueName.trim() || undefined,
+        city: city.trim() || undefined,
+        rsvpEnabled: false,
+      });
+
+      router.push(`/dashboard/save-the-date/${createdStd.id}?openTemplates=1`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to create wedding Save the Date');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const STEP_LABELS =
+    weddingFlowMode === 'save_the_date'
+      ? ['Event Type', 'Save the Date Details']
+      : [
+          'Event Type',
+          'Basic Details',
+          'Functions',
+          'Invitation Theme',
+          'Guest Settings',
+          'Review & Save',
+        ];
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-700">
-          Step {step} of 6
+          Step {step} of {STEP_LABELS.length}
         </p>
         <h1 className="mt-1 font-serif text-3xl font-semibold text-maroon-900 sm:text-4xl">
           Create New Celebration
@@ -300,7 +386,11 @@ export default function NewEventWizardPage() {
 
       {/* Stepper */}
       <nav aria-label="Wizard Progress">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+        <ol
+          className={`grid grid-cols-2 gap-2 ${
+            STEP_LABELS.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-6'
+          }`}
+        >
           {STEP_LABELS.map((label, idx) => {
             const num = idx + 1;
             const current = step === num;
@@ -334,11 +424,14 @@ export default function NewEventWizardPage() {
         {step === 1 && showWeddingChoice && isWedding && saveTheDateEnabled && (
           <SaveTheDateChoiceScreen
             onChooseInvitation={() => {
+              setWeddingFlowMode('invitation');
               setShowWeddingChoice(false);
               setStep(2);
             }}
             onChooseSaveTheDate={() => {
-              router.push('/dashboard/save-the-date/new');
+              setWeddingFlowMode('save_the_date');
+              setShowWeddingChoice(false);
+              setStep(2);
             }}
           />
         )}
@@ -368,7 +461,119 @@ export default function NewEventWizardPage() {
           </div>
         )}
 
-        {step === 2 && (
+        {step === 2 && weddingFlowMode === 'save_the_date' && isWedding ? (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl font-semibold text-maroon-900">
+              Save the Date Wedding Details
+            </h2>
+            <p className="text-xs text-ink-600">
+              Creates your wedding celebration under My Events and opens the Save the Date designer. You can add functions and create a Full Wedding Invitation under this same event anytime later.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Groom's Full Name"
+                placeholder="e.g., Aarav Sharma"
+                value={honoreePrimaryName}
+                onChange={(e) => setHonoreePrimaryName(e.target.value)}
+              />
+              <Input
+                label="Bride's Full Name"
+                placeholder="e.g., Meera Kapoor"
+                value={honoreeSecondaryName}
+                onChange={(e) => setHonoreeSecondaryName(e.target.value)}
+              />
+
+              <div className="sm:col-span-2 grid gap-3 rounded-xl border border-ivory-200 bg-ivory-50 p-4 sm:grid-cols-2">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-maroon-900">
+                    Who is sending this invitation?
+                  </span>
+                  <select
+                    aria-label="Who is sending this invitation?"
+                    value={stdHostSide}
+                    onChange={(e) => {
+                      const nextSide = e.target.value as InvitationHostSide;
+                      setStdHostSide(nextSide);
+                      setStdCoupleOrder(
+                        resolveEffectiveCoupleNameOrder({
+                          hostSide: nextSide,
+                          coupleNameOrder: stdCoupleOrder,
+                        }),
+                      );
+                    }}
+                    className="h-10 w-full rounded-xl border border-ivory-300 bg-white px-3 text-sm text-ink-900"
+                  >
+                    {INVITATION_HOST_SIDES.map((side) => (
+                      <option key={side} value={side}>
+                        {INVITATION_HOST_SIDE_LABELS[side]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex items-end justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-medium text-ink-500">Name display order</p>
+                    <p className="text-sm font-semibold text-maroon-900">
+                      {resolveOrderedCoupleNames({
+                        brideName: honoreeSecondaryName || 'Bride',
+                        groomName: honoreePrimaryName || 'Groom',
+                        hostSide: stdHostSide,
+                        coupleNameOrder: stdCoupleOrder,
+                      }).combined}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (stdHostSide === 'BRIDE_FAMILY' || stdHostSide === 'GROOM_FAMILY') {
+                        setStdHostSide('CUSTOM');
+                      }
+                      setStdCoupleOrder(toggleCoupleNameOrder(stdCoupleOrder));
+                    }}
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" /> Swap Names
+                  </Button>
+                </div>
+              </div>
+
+              <Input
+                label="Wedding Date"
+                type="date"
+                required
+                value={mainEventDate}
+                onChange={(e) => setMainEventDate(e.target.value)}
+              />
+              <Input
+                label="Event Time (optional)"
+                placeholder="e.g., 6:30 PM onwards"
+                value={mainWeddingTime}
+                onChange={(e) => setMainWeddingTime(e.target.value)}
+              />
+              <Input
+                label="Venue Name (optional)"
+                placeholder="e.g., Rambagh Palace Lawns"
+                value={primaryVenueName}
+                onChange={(e) => setPrimaryVenueName(e.target.value)}
+              />
+              <Input
+                label="City (optional)"
+                placeholder="e.g., Jaipur"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+              />
+              <div className="sm:col-span-2">
+                <Input
+                  label="Event Title under My Events (optional)"
+                  placeholder="e.g., Aarav & Meera Wedding (auto-filled from names if empty)"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        ) : step === 2 && (
           <div className="space-y-4">
             <h2 className="font-serif text-2xl font-semibold text-maroon-900">
               {isWedding ? 'Wedding Details & Main Venue' : 'Basic Event Details'}
@@ -940,15 +1145,21 @@ export default function NewEventWizardPage() {
                 setShowWeddingChoice(false);
                 return;
               }
+              if (step === 2 && weddingFlowMode === 'save_the_date') {
+                setShowWeddingChoice(true);
+                setStep(1);
+                return;
+              }
               setStep((s) => Math.max(1, s - 1));
             }}
           >
             <ArrowLeft className="h-4 w-4" /> Previous
           </Button>
 
-          {step === 1 && showWeddingChoice && isWedding && saveTheDateEnabled ? (
-            <Button onClick={() => { setShowWeddingChoice(false); setStep(2); }}>
-              Continue to Invitation <ArrowRight className="h-4 w-4" />
+          {step === 1 && showWeddingChoice && isWedding && saveTheDateEnabled ? null : step === 2 && weddingFlowMode === 'save_the_date' && isWedding ? (
+            <Button onClick={handleCreateSaveTheDateEvent} disabled={submitting}>
+              <Sparkles className="h-4 w-4" />
+              {submitting ? 'Creating Event...' : 'Create Event & Open Save the Date'}
             </Button>
           ) : step < 6 ? (
             <Button

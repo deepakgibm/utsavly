@@ -1,8 +1,12 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatSaveTheDateParts,
+  resolveOrderedCoupleNames,
+  resolveSaveTheDateDimensions,
+  type CoupleNameOrder,
+  type InvitationHostSide,
   type SaveTheDateCustomizationConfig,
   type SaveTheDateTextStyle,
 } from '@utsavly/shared';
@@ -21,6 +25,8 @@ import '../styles/save-the-date.css';
 export interface SaveTheDateRenderData {
   groomName?: string | null;
   brideName?: string | null;
+  hostSide?: InvitationHostSide | null;
+  coupleNameOrder?: CoupleNameOrder | null;
   introMessage?: string | null;
   weddingDate?: string | null;
   weddingTime?: string | null;
@@ -42,8 +48,13 @@ export interface SaveTheDateRendererProps {
   cardRef?: React.RefObject<HTMLDivElement | null>;
   scale?: number;
   className?: string;
+  frameless?: boolean;
   showSafeGuides?: boolean;
   interactiveAudio?: boolean;
+  qrUrl?: string | null;
+  editable?: boolean;
+  onMoveElement?: (id: string, x: number, y: number) => void;
+  onMoveCustomText?: (id: string, x: number, y: number) => void;
 }
 
 function textCss(style: SaveTheDateTextStyle): React.CSSProperties {
@@ -57,7 +68,28 @@ function textCss(style: SaveTheDateTextStyle): React.CSSProperties {
     letterSpacing: `${style.letterSpacing}em`,
     fontStyle: style.italic ? 'italic' : 'normal',
     textTransform: style.uppercase ? 'uppercase' : 'none',
+    ...(style.offsetX || style.offsetY
+      ? { transform: `translate(${style.offsetX ?? 0}px, ${style.offsetY ?? 0}px)` }
+      : {}),
   };
+}
+
+function photoShapeCss(
+  shape: NonNullable<SaveTheDateCustomizationConfig['photo']>['frameShape'],
+): React.CSSProperties {
+  switch (shape) {
+    case 'circle':
+      return { borderRadius: '9999px', width: '92px', height: '92px' };
+    case 'oval':
+      return { borderRadius: '9999px', width: '84px', height: '108px' };
+    case 'arch':
+      return { borderRadius: '999px 999px 8px 8px', width: '88px', height: '112px' };
+    case 'polaroid':
+      return { borderRadius: '4px', width: '92px', height: '92px', padding: '4px 4px 14px', backgroundColor: '#FFFFFF' };
+    case 'rect':
+    default:
+      return { borderRadius: '10px', width: '102px', height: '84px' };
+  }
 }
 
 export function SaveTheDateRenderer({
@@ -66,21 +98,97 @@ export function SaveTheDateRenderer({
   cardRef,
   scale = 1,
   className = '',
+  frameless = false,
   showSafeGuides = false,
   interactiveAudio = true,
+  qrUrl = null,
+  editable = false,
+  onMoveElement,
+  onMoveCustomText,
 }: SaveTheDateRendererProps) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const localCanvasRef = useRef<HTMLDivElement | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
-  const { background, decorations, typography, couple, visibility, labels, layout } = config;
+  const { background, decorations, typography, couple, visibility, labels, layout, photo, customTexts = [] } = config;
 
-  const baseWidth = layout.orientation === 'story' ? 396 : 420;
-  const baseHeight =
-    layout.orientation === 'square' ? 420 : layout.orientation === 'story' ? 704 : 588;
+  const dims = resolveSaveTheDateDimensions(layout);
+  const baseWidth = dims.canvasWidth;
+  const baseHeight = dims.canvasHeight;
 
   const dateParts = formatSaveTheDateParts(data.weddingDate);
-  const groomDisplay = (data.groomName || '').trim() || 'Groom';
-  const brideDisplay = (data.brideName || '').trim() || 'Bride';
+  const orderedCouple = resolveOrderedCoupleNames({
+    brideName: data.brideName,
+    groomName: data.groomName,
+    hostSide: data.hostSide,
+    coupleNameOrder: data.coupleNameOrder,
+  });
+  const hasAnyName = Boolean(data.groomName?.trim() || data.brideName?.trim());
+  const firstDisplay = hasAnyName ? orderedCouple.firstName : 'Bride';
+  const secondDisplay = hasAnyName ? orderedCouple.secondName : 'Groom';
+  const groomDisplay = firstDisplay;
+  const brideDisplay = secondDisplay;
+
+  const daysRemaining = useMemo(() => {
+    if (!dateParts) return null;
+    const targetMs = new Date(`${dateParts.isoDate}T12:00:00Z`).getTime();
+    const nowMs = Date.now();
+    const diffDays = Math.ceil((targetMs - nowMs) / (24 * 60 * 60 * 1000));
+    return diffDays > 0 ? diffDays : 0;
+  }, [dateParts]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!qrUrl || !layout.showQrOnExport) {
+      setQrDataUrl(null);
+      return;
+    }
+    import('qrcode')
+      .then((QRCode) =>
+        QRCode.toDataURL(qrUrl, {
+          width: 120,
+          margin: 1,
+          color: { dark: '#231820', light: '#FFFFFF' },
+        }),
+      )
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrUrl, layout.showQrOnExport]);
+
+  const startPointerDrag = (
+    e: React.PointerEvent,
+    locked: boolean | undefined,
+    onMove?: (x: number, y: number) => void,
+  ) => {
+    if (!editable || locked || !onMove) return;
+    const canvas = (cardRef?.current || localCanvasRef.current);
+    if (!canvas) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = canvas.getBoundingClientRect();
+    const onPointerMove = (moveEv: PointerEvent) => {
+      const pctX = ((moveEv.clientX - rect.left) / Math.max(rect.width, 1)) * 100 - 50;
+      const pctY = ((moveEv.clientY - rect.top) / Math.max(rect.height, 1)) * 100 - 50;
+      onMove(
+        Math.round(Math.max(-46, Math.min(46, pctX))),
+        Math.round(Math.max(-46, Math.min(46, pctY))),
+      );
+    };
+    const onPointerUp = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  };
 
   const bgStyle: React.CSSProperties =
     background.mode === 'solid'
@@ -144,13 +252,18 @@ export function SaveTheDateRenderer({
 
   const renderInnerCard = (
     <div
-      ref={cardRef}
+      ref={(el) => {
+        localCanvasRef.current = el;
+        if (cardRef && 'current' in cardRef) {
+          (cardRef as React.MutableRefObject<HTMLDivElement | null>).current = el;
+        }
+      }}
       style={{
         width: `${baseWidth}px`,
         height: `${baseHeight}px`,
         ...bgStyle,
       }}
-      className={`std-card-shell std-print-area shadow-xl ${textureClass} ${className}`}
+      className={`std-card-shell std-print-area ${frameless ? 'shadow-none' : 'shadow-xl'} ${textureClass} ${className}`}
       data-testid="std-card-canvas"
     >
       {/* Background image layer */}
@@ -211,19 +324,68 @@ export function SaveTheDateRenderer({
         .map((el) => (
           <div
             key={el.id}
+            onPointerDown={(ev) =>
+              startPointerDrag(ev, el.locked, (nx, ny) => onMoveElement?.(el.id, nx, ny))
+            }
+            title={editable ? (el.locked ? 'Locked element' : 'Drag to move element') : undefined}
             style={{
               position: 'absolute',
               left: `${50 + Math.max(-46, Math.min(46, el.x))}%`,
               top: `${50 + Math.max(-46, Math.min(46, el.y))}%`,
               transform: `translate(-50%, -50%) scale(${el.scale}) rotate(${el.rotation}deg)`,
               opacity: el.opacity,
-              pointerEvents: 'none',
+              pointerEvents: editable && !el.locked ? 'auto' : 'none',
+              cursor: editable && !el.locked ? 'grab' : 'default',
               zIndex: el.zIndex ?? 6,
             }}
           >
             <DecorativeElementIcon element={el} />
           </div>
         ))}
+
+      {/* Custom added text layers */}
+      {customTexts
+        .filter((blk) => blk.visible !== false && blk.text.trim())
+        .map((blk) => (
+          <div
+            key={blk.id}
+            onPointerDown={(ev) =>
+              startPointerDrag(ev, blk.locked, (nx, ny) => onMoveCustomText?.(blk.id, nx, ny))
+            }
+            style={{
+              position: 'absolute',
+              left: `${50 + Math.max(-46, Math.min(46, blk.x))}%`,
+              top: `${50 + Math.max(-46, Math.min(46, blk.y))}%`,
+              transform: `translate(-50%, -50%) rotate(${blk.rotation}deg)`,
+              opacity: blk.opacity,
+              fontFamily: `'${blk.fontFamily}', Georgia, serif`,
+              fontSize: `${blk.fontSize}px`,
+              color: blk.color,
+              fontWeight: blk.fontWeight,
+              textAlign: blk.textAlign,
+              maxWidth: `${Math.round(baseWidth * 0.78)}px`,
+              whiteSpace: 'pre-wrap',
+              pointerEvents: editable && !blk.locked ? 'auto' : 'none',
+              cursor: editable && !blk.locked ? 'grab' : 'default',
+              zIndex: blk.zIndex ?? 14,
+            }}
+          >
+            {blk.text}
+          </div>
+        ))}
+
+      {/* Optional RSVP QR Code for Downloadable Cards */}
+      {qrDataUrl && layout.showQrOnExport && (
+        <div
+          className="absolute bottom-3 right-3 z-20 flex flex-col items-center rounded-md border bg-white/95 p-1 shadow-sm"
+          style={{ borderColor: decorations.borderColor }}
+        >
+          <img src={qrDataUrl} alt="Scan to RSVP" className="h-11 w-11" />
+          <span className="mt-0.5 text-[7px] font-bold uppercase tracking-wider text-ink-800">
+            Scan RSVP
+          </span>
+        </div>
+      )}
 
       {/* Optional background music button */}
       {interactiveAudio && visibility.showMusicToggle && data.backgroundMusicUrl && (
@@ -241,7 +403,9 @@ export function SaveTheDateRenderer({
       )}
 
       {/* Safe area guide overlay (editor only) */}
-      {(showSafeGuides || layout.showSafeGuides) && <div className="std-safe-guides" />}
+      {(showSafeGuides || (editable && layout.showSafeGuides)) && (
+        <div className="std-safe-guides" />
+      )}
 
       {/* Specialized layout composition OR classic framed vertical layout */}
       {layout.composition && SPECIAL_COMPOSITIONS.has(layout.composition) ? (
@@ -278,9 +442,20 @@ export function SaveTheDateRenderer({
           transform: `translateY(${layout.contentOffsetY}px)`,
         }}
       >
-        {/* TOP: Heading & Intro */}
+        {/* TOP: Heading, Monogram & Intro */}
         <div className="flex w-full flex-col items-center gap-1.5">
-          {visibility.showHeading && (
+          {labels.monogramText?.trim() && (
+            <span
+              className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-full border px-2 font-serif text-xs font-semibold"
+              style={{
+                borderColor: decorations.borderColor,
+                color: typography.heading.color,
+              }}
+            >
+              {labels.monogramText.trim()}
+            </span>
+          )}
+          {visibility.showHeading && typography.heading.visible !== false && (
             <p style={textCss(typography.heading)} data-testid="std-heading">
               {labels.headingText || 'Save the Date'}
             </p>
@@ -347,9 +522,9 @@ export function SaveTheDateRenderer({
             )}
           </div>
 
-          {/* Couple names focal point */}
+          {/* Couple photograph(s) + couple names focal point */}
           <div
-            className="relative z-10 flex w-full flex-col px-6"
+            className="relative z-10 flex w-full flex-col gap-2 px-6"
             style={{
               alignItems:
                 couple.alignment === 'left'
@@ -360,20 +535,69 @@ export function SaveTheDateRenderer({
               textAlign: couple.alignment,
             }}
           >
-            {couple.layout === 'inline' ? (
-              <p style={textCss(typography.coupleNames)} data-testid="std-couple-names">
-                <span>{groomDisplay}</span>{' '}
-                <span
+            {photo?.visible && photo.imageUrl && (
+              <div className="flex items-center justify-center gap-2">
+                <div
+                  className="overflow-hidden border shadow-sm"
                   style={{
-                    color: couple.separatorColor,
-                    fontSize: `${couple.separatorSize}px`,
-                    fontFamily: `'Cormorant Garamond', Georgia, serif`,
-                    fontStyle: 'italic',
+                    ...photoShapeCss(photo.frameShape),
+                    borderColor: decorations.borderColor,
                   }}
                 >
-                  {couple.separator || '&'}
-                </span>{' '}
-                <span>{brideDisplay}</span>
+                  <img
+                    src={photo.imageUrl}
+                    alt={`${firstDisplay} & ${secondDisplay}`}
+                    className="h-full w-full object-cover"
+                    style={{
+                      objectPosition: `${photo.posX}% ${photo.posY}%`,
+                      transform: `scale(${photo.scale <= 5 ? photo.scale : photo.scale / 100})`,
+                      filter: photo.grayscale ? 'grayscale(100%)' : 'none',
+                    }}
+                  />
+                </div>
+                {(photo.layoutMode === 'duo-side' || photo.layoutMode === 'duo-arch') &&
+                  photo.secondaryImageUrl && (
+                    <div
+                      className="overflow-hidden border shadow-sm"
+                      style={{
+                        ...photoShapeCss(photo.layoutMode === 'duo-arch' ? 'arch' : photo.frameShape),
+                        borderColor: decorations.borderColor,
+                      }}
+                    >
+                      <img
+                        src={photo.secondaryImageUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                        style={{
+                          objectPosition: `${photo.posX}% ${photo.posY}%`,
+                          transform: `scale(${photo.scale <= 5 ? photo.scale : photo.scale / 100})`,
+                          filter: photo.grayscale ? 'grayscale(100%)' : 'none',
+                        }}
+                      />
+                    </div>
+                  )}
+              </div>
+            )}
+
+            {visibility.showCoupleNames !== false && typography.coupleNames.visible !== false && (couple.layout === 'inline' ? (
+              <p style={textCss(typography.coupleNames)} data-testid="std-couple-names">
+                <span>{groomDisplay}</span>
+                {brideDisplay ? (
+                  <>
+                    {' '}
+                    <span
+                      style={{
+                        color: couple.separatorColor,
+                        fontSize: `${couple.separatorSize}px`,
+                        fontFamily: `'Cormorant Garamond', Georgia, serif`,
+                        fontStyle: 'italic',
+                      }}
+                    >
+                      {couple.separator || '&'}
+                    </span>{' '}
+                    <span>{brideDisplay}</span>
+                  </>
+                ) : null}
               </p>
             ) : (
               <div
@@ -397,35 +621,39 @@ export function SaveTheDateRenderer({
                 >
                   {groomDisplay}
                 </span>
-                <span
-                  style={{
-                    fontFamily: `'Cormorant Garamond', Georgia, serif`,
-                    fontStyle: 'italic',
-                    fontSize: `${couple.separatorSize}px`,
-                    color: couple.separatorColor,
-                    lineHeight: 0.95,
-                    margin: '2px 0',
-                  }}
-                >
-                  {couple.separator || '&'}
-                </span>
-                <span
-                  style={{
-                    ...textCss(typography.coupleNames),
-                    transform: `translateY(${couple.brideOffsetY}px)`,
-                    display: 'block',
-                  }}
-                >
-                  {brideDisplay}
-                </span>
+                {brideDisplay && (
+                  <>
+                    <span
+                      style={{
+                        fontFamily: `'Cormorant Garamond', Georgia, serif`,
+                        fontStyle: 'italic',
+                        fontSize: `${couple.separatorSize}px`,
+                        color: couple.separatorColor,
+                        lineHeight: 0.95,
+                        margin: '2px 0',
+                      }}
+                    >
+                      {couple.separator || '&'}
+                    </span>
+                    <span
+                      style={{
+                        ...textCss(typography.coupleNames),
+                        transform: `translateY(${couple.brideOffsetY}px)`,
+                        display: 'block',
+                      }}
+                    >
+                      {brideDisplay}
+                    </span>
+                  </>
+                )}
               </div>
-            )}
+            ))}
           </div>
         </div>
 
         {/* MIDDLE + BOTTOM: Message, Date & Venue */}
         <div className="flex w-full flex-col items-center gap-3">
-          {visibility.showMessage && data.message?.trim() && (
+          {visibility.showMessage && typography.message.visible !== false && data.message?.trim() && (
             <p
               className="max-w-[290px]"
               style={textCss(typography.message)}
@@ -435,8 +663,22 @@ export function SaveTheDateRenderer({
             </p>
           )}
 
+          {/* Optional Countdown chip */}
+          {visibility.showCountdown && daysRemaining !== null && (
+            <span
+              className="rounded-full border px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.2em]"
+              style={{
+                borderColor: decorations.borderColor,
+                color: typography.heading.color,
+              }}
+              data-testid="std-countdown"
+            >
+              {daysRemaining === 0 ? 'Celebrating Today' : `${daysRemaining} Days to Go`}
+            </span>
+          )}
+
           {/* Date showcase */}
-          {dateParts ? (
+          {visibility.showDate !== false && typography.date.visible !== false && (dateParts ? (
             layout.dateLayout === 'editorial-bar' ? (
               <div className="flex items-center justify-center gap-3.5 py-1" data-testid="std-date">
                 {visibility.showDayOfWeek && (
@@ -566,7 +808,7 @@ export function SaveTheDateRenderer({
             >
               Select wedding date
             </p>
-          )}
+          ))}
 
           {/* Time & Venue */}
           {(shouldShowTime || shouldShowVenue || shouldShowAddress) && (
@@ -618,7 +860,7 @@ export function SaveTheDateRenderer({
                 {data.contactDetails}
               </p>
             )}
-            {labels.footerNote?.trim() && (
+            {visibility.showFormalToFollow && (labels.formalToFollowText?.trim() || labels.footerNote?.trim()) ? (
               <p
                 style={{
                   ...textCss(typography.footer),
@@ -626,8 +868,20 @@ export function SaveTheDateRenderer({
                   opacity: 0.78,
                 }}
               >
-                {labels.footerNote}
+                {labels.formalToFollowText?.trim() || labels.footerNote}
               </p>
+            ) : (
+              labels.footerNote?.trim() && (
+                <p
+                  style={{
+                    ...textCss(typography.footer),
+                    fontSize: `${Math.max(9.5, typography.footer.fontSize - 1.5)}px`,
+                    opacity: 0.78,
+                  }}
+                >
+                  {labels.footerNote}
+                </p>
+              )
             )}
           </div>
         </div>
@@ -643,10 +897,11 @@ export function SaveTheDateRenderer({
   return (
     <div
       style={{
-        width: `${Math.round(baseWidth * scale)}px`,
-        height: `${Math.round(baseHeight * scale)}px`,
+        width: `${Math.floor(baseWidth * scale)}px`,
+        height: `${Math.floor(baseHeight * scale)}px`,
         position: 'relative',
         flexShrink: 0,
+        overflow: 'hidden',
       }}
     >
       <div

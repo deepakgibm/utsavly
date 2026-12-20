@@ -2,13 +2,21 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { formatSaveTheDateParts } from '@utsavly/shared';
 import {
+  formatSaveTheDateParts,
+  resolveOrderedCoupleNames,
+  type InvitationHostSide,
+} from '@utsavly/shared';
+import {
+  BarChart3,
   CalendarHeart,
+  CopyPlus,
   ExternalLink,
   Pencil,
   Plus,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import { Button, Card } from '@/components/ui';
@@ -17,9 +25,11 @@ import { useSaveTheDateFlag } from '@/features/wedding/save-the-date/hooks/useSa
 import { saveTheDateApi } from '@/features/wedding/save-the-date/services/saveTheDateApi';
 
 export default function SaveTheDateListPage() {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const { enabled, isLoading: loadingFlag } = useSaveTheDateFlag();
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
 
   const { data: cards = [], isLoading, error } = useQuery({
     queryKey: ['save-the-date-list'],
@@ -37,6 +47,31 @@ export default function SaveTheDateListPage() {
       await queryClient.invalidateQueries({ queryKey: ['save-the-date-list'] });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleDuplicateVariant = async (id: string, hostSide?: InvitationHostSide) => {
+    setDuplicatingId(id);
+    try {
+      const created = await saveTheDateApi.duplicate(
+        id,
+        hostSide
+          ? {
+              hostSide,
+              coupleNameOrder: hostSide === 'GROOM_FAMILY' ? 'GROOM_FIRST' : 'BRIDE_FIRST',
+              variantLabel:
+                hostSide === 'BRIDE_FAMILY'
+                  ? "Bride's Family"
+                  : hostSide === 'GROOM_FAMILY'
+                    ? "Groom's Family"
+                    : 'Variant Copy',
+            }
+          : {},
+      );
+      await queryClient.invalidateQueries({ queryKey: ['save-the-date-list'] });
+      router.push(`/dashboard/save-the-date/${created.id}`);
+    } finally {
+      setDuplicatingId(null);
     }
   };
 
@@ -123,8 +158,16 @@ export default function SaveTheDateListPage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((card) => {
+            const ordered =
+              card.orderedCoupleNames ||
+              resolveOrderedCoupleNames({
+                brideName: card.brideName,
+                groomName: card.groomName,
+                hostSide: card.hostSide,
+                coupleNameOrder: card.coupleNameOrder,
+              });
             const couple =
-              [card.groomName, card.brideName].filter(Boolean).join(' & ') || 'Untitled Couple';
+              card.groomName || card.brideName ? ordered.combined : 'Untitled Couple';
             const dateParts = formatSaveTheDateParts(card.weddingDate);
             const previewConfig = {
               ...card.customizationConfig,
@@ -138,6 +181,8 @@ export default function SaveTheDateListPage() {
                       data={{
                         groomName: card.groomName,
                         brideName: card.brideName,
+                        hostSide: card.hostSide,
+                        coupleNameOrder: card.coupleNameOrder,
                         introMessage: card.introMessage,
                         weddingDate: card.weddingDate,
                         weddingTime: card.weddingTime,
@@ -156,15 +201,22 @@ export default function SaveTheDateListPage() {
                       interactiveAudio={false}
                     />
                   </div>
-                  <span
-                    className={`absolute right-3 top-3 rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                      card.status === 'PUBLISHED'
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : 'bg-ivory-200 text-ink-700'
-                    }`}
-                  >
-                    {card.status}
-                  </span>
+                  <div className="absolute right-3 top-3 flex flex-col items-end gap-1">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                        card.status === 'PUBLISHED'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-ivory-200 text-ink-700'
+                      }`}
+                    >
+                      {card.status}
+                    </span>
+                    {card.variantLabel && (
+                      <span className="rounded-full bg-gold-100 px-2.5 py-0.5 text-[10px] font-semibold text-maroon-900">
+                        {card.variantLabel}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-4">
@@ -177,21 +229,64 @@ export default function SaveTheDateListPage() {
                     <p className="mt-1 text-[11px] font-medium text-gold-700">
                       Template: {card.selectedTemplate?.templateName || card.selectedTemplateSlug}
                     </p>
+                    <div className="mt-1.5 flex items-center gap-3 text-[11px] text-ink-500">
+                      <span>{card.viewCount ?? 0} views</span>
+                      <span>•</span>
+                      <span>{card.shareCount ?? 0} shares</span>
+                      {card.rsvpEnabled && (
+                        <>
+                          <span>•</span>
+                          <span className="font-medium text-emerald-700">Early RSVP On</span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-ivory-200 pt-3">
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-ivory-200 pt-3">
                     <Link
                       href={`/dashboard/save-the-date/${card.id}`}
                       className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-maroon-800 px-3 text-xs font-semibold text-white hover:bg-maroon-700"
                     >
                       <Pencil className="h-3.5 w-3.5" /> Open Designer
                     </Link>
+                    <Link
+                      href={`/dashboard/save-the-date/${card.id}/share`}
+                      className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-gold-300 px-2.5 text-xs font-medium text-maroon-900 hover:bg-ivory-50"
+                      title="Preview & Share"
+                      aria-label={`Preview and Share ${couple}`}
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                    </Link>
+                    <Link
+                      href={`/dashboard/save-the-date/${card.id}/analytics`}
+                      className="inline-flex min-h-[36px] items-center justify-center gap-1 rounded-xl border border-ivory-300 px-2.5 text-xs font-medium text-maroon-900 hover:bg-ivory-50"
+                      title="Analytics & Early RSVPs"
+                      aria-label={`Analytics for ${couple}`}
+                    >
+                      <BarChart3 className="h-3.5 w-3.5" />
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={duplicatingId === card.id}
+                      onClick={() =>
+                        handleDuplicateVariant(
+                          card.id,
+                          card.hostSide === 'BRIDE_FAMILY' ? 'GROOM_FAMILY' : 'BRIDE_FAMILY',
+                        )
+                      }
+                      title="Create alternate family variant copy"
+                      aria-label={`Duplicate ${couple} Save the Date`}
+                      className="text-maroon-900 hover:bg-ivory-100"
+                    >
+                      <CopyPlus className="h-3.5 w-3.5" />
+                    </Button>
                     {card.status === 'PUBLISHED' && card.slug && (
                       <Link
                         href={`/save-the-date/${card.slug}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-ivory-300 px-3 text-xs font-medium text-ink-700 hover:bg-ivory-50"
+                        className="inline-flex min-h-[36px] items-center justify-center rounded-xl border border-ivory-300 px-2.5 text-xs font-medium text-ink-700 hover:bg-ivory-50"
                         title="Open public card"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />

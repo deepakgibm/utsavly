@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   cloneSaveTheDateConfig,
   getDefaultSaveTheDateCustomization,
+  resolveOrderedCoupleNames,
   SAVE_THE_DATE_TEMPLATES,
   type SaveTheDateCustomizationConfig,
   type SaveTheDateTemplateSlug,
@@ -15,12 +16,15 @@ import {
   Redo2,
   RotateCcw,
   Save,
+  Share2,
   Undo2,
   X,
 } from 'lucide-react';
+import Link from 'next/link';
 import { Button } from '@/components/ui';
 import { useSaveTheDateHistory } from '../hooks/useSaveTheDateHistory';
 import type {
+  PublicSaveTheDatePayload,
   SaveTheDateFormData,
   SaveTheDateRecord,
   SaveTheDateTemplateItem,
@@ -49,9 +53,17 @@ interface SaveTheDateDesignerProps {
     templateId?: string | null;
     config: SaveTheDateCustomizationConfig;
   }) => Promise<SaveTheDateRecord | void>;
+  onAutosave?: (payload: {
+    form: SaveTheDateFormData;
+    templateSlug: SaveTheDateTemplateSlug;
+    templateId?: string | null;
+    config: SaveTheDateCustomizationConfig;
+  }) => Promise<SaveTheDateRecord | void>;
   saving?: boolean;
   publishing?: boolean;
   compactMode?: boolean;
+  allowPremiumTemplates?: boolean;
+  initialShowTemplateDrawer?: boolean;
 }
 
 export function SaveTheDateDesigner({
@@ -63,19 +75,52 @@ export function SaveTheDateDesigner({
   record,
   onSaveDraft,
   onPublish,
+  onAutosave,
   saving = false,
   publishing = false,
+  allowPremiumTemplates = true,
+  initialShowTemplateDrawer = false,
 }: SaveTheDateDesignerProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [form, setForm] = useState<SaveTheDateFormData>(initialForm);
   const [templateSlug, setTemplateSlug] = useState<SaveTheDateTemplateSlug>(initialTemplateSlug);
   const [templateId, setTemplateId] = useState<string | null | undefined>(initialTemplateId);
-  const [showTemplateDrawer, setShowTemplateDrawer] = useState(false);
+  const [showTemplateDrawer, setShowTemplateDrawer] = useState(initialShowTemplateDrawer);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [autosaving, setAutosaving] = useState(false);
+  const [lastAutosavedLabel, setLastAutosavedLabel] = useState<string | null>(null);
+  const mountedRef = useRef(false);
 
   const history = useSaveTheDateHistory<SaveTheDateCustomizationConfig>(initialConfig);
+
+  useEffect(() => {
+    if (!onAutosave || !record?.id) return;
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        setAutosaving(true);
+        await onAutosave({
+          form,
+          templateSlug,
+          templateId,
+          config: history.state,
+        });
+        setLastAutosavedLabel(
+          `Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+        );
+      } catch {
+        // silent fallback — explicit Save Draft remains available
+      } finally {
+        setAutosaving(false);
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [form, templateSlug, templateId, history.state, onAutosave, record?.id]);
 
   const activeTemplateName = useMemo(() => {
     const fromDb = templates?.find((t) => t.slug === templateSlug)?.templateName;
@@ -148,6 +193,8 @@ export function SaveTheDateDesigner({
   const renderData = {
     groomName: form.groomName,
     brideName: form.brideName,
+    hostSide: form.hostSide,
+    coupleNameOrder: form.coupleNameOrder,
     introMessage: form.introMessage,
     weddingDate: form.weddingDate,
     weddingTime: form.weddingTime,
@@ -163,6 +210,25 @@ export function SaveTheDateDesigner({
     backgroundMusicUrl: form.backgroundMusicUrl,
   };
 
+  const handleMoveElement = (id: string, x: number, y: number) => {
+    history.set((prev) => ({
+      ...prev,
+      decorations: {
+        ...prev.decorations,
+        elements: prev.decorations.elements.map((el) =>
+          el.id === id ? { ...el, x, y } : el,
+        ),
+      },
+    }));
+  };
+
+  const handleMoveCustomText = (id: string, x: number, y: number) => {
+    history.set((prev) => ({
+      ...prev,
+      customTexts: (prev.customTexts || []).map((t) => (t.id === id ? { ...t, x, y } : t)),
+    }));
+  };
+
   const fileSlug =
     [form.groomName, form.brideName]
       .filter(Boolean)
@@ -171,7 +237,7 @@ export function SaveTheDateDesigner({
       .replace(/[^a-z0-9-]+/g, '-') || 'save-the-date';
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Studio Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ivory-300 bg-white px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
@@ -211,9 +277,22 @@ export function SaveTheDateDesigner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(autosaving || lastAutosavedLabel) && (
+            <span className="text-[11px] font-medium text-ink-500">
+              {autosaving ? 'Autosaving...' : lastAutosavedLabel}
+            </span>
+          )}
           <Button variant="outline" size="sm" onClick={() => setShowPreviewModal(true)}>
             <Eye className="h-4 w-4" /> Preview &amp; Export
           </Button>
+          {record?.id && (
+            <Link
+              href={`/dashboard/save-the-date/${record.id}/share`}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-gold-300 bg-white px-3 text-xs font-semibold text-maroon-900 hover:bg-ivory-50"
+            >
+              <Share2 className="h-3.5 w-3.5 text-gold-700" /> Guests &amp; Share
+            </Link>
+          )}
           <Button variant="outline" size="sm" onClick={handleSave} disabled={saving}>
             <Save className="h-4 w-4" /> {saving ? 'Saving...' : 'Save Draft'}
           </Button>
@@ -274,13 +353,14 @@ export function SaveTheDateDesigner({
             onSelect={handleSwitchTemplate}
             formData={form}
             compact
+            allowPremiumTemplates={allowPremiumTemplates}
           />
         </div>
       )}
 
       {/* Independent Designer Workspace */}
-      <div className="grid gap-4 lg:grid-cols-[380px_1fr] lg:h-[720px]">
-        <div className="min-h-[520px] lg:h-full">
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[380px_1fr] lg:h-[720px]">
+        <div className="min-w-0 min-h-[520px] lg:h-full">
           <SaveTheDatePropertyPanel
             formData={form}
             onChangeForm={handlePatchForm}
@@ -289,11 +369,15 @@ export function SaveTheDateDesigner({
           />
         </div>
 
-        <div className="min-h-[520px] lg:h-full">
+        <div className="min-w-0 min-h-[520px] lg:h-full">
           <SaveTheDateCanvas
             data={renderData}
             config={history.state}
             cardRef={cardRef}
+            qrUrl={record?.publishedUrl}
+            editable
+            onMoveElement={handleMoveElement}
+            onMoveCustomText={handleMoveCustomText}
           />
         </div>
       </div>
@@ -324,8 +408,59 @@ export function SaveTheDateDesigner({
               data={renderData}
               config={history.state}
               shareUrl={record?.publishedUrl}
-              showShareActions={Boolean(record?.publishedUrl)}
+              isSaved={Boolean(record?.id)}
+              isPublished={record?.status === 'PUBLISHED'}
+              showShareActions={record?.status === 'PUBLISHED'}
               fileNameBase={`${fileSlug}-save-the-date`}
+              canDownload={
+                !templates?.find((t) => t.slug === templateSlug)?.isPremium || allowPremiumTemplates
+              }
+              downloadLockedReason="Upgrade your plan to download cards using Premium templates."
+              onEditDesign={() => setShowPreviewModal(false)}
+              onSaveDraft={handleSave}
+              onPublish={onPublish ? handlePublishClick : undefined}
+              saving={saving}
+              publishing={publishing}
+              guestPreviewCard={
+                {
+                  id: record?.id || 'draft-preview',
+                  slug: record?.slug || null,
+                  groomName: form.groomName || null,
+                  brideName: form.brideName || null,
+                  hostSide: form.hostSide,
+                  coupleNameOrder: form.coupleNameOrder,
+                  orderedCoupleNames: resolveOrderedCoupleNames({
+                    brideName: form.brideName,
+                    groomName: form.groomName,
+                    hostSide: form.hostSide,
+                    coupleNameOrder: form.coupleNameOrder,
+                  }),
+                  introMessage: form.introMessage || null,
+                  weddingDate: form.weddingDate || null,
+                  weddingTime: form.weddingTime || null,
+                  showTime: form.showTime,
+                  venueName: form.venueName || null,
+                  venueAddress: form.venueAddress || null,
+                  city: form.city || null,
+                  state: form.state || null,
+                  pinCode: form.pinCode || null,
+                  message: form.message || null,
+                  familyNames: form.familyNames || null,
+                  contactDetails: form.contactDetails || null,
+                  backgroundMusicUrl: form.backgroundMusicUrl || null,
+                  rsvpEnabled: form.rsvpEnabled,
+                  rsvpConfig: form.rsvpConfig,
+                  showFormalInviteLink: form.showFormalInviteLink,
+                  formalInvitation: null,
+                  household: null,
+                  earlyRsvp: null,
+                  selectedTemplateSlug: templateSlug,
+                  selectedTemplateName: activeTemplateName,
+                  customizationConfig: history.state,
+                  publishedUrl: record?.publishedUrl || null,
+                  publishedAt: record?.publishedAt || null,
+                } satisfies PublicSaveTheDatePayload
+              }
             />
           </div>
         </div>

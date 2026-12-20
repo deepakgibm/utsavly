@@ -1,13 +1,24 @@
 import {
+  COUPLE_NAME_ORDERS,
+  INVITATION_HOST_SIDES,
+  SAVE_THE_DATE_RSVP_STATUSES,
+} from '@utsavly/shared';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
   IsUUID,
-  MaxLength,
   Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreateSaveTheDateDto {
@@ -24,6 +35,19 @@ export class CreateSaveTheDateDto {
   @IsString()
   @MaxLength(80)
   brideName?: string;
+
+  @IsOptional()
+  @IsIn([...INVITATION_HOST_SIDES])
+  hostSide?: string;
+
+  @IsOptional()
+  @IsIn([...COUPLE_NAME_ORDERS])
+  coupleNameOrder?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  variantLabel?: string;
 
   @IsOptional()
   @IsString()
@@ -100,6 +124,18 @@ export class CreateSaveTheDateDto {
   @IsOptional()
   @IsObject()
   customizationConfig?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  rsvpEnabled?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  rsvpConfig?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsBoolean()
+  showFormalInviteLink?: boolean;
 }
 
 export class UpdateSaveTheDateDto extends CreateSaveTheDateDto {
@@ -114,6 +150,104 @@ export class UpdateSaveTheDateDto extends CreateSaveTheDateDto {
     message: 'Slug must contain only lowercase letters, numbers, and hyphens (3-64 chars)',
   })
   slug?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isAutosave?: boolean;
+}
+
+export class DuplicateSaveTheDateDto {
+  @IsOptional()
+  @IsIn([...INVITATION_HOST_SIDES])
+  hostSide?: string;
+
+  @IsOptional()
+  @IsIn([...COUPLE_NAME_ORDERS])
+  coupleNameOrder?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  variantLabel?: string;
+}
+
+export class SaveTheDateCustomAnswerDto {
+  @IsString()
+  @MaxLength(48)
+  questionId!: string;
+
+  @IsString()
+  @MaxLength(400)
+  answer!: string;
+}
+
+export class SubmitSaveTheDateRsvpDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  token?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  guestSlug?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  respondentName?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  respondentPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  respondentEmail?: string;
+
+  @IsIn([...SAVE_THE_DATE_RSVP_STATUSES])
+  responseStatus!: (typeof SAVE_THE_DATE_RSVP_STATUSES)[number];
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  adultsCount?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  childrenCount?: number;
+
+  @IsOptional()
+  @IsDateString()
+  expectedArrivalDate?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  guestMessage?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SaveTheDateCustomAnswerDto)
+  customAnswers?: SaveTheDateCustomAnswerDto[];
+}
+
+export class MatchSaveTheDateRsvpDto {
+  @IsOptional()
+  @IsUUID()
+  householdId?: string;
+
+  @IsIn(['MERGED', 'DISMISSED'])
+  action!: 'MERGED' | 'DISMISSED';
+}
+
+export class TrackSaveTheDateMetricDto {
+  @IsIn(['view', 'share'])
+  kind!: 'view' | 'share';
 }
 
 export class PublishSaveTheDateDto {

@@ -387,7 +387,7 @@ try {
   Invoke-NativeQuiet { gcloud run jobs describe $MigrationJob --region=$Region --project=$ProjectId }
   if ($LASTEXITCODE -eq 0) { $jobExists = $true }
 
-  $jobCmd = "npx --no-install prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/prisma/seed-reference.js"
+  $jobCmd = "npx --no-install prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/prisma/seed-reference.js && node apps/api/dist/prisma/seed-save-the-date.js"
   $prevPref = $ErrorActionPreference
   $ErrorActionPreference = "Continue"
   try {
@@ -435,7 +435,7 @@ try {
       --timeout=$TimeoutSec `
       --service-account=$SaEmail `
       --add-cloudsql-instances=$ConnectionName `
-      --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880,FIREBASE_PROJECT_ID=$ProjectId" `
+      --set-env-vars="NODE_ENV=production,DEPLOY_ENV=$DeployEnv,STORAGE_DRIVER=gcs,GCS_BUCKET_NAME=$BucketName,ENABLE_SWAGGER=false,EMAIL_PROVIDER=console,WHATSAPP_PROVIDER=none,UPLOAD_MAX_BYTES=5242880,FIREBASE_PROJECT_ID=$ProjectId,SAVE_THE_DATE_ENABLED=true,SAVE_THE_DATE_CATALOG_V2_ENABLED=true" `
       --set-secrets="DATABASE_URL=utsavly-database-url:latest,JWT_ACCESS_SECRET=utsavly-jwt-access:latest,JWT_REFRESH_SECRET=utsavly-jwt-refresh:latest,INVITE_TOKEN_PEPPER=utsavly-invite-pepper:latest,CSRF_COOKIE_SECRET=utsavly-csrf-secret:latest"
     if ($LASTEXITCODE -ne 0) { throw "Backend Cloud Run deployment failed." }
 
@@ -456,7 +456,7 @@ try {
       --concurrency=$FrontendConcurrency `
       --timeout=$TimeoutSec `
       --service-account=$SaEmail `
-      --set-env-vars="NODE_ENV=production,HOSTNAME=0.0.0.0,API_URL=$ApiUrl,INTERNAL_API_URL=$ApiUrl,NEXT_PUBLIC_API_URL=/api/v1"
+      --set-env-vars="NODE_ENV=production,HOSTNAME=0.0.0.0,API_URL=$ApiUrl,INTERNAL_API_URL=$ApiUrl,NEXT_PUBLIC_API_URL=/api/v1,NEXT_PUBLIC_ENABLE_SAVE_THE_DATE=true"
     if ($LASTEXITCODE -ne 0) { throw "Frontend Cloud Run deployment failed." }
 
     $WebUrl = (gcloud run services describe $FrontendService --project=$ProjectId --region=$Region --format="value(status.url)").Trim()

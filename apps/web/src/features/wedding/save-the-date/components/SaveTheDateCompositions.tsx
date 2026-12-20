@@ -82,7 +82,7 @@ function PhotoFrame({
           height: '100%',
           objectFit: 'cover',
           objectPosition: `${photo.posX}% ${photo.posY}%`,
-          transform: `scale(${photo.scale / 100})`,
+          transform: `scale(${photo.scale <= 5 ? photo.scale : photo.scale / 100})`,
           filter: photo.grayscale ? 'grayscale(1)' : 'none',
         }}
       />

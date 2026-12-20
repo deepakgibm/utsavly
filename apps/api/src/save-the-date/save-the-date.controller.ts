@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
@@ -18,8 +19,12 @@ import { AuthUser, CurrentUser } from '../common/decorators/current-user.decorat
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import {
   CreateSaveTheDateDto,
+  DuplicateSaveTheDateDto,
+  MatchSaveTheDateRsvpDto,
   PublishSaveTheDateDto,
   SaveTheDateTemplateQueryDto,
+  SubmitSaveTheDateRsvpDto,
+  TrackSaveTheDateMetricDto,
   UpdateSaveTheDateDto,
 } from './dto/save-the-date.dto';
 import { SaveTheDateService } from './save-the-date.service';
@@ -48,9 +53,25 @@ export class SaveTheDateController {
   }
 
   @Get('public/:slug')
-  @ApiOperation({ summary: 'View a published Save the Date card publicly (no auth required)' })
-  getPublic(@Param('slug') slug: string) {
-    return this.service.getPublicBySlug(slug);
+  @ApiOperation({ summary: 'View a published Save the Date card publicly (optional household token)' })
+  getPublic(
+    @Param('slug') slug: string,
+    @Query('t') token?: string,
+    @Query('invite') guestSlug?: string,
+  ) {
+    return this.service.getPublicBySlug(slug, token, guestSlug);
+  }
+
+  @Post('public/:slug/track')
+  @ApiOperation({ summary: 'Track anonymous Save the Date view or share event' })
+  trackPublicMetric(@Param('slug') slug: string, @Body() dto: TrackSaveTheDateMetricDto) {
+    return this.service.trackPublicMetric(slug, dto);
+  }
+
+  @Post('public/:slug/rsvp')
+  @ApiOperation({ summary: 'Submit early Save the Date RSVP without login (SAVE_THE_DATE stage)' })
+  submitPublicRsvp(@Param('slug') slug: string, @Body() dto: SubmitSaveTheDateRsvpDto) {
+    return this.service.submitPublicRsvp(slug, dto);
   }
 
   @Post('upload')
@@ -122,6 +143,81 @@ export class SaveTheDateController {
   @ApiOperation({ summary: 'Revert a published Save the Date card back to draft' })
   unpublish(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.service.unpublish(user, id);
+  }
+
+  @Post(':id/duplicate')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Duplicate an existing Save the Date card or create a family variant' })
+  duplicate(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: DuplicateSaveTheDateDto,
+  ) {
+    return this.service.duplicate(user, id, dto);
+  }
+
+  @Get(':id/share-households')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'List existing event households with personalized Save the Date links and RSVP status' })
+  shareHouseholds(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.getShareHouseholds(user, id);
+  }
+
+  @Get(':id/analytics')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Get Save the Date analytics, response rates, and early RSVP responses' })
+  analytics(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('familySide') familySide?: string,
+    @Query('guestGroup') guestGroup?: string,
+    @Query('responseStatus') responseStatus?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.getAnalyticsAndRsvps(user, id, {
+      familySide,
+      guestGroup,
+      responseStatus,
+      search,
+    });
+  }
+
+  @Get(':id/analytics/export')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="save-the-date-early-rsvps.csv"')
+  @ApiOperation({ summary: 'Export Save the Date early RSVP responses as CSV' })
+  exportAnalyticsCsv(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Query('familySide') familySide?: string,
+    @Query('guestGroup') guestGroup?: string,
+    @Query('responseStatus') responseStatus?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.service.exportAnalyticsCsv(user, id, {
+      familySide,
+      guestGroup,
+      responseStatus,
+      search,
+    });
+  }
+
+  @Post(':id/rsvps/:rsvpId/match')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Match/merge a generic public Save the Date RSVP to a guest household or dismiss' })
+  matchRsvp(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Param('rsvpId') rsvpId: string,
+    @Body() dto: MatchSaveTheDateRsvpDto,
+  ) {
+    return this.service.matchOrDismissPublicRsvp(user, id, rsvpId, dto);
   }
 
   @Delete(':id')

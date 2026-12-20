@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { formatSaveTheDateParts } from '@utsavly/shared';
+import { formatSaveTheDateParts, resolveOrderedCoupleNames } from '@utsavly/shared';
 import type { PublicSaveTheDatePayload } from '@/features/wedding/save-the-date/types';
 import { ServerApiError, serverApiFetch } from '@/lib/server-api';
 import { PublicSaveTheDateClient } from './PublicSaveTheDateClient';
@@ -15,7 +15,16 @@ export async function generateMetadata({
     const card = await serverApiFetch<PublicSaveTheDatePayload>(
       `/save-the-date/public/${encodeURIComponent(slug)}`,
     );
-    const couple = [card.groomName, card.brideName].filter(Boolean).join(' & ') || 'Save the Date';
+    const ordered =
+      card.orderedCoupleNames ||
+      resolveOrderedCoupleNames({
+        brideName: card.brideName,
+        groomName: card.groomName,
+        hostSide: card.hostSide,
+        coupleNameOrder: card.coupleNameOrder,
+      });
+    const couple =
+      card.groomName || card.brideName ? ordered.combined : 'Save the Date';
     const dateParts = formatSaveTheDateParts(card.weddingDate);
     const title = `Save the Date — ${couple}`;
     const desc = [
@@ -52,17 +61,28 @@ export async function generateMetadata({
 
 export default async function PublicSaveTheDatePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ t?: string; invite?: string }>;
 }) {
   const { slug } = await params;
+  const resolvedSearch = await searchParams;
+  const token = typeof resolvedSearch?.t === 'string' ? resolvedSearch.t : undefined;
+  const invite = typeof resolvedSearch?.invite === 'string' ? resolvedSearch.invite : undefined;
+
+  const qs = new URLSearchParams();
+  if (token) qs.set('t', token);
+  if (invite) qs.set('invite', invite);
+  const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
+
   let card: PublicSaveTheDatePayload | null = null;
   let errorTitle = 'Save the Date Unavailable';
   let errorDetail = 'This Save the Date card may be unpublished, invalid, or removed.';
 
   try {
     card = await serverApiFetch<PublicSaveTheDatePayload>(
-      `/save-the-date/public/${encodeURIComponent(slug)}`,
+      `/save-the-date/public/${encodeURIComponent(slug)}${querySuffix}`,
     );
   } catch (err) {
     if (err instanceof ServerApiError && err.status === 404) {
@@ -91,5 +111,5 @@ export default async function PublicSaveTheDatePage({
     );
   }
 
-  return <PublicSaveTheDateClient card={card} />;
+  return <PublicSaveTheDateClient card={card} token={token} guestSlug={invite} />;
 }

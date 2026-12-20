@@ -13,6 +13,7 @@ import {
   type SaveTheDateCornerStyle,
   type SaveTheDateCoupleConfig,
   type SaveTheDateCustomizationConfig,
+  type SaveTheDateCustomTextBlock,
   type SaveTheDateDecorativeElement,
   type SaveTheDateDecorationsConfig,
   type SaveTheDateFontFamily,
@@ -107,7 +108,93 @@ const VALID_TEXTURES = new Set<string>([
   'botanical-shadow',
 ]);
 
-const VALID_ORIENTATIONS = new Set<string>(['portrait', 'square', 'story']);
+const VALID_ORIENTATIONS = new Set<string>([
+  'portrait',
+  'square',
+  'story',
+  'social-portrait',
+  'landscape',
+  'custom',
+]);
+
+export interface SaveTheDateDimensionsInfo {
+  canvasWidth: number;
+  canvasHeight: number;
+  exportWidth: number;
+  exportHeight: number;
+  label: string;
+  isLandscape: boolean;
+}
+
+export function resolveSaveTheDateDimensions(
+  layout?: Partial<SaveTheDateLayoutConfig> | null,
+): SaveTheDateDimensionsInfo {
+  const orientation = layout?.orientation || 'portrait';
+  switch (orientation) {
+    case 'story':
+      return {
+        canvasWidth: 396,
+        canvasHeight: 704,
+        exportWidth: 1080,
+        exportHeight: 1920,
+        label: 'Portrait / Story (1080 × 1920)',
+        isLandscape: false,
+      };
+    case 'square':
+      return {
+        canvasWidth: 420,
+        canvasHeight: 420,
+        exportWidth: 1080,
+        exportHeight: 1080,
+        label: 'Square (1080 × 1080)',
+        isLandscape: false,
+      };
+    case 'social-portrait':
+      return {
+        canvasWidth: 420,
+        canvasHeight: 525,
+        exportWidth: 1080,
+        exportHeight: 1350,
+        label: 'Portrait Social (1080 × 1350)',
+        isLandscape: false,
+      };
+    case 'landscape':
+      return {
+        canvasWidth: 640,
+        canvasHeight: 360,
+        exportWidth: 1920,
+        exportHeight: 1080,
+        label: 'Landscape (1920 × 1080)',
+        isLandscape: true,
+      };
+    case 'custom': {
+      const ew = Math.min(2400, Math.max(600, Number(layout?.customWidth) || 1080));
+      const eh = Math.min(2400, Math.max(600, Number(layout?.customHeight) || 1350));
+      const isLandscape = ew > eh;
+      const baseLong = isLandscape ? 620 : 420;
+      const canvasWidth = isLandscape ? baseLong : Math.round((ew / Math.max(ew, eh)) * 560);
+      const canvasHeight = isLandscape ? Math.round((eh / ew) * baseLong) : Math.round((eh / ew) * canvasWidth);
+      return {
+        canvasWidth: Math.max(300, Math.min(680, canvasWidth)),
+        canvasHeight: Math.max(260, Math.min(720, canvasHeight)),
+        exportWidth: ew,
+        exportHeight: eh,
+        label: `Custom (${ew} × ${eh})`,
+        isLandscape,
+      };
+    }
+    case 'portrait':
+    default:
+      return {
+        canvasWidth: 420,
+        canvasHeight: 588,
+        exportWidth: 1080,
+        exportHeight: 1512,
+        label: 'Classic Portrait (5:7)',
+        isLandscape: false,
+      };
+  }
+}
 
 const VALID_DATE_LAYOUTS = new Set<string>([
   'editorial-bar',
@@ -187,7 +274,45 @@ function normalizeTextStyle(
     letterSpacing: safeNum(s.letterSpacing, fallback.letterSpacing, -0.08, 0.6),
     italic: safeBool(s.italic, Boolean(fallback.italic)),
     uppercase: safeBool(s.uppercase, Boolean(fallback.uppercase)),
+    offsetX: safeNum(s.offsetX, fallback.offsetX ?? 0, -120, 120),
+    offsetY: safeNum(s.offsetY, fallback.offsetY ?? 0, -120, 120),
+    visible: safeBool(s.visible, fallback.visible ?? true),
   };
+}
+
+function normalizeCustomTexts(raw: unknown): SaveTheDateCustomTextBlock[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 12)
+    .filter((item) => item && typeof item === 'object')
+    .map((item, idx) => {
+      const b = item as Partial<SaveTheDateCustomTextBlock>;
+      return {
+        id: safeStr(b.id, `txt-${idx + 1}`, 48),
+        text: safeStr(b.text, 'Custom Note', 220),
+        x: safeNum(b.x, 0, -46, 46),
+        y: safeNum(b.y, 0, -46, 46),
+        fontFamily:
+          typeof b.fontFamily === 'string' && VALID_FONTS.has(b.fontFamily)
+            ? (b.fontFamily as SaveTheDateFontFamily)
+            : 'Cormorant Garamond',
+        fontSize: safeNum(b.fontSize, 16, 8, 72),
+        color: safeColor(b.color, '#4A1022'),
+        fontWeight:
+          typeof b.fontWeight === 'number' && VALID_WEIGHTS.has(b.fontWeight)
+            ? (b.fontWeight as SaveTheDateCustomTextBlock['fontWeight'])
+            : 500,
+        textAlign:
+          typeof b.textAlign === 'string' && VALID_ALIGN.has(b.textAlign)
+            ? (b.textAlign as SaveTheDateTextAlign)
+            : 'center',
+        rotation: safeNum(b.rotation, 0, -180, 180),
+        opacity: safeNum(b.opacity, 1, 0.1, 1),
+        zIndex: safeNum(b.zIndex, 12, 1, 40),
+        locked: safeBool(b.locked, false),
+        visible: safeBool(b.visible, true),
+      };
+    });
 }
 
 function normalizeElements(raw: unknown): SaveTheDateDecorativeElement[] {
@@ -228,6 +353,7 @@ function normalizeElements(raw: unknown): SaveTheDateDecorativeElement[] {
         color: safeColor(e.color, '#C69749'),
         zIndex: safeNum(e.zIndex, 6, 1, 30),
         visible: safeBool(e.visible, true),
+        locked: safeBool(e.locked, false),
       };
     });
 }
@@ -239,6 +365,8 @@ function normalizePhoto(
   const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<SaveTheDatePhotoConfig>;
   const fb = fallback || {
     imageUrl: '',
+    secondaryImageUrl: '',
+    layoutMode: 'single' as const,
     frameShape: 'arch' as const,
     scale: 100,
     posX: 50,
@@ -248,6 +376,9 @@ function normalizePhoto(
   };
   return {
     imageUrl: safeStr(p.imageUrl, fb.imageUrl, 600),
+    secondaryImageUrl: safeStr(p.secondaryImageUrl, fb.secondaryImageUrl ?? '', 600),
+    layoutMode:
+      p.layoutMode === 'duo-side' || p.layoutMode === 'duo-arch' ? p.layoutMode : 'single',
     frameShape:
       typeof p.frameShape === 'string' && VALID_PHOTO_SHAPES.has(p.frameShape)
         ? (p.frameShape as SaveTheDatePhotoConfig['frameShape'])
@@ -346,6 +477,9 @@ export function normalizeSaveTheDateCustomization(
     visibility: {
       showHeading: safeBool(vis.showHeading, fb.visibility.showHeading),
       showIntro: safeBool(vis.showIntro, fb.visibility.showIntro),
+      showCoupleNames: safeBool(vis.showCoupleNames, fb.visibility.showCoupleNames ?? true),
+      showDate: safeBool(vis.showDate, fb.visibility.showDate ?? true),
+      showCountdown: safeBool(vis.showCountdown, fb.visibility.showCountdown ?? false),
       showMessage: safeBool(vis.showMessage, fb.visibility.showMessage),
       showDayOfWeek: safeBool(vis.showDayOfWeek, fb.visibility.showDayOfWeek),
       showTime: safeBool(vis.showTime, fb.visibility.showTime),
@@ -354,18 +488,28 @@ export function normalizeSaveTheDateCustomization(
       showFamilyNames: safeBool(vis.showFamilyNames, fb.visibility.showFamilyNames),
       showContactDetails: safeBool(vis.showContactDetails, fb.visibility.showContactDetails),
       showMusicToggle: safeBool(vis.showMusicToggle, fb.visibility.showMusicToggle),
+      showAddToCalendar: safeBool(vis.showAddToCalendar, fb.visibility.showAddToCalendar ?? false),
+      showFormalToFollow: safeBool(vis.showFormalToFollow, fb.visibility.showFormalToFollow ?? false),
     },
     labels: {
       headingText: safeStr(lbl.headingText, fb.labels.headingText, 60),
       timePrefix: safeStr(lbl.timePrefix, fb.labels.timePrefix, 30),
       venuePrefix: safeStr(lbl.venuePrefix, fb.labels.venuePrefix, 30),
       footerNote: safeStr(lbl.footerNote, fb.labels.footerNote, 120),
+      formalToFollowText: safeStr(
+        lbl.formalToFollowText,
+        fb.labels.formalToFollowText ?? 'Formal invitation to follow',
+        140,
+      ),
+      monogramText: safeStr(lbl.monogramText, fb.labels.monogramText ?? '', 12),
     },
     layout: {
       orientation:
         typeof lyt.orientation === 'string' && VALID_ORIENTATIONS.has(lyt.orientation)
           ? (lyt.orientation as SaveTheDateOrientation)
           : fb.layout.orientation,
+      customWidth: safeNum(lyt.customWidth, fb.layout.customWidth ?? 1080, 600, 2400),
+      customHeight: safeNum(lyt.customHeight, fb.layout.customHeight ?? 1350, 600, 2400),
       paddingX: safeNum(lyt.paddingX, fb.layout.paddingX, 16, 64),
       paddingY: safeNum(lyt.paddingY, fb.layout.paddingY, 18, 72),
       contentOffsetY: safeNum(lyt.contentOffsetY, fb.layout.contentOffsetY, -40, 40),
@@ -374,6 +518,7 @@ export function normalizeSaveTheDateCustomization(
           ? (lyt.dateLayout as SaveTheDateLayoutConfig['dateLayout'])
           : fb.layout.dateLayout,
       showSafeGuides: safeBool(lyt.showSafeGuides, false),
+      showQrOnExport: safeBool(lyt.showQrOnExport, fb.layout.showQrOnExport ?? false),
       composition:
         typeof lyt.composition === 'string' && VALID_COMPOSITIONS.has(lyt.composition)
           ? (lyt.composition as SaveTheDateComposition)
@@ -386,6 +531,7 @@ export function normalizeSaveTheDateCustomization(
       sectionGap: safeNum(lyt.sectionGap, fb.layout.sectionGap ?? 10, 4, 24),
     },
     photo: normalizePhoto(obj.photo, fb.photo),
+    customTexts: normalizeCustomTexts(obj.customTexts),
   };
 }
 
@@ -492,10 +638,17 @@ export interface FilterableSaveTheDateTemplate {
   isFeatured?: boolean;
   isPopular?: boolean;
   isTrending?: boolean;
+  isPremium?: boolean;
   popularityScore?: number;
   sortOrder?: number;
   addedAt?: string;
-  createdAt?: string;
+  createdAt?: string | Date;
+}
+
+function resolveDateSortKey(addedAt?: string, createdAt?: string | Date): string {
+  if (addedAt) return addedAt;
+  if (!createdAt) return '';
+  return createdAt instanceof Date ? createdAt.toISOString() : String(createdAt);
 }
 
 export function matchesSaveTheDateCollection(
@@ -511,7 +664,7 @@ export function matchesSaveTheDateCollection(
     case 'Trending Designs':
       return Boolean(item.isTrending);
     case 'Recently Added': {
-      const dateStr = item.addedAt || item.createdAt || '';
+      const dateStr = resolveDateSortKey(item.addedAt, item.createdAt);
       return dateStr >= '2026-12-17';
     }
     case 'Traditional Collection':
@@ -531,6 +684,36 @@ export function matchesSaveTheDateCollection(
   }
 }
 
+const CATEGORY_EQUIVALENTS: Record<string, string[]> = {
+  'Royal Indian Heritage': ['Royal Indian Heritage', 'Traditional Indian Wedding', 'Royal and Luxury'],
+  'Traditional Wedding': ['Traditional Wedding', 'Traditional Indian Wedding'],
+  'Modern Minimalist': ['Modern Minimalist'],
+  'Floral and Botanical': ['Floral and Botanical', 'Floral and Nature'],
+  'Luxury and Elegant': ['Luxury and Elegant', 'Royal and Luxury'],
+  'Couple Photography': ['Couple Photography', 'Romantic and Couple'],
+  'Illustrated Couple': ['Illustrated Couple', 'Romantic and Couple'],
+  Caricature: ['Caricature', 'Contemporary and Creative'],
+  'Destination Wedding': ['Destination Wedding', 'Contemporary and Creative'],
+  'Vintage and Editorial': ['Vintage and Editorial', 'Modern Minimalist', 'Contemporary and Creative'],
+  Contemporary: ['Contemporary', 'Contemporary and Creative'],
+  'Cultural and Religious': ['Cultural and Religious', 'Traditional Indian Wedding'],
+  'Neutral and Generic': ['Neutral and Generic', 'Modern Minimalist'],
+  'Custom Design': ['Custom Design'],
+};
+
+function matchesSaveTheDateCategory(
+  template: FilterableSaveTheDateTemplate,
+  requestedCategory: string,
+): boolean {
+  if (!requestedCategory || requestedCategory === 'All') return true;
+  if (template.templateCategory === requestedCategory) return true;
+  const equivs = CATEGORY_EQUIVALENTS[requestedCategory];
+  if (equivs && equivs.includes(template.templateCategory)) return true;
+  return (template.tags || []).some(
+    (t) => t.toLowerCase() === requestedCategory.toLowerCase(),
+  );
+}
+
 export function filterAndSortSaveTheDateTemplates<T extends FilterableSaveTheDateTemplate>(
   items: T[],
   criteria: SaveTheDateFilterCriteria = {},
@@ -543,7 +726,7 @@ export function filterAndSortSaveTheDateTemplates<T extends FilterableSaveTheDat
   const sort = criteria.sort || 'featured';
 
   const filtered = items.filter((item) => {
-    if (cat && item.templateCategory !== cat) return false;
+    if (cat && !matchesSaveTheDateCategory(item, cat)) return false;
     if (style && item.designStyle !== style) return false;
     if (color && item.primaryColour !== color) return false;
     if (col && !matchesSaveTheDateCollection(item, col)) return false;
@@ -568,8 +751,8 @@ export function filterAndSortSaveTheDateTemplates<T extends FilterableSaveTheDat
       return (b.popularityScore ?? 0) - (a.popularityScore ?? 0) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
     }
     if (sort === 'recent') {
-      const aDate = a.addedAt || a.createdAt || '';
-      const bDate = b.addedAt || b.createdAt || '';
+      const aDate = resolveDateSortKey(a.addedAt, a.createdAt);
+      const bDate = resolveDateSortKey(b.addedAt, b.createdAt);
       return bDate.localeCompare(aDate) || (b.sortOrder ?? 0) - (a.sortOrder ?? 0);
     }
     if (sort === 'name') {
@@ -601,4 +784,162 @@ export function suggestSaveTheDateSlug(
 
 export function isValidSaveTheDateSlug(slug: string): boolean {
   return /^[a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?$/.test(slug);
+}
+
+export interface SaveTheDateCalendarInput {
+  title: string;
+  weddingDate?: string | Date | null;
+  weddingTime?: string | null;
+  showTime?: boolean;
+  timezone?: string | null;
+  venueName?: string | null;
+  venueAddress?: string | null;
+  city?: string | null;
+  description?: string | null;
+  url?: string | null;
+}
+
+function parseClockTime(raw?: string | null): { hours: number; minutes: number } | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  const m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(trimmed);
+  if (!m) return null;
+  let hours = Number(m[1]);
+  const minutes = Number(m[2] || '0');
+  const ampm = (m[3] || '').toLowerCase();
+  if (Number.isNaN(hours) || Number.isNaN(minutes) || minutes < 0 || minutes > 59) return null;
+  if (ampm === 'pm' && hours < 12) hours += 12;
+  if (ampm === 'am' && hours === 12) hours = 0;
+  if (hours < 0 || hours > 23) return null;
+  return { hours, minutes };
+}
+
+function nextYmdDate(isoDate: string): string {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function escapeIcsText(val: string): string {
+  return val
+    .replace(/\\/g, '\\\\')
+    .replace(/\r?\n/g, '\\n')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,');
+}
+
+export interface SaveTheDateCalendarLinks {
+  isAllDay: boolean;
+  googleCalendarUrl: string;
+  outlookCalendarUrl: string;
+  icsContent: string;
+  filename: string;
+}
+
+/**
+ * Generates Google Calendar, Outlook Web, and RFC-5545 ICS payloads.
+ * Creates an all-day event whenever event time is absent/unconfirmed so no fake time is invented.
+ */
+export function buildSaveTheDateCalendarLinks(
+  input: SaveTheDateCalendarInput,
+): SaveTheDateCalendarLinks | null {
+  const parts = formatSaveTheDateParts(input.weddingDate);
+  if (!parts) return null;
+
+  const iso = parts.isoDate;
+  const compactDate = iso.replace(/-/g, '');
+  const nextCompactDate = nextYmdDate(iso).replace(/-/g, '');
+  const parsedTime = input.showTime !== false ? parseClockTime(input.weddingTime) : null;
+  const isAllDay = !parsedTime;
+  const tz = (input.timezone || '').trim() || 'Asia/Kolkata';
+
+  const locationParts = [input.venueName, input.venueAddress, input.city]
+    .map((x) => (x || '').trim())
+    .filter(Boolean);
+  const location = locationParts.join(', ');
+  const detailsParts = [
+    input.description?.trim(),
+    input.url?.trim() ? `Details: ${input.url.trim()}` : null,
+  ].filter(Boolean);
+  const details = detailsParts.join('\n\n');
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  let gcalDates = `${compactDate}/${nextCompactDate}`;
+  let outlookStart = `${iso}`;
+  let outlookEnd = `${nextYmdDate(iso)}`;
+  let dtStartLine = `DTSTART;VALUE=DATE:${compactDate}`;
+  let dtEndLine = `DTEND;VALUE=DATE:${nextCompactDate}`;
+
+  if (parsedTime) {
+    const startH = pad(parsedTime.hours);
+    const startM = pad(parsedTime.minutes);
+    const endHourTotal = (parsedTime.hours * 60 + parsedTime.minutes + 180) % (24 * 60);
+    const endH = pad(Math.floor(endHourTotal / 60));
+    const endM = pad(endHourTotal % 60);
+    const endIso =
+      parsedTime.hours * 60 + parsedTime.minutes + 180 >= 24 * 60 ? nextYmdDate(iso) : iso;
+    const endCompact = endIso.replace(/-/g, '');
+
+    gcalDates = `${compactDate}T${startH}${startM}00/${endCompact}T${endH}${endM}00`;
+    outlookStart = `${iso}T${startH}:${startM}:00`;
+    outlookEnd = `${endIso}T${endH}:${endM}:00`;
+    dtStartLine = `DTSTART;TZID=${tz}:${compactDate}T${startH}${startM}00`;
+    dtEndLine = `DTEND;TZID=${tz}:${endCompact}T${endH}${endM}00`;
+  }
+
+  const gParams = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: input.title || 'Save the Date',
+    dates: gcalDates,
+    ...(details ? { details } : {}),
+    ...(location ? { location } : {}),
+    ...(tz ? { ctz: tz } : {}),
+  });
+
+  const oParams = new URLSearchParams({
+    path: '/calendar/action/compose',
+    rru: 'addevent',
+    subject: input.title || 'Save the Date',
+    startdt: outlookStart,
+    enddt: outlookEnd,
+    allday: isAllDay ? 'true' : 'false',
+    ...(details ? { body: details } : {}),
+    ...(location ? { location } : {}),
+  });
+
+  const uid = `${compactDate}-${(input.title || 'std').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}@hamarautsav.com`;
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const icsLines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Hamara Utsav//Save the Date//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${dtStamp}`,
+    dtStartLine,
+    dtEndLine,
+    `SUMMARY:${escapeIcsText(input.title || 'Save the Date')}`,
+    ...(location ? [`LOCATION:${escapeIcsText(location)}`] : []),
+    ...(details ? [`DESCRIPTION:${escapeIcsText(details)}`] : []),
+    ...(input.url ? [`URL:${input.url.trim()}`] : []),
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+
+  const fileSafe = (input.title || 'save-the-date')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+
+  return {
+    isAllDay,
+    googleCalendarUrl: `https://calendar.google.com/calendar/render?${gParams.toString()}`,
+    outlookCalendarUrl: `https://outlook.live.com/calendar/0/deeplink/compose?${oParams.toString()}`,
+    icsContent: `${icsLines.join('\r\n')}\r\n`,
+    filename: `${fileSafe || 'save-the-date'}.ics`,
+  };
 }
