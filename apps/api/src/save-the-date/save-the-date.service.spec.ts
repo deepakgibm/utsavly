@@ -1,6 +1,13 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SaveTheDateStatus } from '@prisma/client';
+import {
+  buildSaveTheDateMonthCalendar,
+  filterAndSortSaveTheDateTemplates,
+  normalizeSaveTheDateCustomization,
+  SAVE_THE_DATE_CATEGORIES,
+  SAVE_THE_DATE_TEMPLATES,
+} from '@utsavly/shared';
 import { AuthUser } from '../common/decorators/current-user.decorator';
 import { MediaService } from '../media/media.module';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,12 +25,38 @@ const OTHER_USER_ID = '22222222-2222-4222-8222-222222222222';
 const STD_ID = '33333333-3333-4333-8333-333333333333';
 const TPL_ID = '44444444-4444-4444-8444-444444444444';
 
-function makeMocks(enabled = true) {
+function makeMocks(enabled = true, catalogV2Enabled = true) {
+  const mockTemplateRows = SAVE_THE_DATE_TEMPLATES.map((tpl) => ({
+    id: TPL_ID,
+    slug: tpl.slug,
+    templateName: tpl.templateName,
+    templateCategory: tpl.templateCategory,
+    designStyle: tpl.designStyle,
+    primaryColour: tpl.primaryColour,
+    description: tpl.description,
+    thumbnailUrl: null,
+    previewImage: null,
+    assetReferences: tpl.assetReferences ?? [],
+    templateConfig: tpl.templateConfig,
+    sampleData: tpl.sampleData,
+    tags: tpl.tags,
+    accentSwatch: tpl.accentSwatch,
+    backgroundSwatch: tpl.backgroundSwatch,
+    sortOrder: tpl.sortOrder,
+    popularityScore: tpl.popularityScore,
+    isFeatured: tpl.isFeatured,
+    isPopular: tpl.isPopular,
+    isTrending: tpl.isTrending,
+    isActive: true,
+    createdAt: new Date('2026-12-19T00:00:00.000Z'),
+    updatedAt: new Date('2026-12-19T00:00:00.000Z'),
+  }));
+
   const prisma = {
     saveTheDateTemplate: {
-      count: jest.fn().mockResolvedValue(8),
+      count: jest.fn().mockResolvedValue(SAVE_THE_DATE_TEMPLATES.length),
       upsert: jest.fn().mockResolvedValue({}),
-      findMany: jest.fn().mockResolvedValue([]),
+      findMany: jest.fn().mockResolvedValue(mockTemplateRows),
       findFirst: jest.fn().mockResolvedValue({
         id: TPL_ID,
         slug: 'floral-romance',
@@ -53,6 +86,7 @@ function makeMocks(enabled = true) {
   const config = {
     get: jest.fn((key: string) => {
       if (key === 'SAVE_THE_DATE_ENABLED') return enabled ? 'true' : 'false';
+      if (key === 'SAVE_THE_DATE_CATALOG_V2_ENABLED') return catalogV2Enabled ? 'true' : 'false';
       if (key === 'PUBLIC_APP_URL') return 'http://localhost:3005';
       return undefined;
     }),
@@ -166,5 +200,92 @@ describe('SaveTheDateService', () => {
     expect(res).toEqual({ deleted: true, id: STD_ID });
     expect((prisma.invitationDesign.delete as jest.Mock)).not.toHaveBeenCalled();
     expect((prisma.rSVP.delete as jest.Mock)).not.toHaveBeenCalled();
+  });
+
+  it('provides 50+ distinct templates across all 6 required categories with all 8 legacy slugs preserved', () => {
+    expect(SAVE_THE_DATE_TEMPLATES.length).toBeGreaterThanOrEqual(60);
+
+    const uniqueSlugs = new Set(SAVE_THE_DATE_TEMPLATES.map((t) => t.slug));
+    expect(uniqueSlugs.size).toBe(SAVE_THE_DATE_TEMPLATES.length);
+
+    const legacySlugs = [
+      'floral-romance',
+      'royal-indian-wedding',
+      'minimalist-elegance',
+      'pastel-garden',
+      'royal-mughal',
+      'modern-luxury',
+      'traditional-indian',
+      'destination-wedding',
+    ];
+    for (const slug of legacySlugs) {
+      expect(uniqueSlugs.has(slug)).toBe(true);
+    }
+
+    for (const cat of SAVE_THE_DATE_CATEGORIES) {
+      const count = SAVE_THE_DATE_TEMPLATES.filter((t) => t.templateCategory === cat).length;
+      expect(count).toBeGreaterThanOrEqual(10);
+    }
+
+    const compositions = new Set(
+      SAVE_THE_DATE_TEMPLATES.map((t) => t.templateConfig.layout.composition),
+    );
+    expect(compositions.size).toBeGreaterThanOrEqual(15);
+
+    for (const tpl of SAVE_THE_DATE_TEMPLATES) {
+      const normalized = normalizeSaveTheDateCustomization(tpl.templateConfig, tpl.slug);
+      expect(normalized.version).toBe(1);
+    }
+  });
+
+  it('supports catalogue search, category, color, style, collection filters, sorting and pagination without Canva', async () => {
+    const { service } = makeMocks(true, true);
+
+    const status = service.getFeatureStatus();
+    expect(status.catalogV2Enabled).toBe(true);
+    expect(status.canvaRuntimeRequired).toBe(false);
+    expect(status.templateCount).toBe(SAVE_THE_DATE_TEMPLATES.length);
+
+    const catalogue = await service.browseCatalogue({
+      category: 'Contemporary and Creative',
+      sort: 'popular',
+      limit: '5',
+      offset: '0',
+    });
+    expect(catalogue.canvaRuntimeRequired).toBe(false);
+    expect(catalogue.total).toBeGreaterThanOrEqual(10);
+    expect(catalogue.items.length).toBe(5);
+    expect(
+      catalogue.items.every((item) => item.templateCategory === 'Contemporary and Creative'),
+    ).toBe(true);
+
+    const searched = await service.listTemplates({ search: 'newspaper' });
+    expect(searched.some((item) => item.slug === 'newspaper-style')).toBe(true);
+
+    const featured = filterAndSortSaveTheDateTemplates(SAVE_THE_DATE_TEMPLATES, {
+      collection: 'Featured Designs',
+    });
+    expect(featured.length).toBeGreaterThanOrEqual(8);
+    expect(featured.every((item) => item.isFeatured)).toBe(true);
+  });
+
+  it('safely rolls back to the 8 legacy templates when SAVE_THE_DATE_CATALOG_V2_ENABLED is false', async () => {
+    const { service } = makeMocks(true, false);
+    const status = service.getFeatureStatus();
+    expect(status.catalogV2Enabled).toBe(false);
+    expect(status.templateCount).toBe(8);
+
+    const list = await service.listTemplates();
+    expect(list.length).toBe(8);
+  });
+
+  it('computes dynamic monthly calendar grid accurately for Calendar Design template', () => {
+    const feb2027 = buildSaveTheDateMonthCalendar('2027-02-14');
+    expect(feb2027.monthLong).toBe('February');
+    expect(feb2027.year).toBe(2027);
+    expect(feb2027.selectedDay).toBe(14);
+    expect(feb2027.daysInMonth).toBe(28);
+    expect(feb2027.cells.filter((c) => c === 14).length).toBe(1);
+    expect(feb2027.cells.length % 7).toBe(0);
   });
 });

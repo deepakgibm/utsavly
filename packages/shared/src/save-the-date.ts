@@ -495,7 +495,12 @@ export interface FilterableSaveTheDateTemplate {
   popularityScore?: number;
   sortOrder?: number;
   addedAt?: string;
-  createdAt?: string;
+  createdAt?: string | Date;
+}
+
+function toIsoDateString(val?: string | Date): string {
+  if (!val) return '';
+  return val instanceof Date ? val.toISOString() : val;
 }
 
 export function matchesSaveTheDateCollection(
@@ -511,7 +516,7 @@ export function matchesSaveTheDateCollection(
     case 'Trending Designs':
       return Boolean(item.isTrending);
     case 'Recently Added': {
-      const dateStr = item.addedAt || item.createdAt || '';
+      const dateStr = item.addedAt || toIsoDateString(item.createdAt);
       return dateStr >= '2026-12-17';
     }
     case 'Traditional Collection':
@@ -568,8 +573,8 @@ export function filterAndSortSaveTheDateTemplates<T extends FilterableSaveTheDat
       return (b.popularityScore ?? 0) - (a.popularityScore ?? 0) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
     }
     if (sort === 'recent') {
-      const aDate = a.addedAt || a.createdAt || '';
-      const bDate = b.addedAt || b.createdAt || '';
+      const aDate = a.addedAt || toIsoDateString(a.createdAt);
+      const bDate = b.addedAt || toIsoDateString(b.createdAt);
       return bDate.localeCompare(aDate) || (b.sortOrder ?? 0) - (a.sortOrder ?? 0);
     }
     if (sort === 'name') {

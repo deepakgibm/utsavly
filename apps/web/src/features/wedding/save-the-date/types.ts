@@ -9,12 +9,21 @@ export interface SaveTheDateTemplateItem {
   slug: SaveTheDateTemplateSlug;
   templateName: string;
   templateCategory: string;
+  designStyle?: string;
+  primaryColour?: string;
   description: string | null;
   thumbnailUrl: string | null;
+  previewImageUrl?: string | null;
+  assetReferences?: string[];
   tags: string[];
   accentSwatch: string;
   backgroundSwatch: string;
   sortOrder: number;
+  popularityScore?: number;
+  isFeatured?: boolean;
+  isPopular?: boolean;
+  isTrending?: boolean;
+  addedAt?: string;
   sampleData: {
     groomName: string;
     brideName: string;

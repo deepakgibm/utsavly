@@ -4,11 +4,14 @@ import React, { useState } from 'react';
 import {
   formatSaveTheDateParts,
   SAVE_THE_DATE_BG_PRESETS,
+  SAVE_THE_DATE_COMPOSITION_OPTIONS,
   SAVE_THE_DATE_FONT_OPTIONS,
+  type SaveTheDateComposition,
   type SaveTheDateCornerStyle,
   type SaveTheDateCustomizationConfig,
   type SaveTheDateFontFamily,
   type SaveTheDateOrientation,
+  type SaveTheDatePhotoConfig,
   type SaveTheDateTextAlign,
   type SaveTheDateWreathStyle,
 } from '@utsavly/shared';
@@ -44,10 +47,18 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ clas
 
 const WREATH_OPTIONS: Array<{ value: SaveTheDateWreathStyle; label: string }> = [
   { value: 'floral-wreath', label: 'Watercolor Floral Wreath' },
+  { value: 'rose-garland', label: 'Garden Rose Garland' },
+  { value: 'lavender-wreath', label: 'Lavender Sprig Wreath' },
   { value: 'botanical-oval', label: 'Botanical Eucalyptus Oval' },
+  { value: 'tropical-canopy', label: 'Tropical Palm Canopy' },
+  { value: 'heart-wreath', label: 'Sculpted Heart Wreath' },
   { value: 'royal-arch', label: 'Royal Indian Arch' },
   { value: 'mughal-arch', label: 'Mughal Cusped Arch' },
+  { value: 'jharokha-frame', label: 'Rajasthani Jharokha' },
+  { value: 'temple-arch', label: 'Sacred Temple Arch' },
+  { value: 'mandala-ring', label: 'Indian Mandala Ring' },
   { value: 'marigold-toran', label: 'Marigold Garland Ring' },
+  { value: 'oval-foil', label: 'Luxury Gold Foil Oval' },
   { value: 'art-deco-frame', label: 'Art-Deco Geometric Frame' },
   { value: 'destination-arch', label: 'Destination Horizon Arch' },
   { value: 'minimal-frame', label: 'Minimalist Hairline Frame' },
@@ -57,9 +68,13 @@ const WREATH_OPTIONS: Array<{ value: SaveTheDateWreathStyle; label: string }> = 
 const CORNER_OPTIONS: Array<{ value: SaveTheDateCornerStyle; label: string }> = [
   { value: 'rose-corners', label: 'Watercolor Roses' },
   { value: 'eucalyptus-sprigs', label: 'Eucalyptus Sprigs' },
+  { value: 'lavender-sprigs', label: 'Lavender Sprigs' },
   { value: 'paisley-gold', label: 'Gold Paisley Corners' },
   { value: 'mughal-filigree', label: 'Mughal Filigree' },
+  { value: 'lotus-corners', label: 'Sacred Lotus Corners' },
   { value: 'marigold-corners', label: 'Marigold & Mango Leaf' },
+  { value: 'deco-fans', label: 'Art-Deco Fans' },
+  { value: 'vintage-flourish', label: 'Vintage Crest Flourish' },
   { value: 'geometric-corners', label: 'Geometric Luxury' },
   { value: 'botanical-palm', label: 'Coastal Palm Fronds' },
   { value: 'hairline-ticks', label: 'Editorial Hairline' },
@@ -90,7 +105,7 @@ export function SaveTheDatePropertyPanel({
 
   const handleUpload = async (
     file: File | undefined,
-    target: 'background' | 'floral' | 'element' | 'music',
+    target: 'background' | 'floral' | 'element' | 'music' | 'photo',
   ) => {
     if (!file) return;
     setUploadErr(null);
@@ -106,6 +121,19 @@ export function SaveTheDatePropertyPanel({
         onChangeConfig((prev) => ({
           ...prev,
           decorations: { ...prev.decorations, customFloralImageUrl: uploaded.publicUrl },
+        }));
+      } else if (target === 'photo') {
+        onChangeConfig((prev) => ({
+          ...prev,
+          photo: {
+            imageUrl: uploaded.publicUrl,
+            frameShape: prev.photo?.frameShape ?? 'arch',
+            scale: prev.photo?.scale ?? 100,
+            posX: prev.photo?.posX ?? 50,
+            posY: prev.photo?.posY ?? 40,
+            grayscale: prev.photo?.grayscale ?? false,
+            visible: true,
+          },
         }));
       } else if (target === 'music') {
         onChangeForm({ backgroundMusicUrl: uploaded.publicUrl });
@@ -438,6 +466,13 @@ export function SaveTheDatePropertyPanel({
                   <option value="linen">Linen Weave</option>
                   <option value="shimmer">Royal Shimmer</option>
                   <option value="petals">Soft Petals</option>
+                  <option value="marble">Carrara Marble</option>
+                  <option value="velvet">Royal Velvet</option>
+                  <option value="foil">Gold Foil Sheen</option>
+                  <option value="newsprint">Vintage Newsprint</option>
+                  <option value="watercolor">Watercolor Wash</option>
+                  <option value="stars">Starlit Night</option>
+                  <option value="botanical-shadow">Botanical Shadow</option>
                 </select>
               </label>
             </div>
@@ -1363,6 +1398,148 @@ export function SaveTheDatePropertyPanel({
 
         {tab === 'layout' && (
           <div className="space-y-4">
+            <label className="block space-y-1">
+              <span className="font-semibold text-maroon-900">Card Composition Layout</span>
+              <select
+                value={config.layout.composition || 'classic-center'}
+                onChange={(e) =>
+                  onChangeConfig((prev) => ({
+                    ...prev,
+                    layout: {
+                      ...prev.layout,
+                      composition: e.target.value as SaveTheDateComposition,
+                    },
+                  }))
+                }
+                className="h-9 w-full rounded-lg border border-ivory-300 bg-white px-2.5 text-xs"
+              >
+                {SAVE_THE_DATE_COMPOSITION_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Couple Photo Control */}
+            <div className="space-y-2.5 rounded-xl border border-ivory-200 bg-ivory-50 p-3">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold text-maroon-900">Couple Photograph</p>
+                {config.photo?.imageUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangeConfig((prev) => ({
+                        ...prev,
+                        photo: {
+                          ...(prev.photo || {
+                            imageUrl: '',
+                            frameShape: 'arch',
+                            scale: 100,
+                            posX: 50,
+                            posY: 40,
+                          }),
+                          imageUrl: '',
+                          visible: false,
+                        },
+                      }))
+                    }
+                    className="text-[11px] font-medium text-red-700 hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-ivory-300 bg-white px-3 py-1.5 text-[11px] font-medium text-ink-800 hover:border-gold-500">
+                <Upload className="h-3.5 w-3.5" />
+                {uploading === 'photo' ? 'Uploading...' : 'Upload Couple Photo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleUpload(e.target.files?.[0], 'photo')}
+                />
+              </label>
+              {config.photo?.imageUrl && (
+                <div className="space-y-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1">
+                      <span className="text-[11px] text-ink-600">Frame Shape</span>
+                      <select
+                        value={config.photo.frameShape}
+                        onChange={(e) =>
+                          onChangeConfig((prev) => ({
+                            ...prev,
+                            photo: {
+                              ...prev.photo!,
+                              frameShape: e.target.value as SaveTheDatePhotoConfig['frameShape'],
+                            },
+                          }))
+                        }
+                        className="h-8 w-full rounded-lg border border-ivory-300 bg-white px-2 text-[11px]"
+                      >
+                        <option value="arch">Arch</option>
+                        <option value="circle">Circle</option>
+                        <option value="oval">Oval</option>
+                        <option value="rect">Rectangle</option>
+                        <option value="polaroid">Polaroid</option>
+                      </select>
+                    </label>
+                    <label className="flex items-center gap-2 pt-4 text-[11px] text-ink-700">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(config.photo.grayscale)}
+                        onChange={(e) =>
+                          onChangeConfig((prev) => ({
+                            ...prev,
+                            photo: { ...prev.photo!, grayscale: e.target.checked },
+                          }))
+                        }
+                        className="h-3.5 w-3.5 accent-maroon-800"
+                      />
+                      Black &amp; White
+                    </label>
+                  </div>
+                  <label className="block">
+                    <span className="flex justify-between text-[11px] text-ink-700">
+                      <span>Photo Zoom</span>
+                      <span>{config.photo.scale}%</span>
+                    </span>
+                    <input
+                      type="range"
+                      min={90}
+                      max={200}
+                      value={config.photo.scale}
+                      onChange={(e) =>
+                        onChangeConfig((prev) => ({
+                          ...prev,
+                          photo: { ...prev.photo!, scale: Number(e.target.value) },
+                        }))
+                      }
+                      className="std-range w-full"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-[11px] text-ink-700">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.photo.visible)}
+                      onChange={(e) =>
+                        onChangeConfig((prev) => ({
+                          ...prev,
+                          photo: { ...prev.photo!, visible: e.target.checked },
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-maroon-800"
+                    />
+                    Show photo on card
+                  </label>
+                </div>
+              )}
+              <p className="text-[10px] text-ink-500">
+                Supported best by Polaroid, Magazine, Newspaper, Passport, Poster &amp; Couple Silhouette layouts.
+              </p>
+            </div>
+
             <div>
               <p className="mb-2 font-semibold text-maroon-900">Card Orientation</p>
               <div className="grid grid-cols-3 gap-2">

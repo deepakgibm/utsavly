@@ -111,7 +111,7 @@ export default function SaveTheDateListPage() {
             No Save the Date cards yet
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-ink-600">
-            Choose from 8 handcrafted floral, royal, Mughal, minimalist, and destination templates — customize every detail and share in minutes.
+            Choose from 60+ handcrafted traditional, minimalist, royal, floral, romantic, and creative templates — customize every detail and share in minutes.
           </p>
           <Link
             href="/dashboard/save-the-date/new"

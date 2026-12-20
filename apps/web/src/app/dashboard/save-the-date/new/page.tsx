@@ -377,7 +377,7 @@ export default function NewSaveTheDatePage() {
               Select Your Template
             </h2>
             <p className="mt-1 text-xs text-ink-600">
-              All 8 templates preview live with your entered names and date. Switch anytime without losing your details.
+              Browse 60+ distinct designs across 6 curated collections — every card previews live with your entered names and date. Switch anytime without losing your details.
             </p>
           </div>
           <SaveTheDateTemplateGallery
