@@ -174,13 +174,31 @@ export class SubscriptionsService {
       this.getDbPlanOverrides(),
     ]);
 
-    const recordedPlanCode = inferPlanCodeFromTier(user.planTier, user.subscriptionPlanCode);
+    // Check versioned UserSubscription record first (backward-compatible with mock Prisma in unit tests)
+    const activeSub =
+      typeof this.prisma.userSubscription?.findFirst === 'function'
+        ? await this.prisma.userSubscription.findFirst({
+            where: { userId: user.id, status: 'ACTIVE' },
+            include: { plan: true },
+            orderBy: { createdAt: 'desc' },
+          })
+        : null;
+
+    const recordedPlanCode = inferPlanCodeFromTier(
+      activeSub?.tier ?? user.planTier,
+      activeSub?.basePlanCode ?? user.subscriptionPlanCode,
+    );
+    const expiresAt = activeSub ? activeSub.expiresAt : user.subscriptionExpiresAt;
+    const activatedAt = activeSub ? activeSub.activatedAt : user.subscriptionActivatedAt;
     const now = new Date();
     const isPastExpiry =
       recordedPlanCode !== 'FREE' &&
-      user.subscriptionExpiresAt !== null &&
-      user.subscriptionExpiresAt.getTime() <= now.getTime();
-    const isExpired = isPastExpiry || (recordedPlanCode !== 'FREE' && user.subscriptionStatus === 'EXPIRED');
+      expiresAt !== null &&
+      expiresAt.getTime() <= now.getTime();
+    const isExpired =
+      isPastExpiry ||
+      (recordedPlanCode !== 'FREE' &&
+        (activeSub?.status === 'EXPIRED' || (!activeSub && user.subscriptionStatus === 'EXPIRED')));
 
     if (isPastExpiry && user.subscriptionStatus !== 'EXPIRED') {
       // Mark EXPIRED lazily without deleting any events, households, photos, or RSVPs
@@ -188,32 +206,63 @@ export class SubscriptionsService {
         where: { id: user.id },
         data: { subscriptionStatus: 'EXPIRED' },
       });
+      if (activeSub && typeof this.prisma.userSubscription?.update === 'function') {
+        await this.prisma.userSubscription.update({
+          where: { id: activeSub.id },
+          data: { status: 'EXPIRED' },
+        });
+      }
     }
 
     const effectivePlanCode: SubscriptionPlanCode = isExpired ? 'FREE' : recordedPlanCode;
-    const definition = this.mergePlanDefinition(effectivePlanCode, overrides);
+    const baseDefinition = this.mergePlanDefinition(effectivePlanCode, overrides);
+    const versionedPlan = !isExpired && activeSub?.plan ? activeSub.plan : null;
+
+    const extraEvents = activeSub && !isExpired ? activeSub.extraEvents : 0;
+    const extraHouseholds = activeSub && !isExpired ? activeSub.extraHouseholdsPerEvent : 0;
+    const extraCollaborators = activeSub && !isExpired ? activeSub.extraCollaborators : 0;
+    const extraStorageMb = activeSub && !isExpired ? activeSub.extraStorageMb : 0;
+
+    const limits = {
+      displayName: versionedPlan?.displayName || baseDefinition.displayName,
+      maxActiveEvents: (versionedPlan?.maxActiveEvents ?? baseDefinition.maxActiveEvents) + extraEvents,
+      maxHouseholdsPerEvent:
+        (versionedPlan?.maxHouseholdsPerEvent ?? baseDefinition.maxHouseholdsPerEvent) + extraHouseholds,
+      maxCollaborators: (versionedPlan?.maxCollaborators ?? baseDefinition.maxCollaborators) + extraCollaborators,
+      maxMediaStorageMb: (versionedPlan?.maxMediaStorageMb ?? baseDefinition.maxMediaStorageMb) + extraStorageMb,
+      allowPremiumThemes: versionedPlan?.allowPremiumThemes ?? baseDefinition.allowPremiumThemes,
+      allowCustomSlug: versionedPlan?.allowCustomSlug ?? baseDefinition.allowCustomSlug,
+      allowAdvancedReports: versionedPlan?.allowAdvancedReports ?? baseDefinition.allowAdvancedReports,
+    };
+
+    const definition = versionedPlan
+      ? {
+          ...baseDefinition,
+          displayName: versionedPlan.displayName,
+          priceInr: versionedPlan.priceInr,
+          billingLabel: versionedPlan.billingLabel,
+          maxActiveEvents: limits.maxActiveEvents,
+          maxHouseholdsPerEvent: limits.maxHouseholdsPerEvent,
+          maxCollaborators: limits.maxCollaborators,
+          maxMediaStorageMb: limits.maxMediaStorageMb,
+          allowPremiumThemes: limits.allowPremiumThemes,
+          allowCustomSlug: limits.allowCustomSlug,
+          allowAdvancedReports: limits.allowAdvancedReports,
+        }
+      : baseDefinition;
 
     return {
       userId: user.id,
       recordedPlanCode,
       effectivePlanCode,
-      effectiveTier: definition.tier as PlanTier,
+      effectiveTier: (versionedPlan?.tier ?? definition.tier) as PlanTier,
       status: isExpired ? 'EXPIRED' : 'ACTIVE',
       isExpired,
-      activatedAt: user.subscriptionActivatedAt,
-      expiresAt: user.subscriptionExpiresAt,
+      activatedAt,
+      expiresAt,
       autoRenew: Boolean(user.subscriptionAutoRenew),
       definition,
-      limits: {
-        displayName: definition.displayName,
-        maxActiveEvents: definition.maxActiveEvents,
-        maxHouseholdsPerEvent: definition.maxHouseholdsPerEvent,
-        maxCollaborators: definition.maxCollaborators,
-        maxMediaStorageMb: definition.maxMediaStorageMb,
-        allowPremiumThemes: definition.allowPremiumThemes,
-        allowCustomSlug: definition.allowCustomSlug,
-        allowAdvancedReports: definition.allowAdvancedReports,
-      },
+      limits,
     };
   }
 
@@ -411,6 +460,13 @@ export class SubscriptionsService {
   }
 
   async previewUpgrade(userId: string, targetPlanCode: SubscriptionPlanCode) {
+    const paymentsFlag = (process.env.PAYMENTS_ENABLED || '').trim().toLowerCase();
+    if (paymentsFlag === 'true' || paymentsFlag === '1' || paymentsFlag === 'yes') {
+      throw new ForbiddenException(
+        'Direct preview upgrades are disabled while online payments are enabled. Please complete checkout via /api/v1/payments/create-order.',
+      );
+    }
+
     const ent = await this.resolveEntitlements(userId);
     if (ent.recordedPlanCode === targetPlanCode && !ent.isExpired) {
       throw new BadRequestException(`You are already on the ${ent.definition.displayName} plan`);
@@ -479,6 +535,14 @@ export class SubscriptionsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get authenticated user subscription state, usage, and allowed upgrades' })
   getMySubscription(@CurrentUser() user: AuthUser) {
+    return this.subscriptionsService.getUserSubscriptionSummary(user.id);
+  }
+
+  @Get('current')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Alias for current authenticated user subscription and entitlements' })
+  getCurrentSubscription(@CurrentUser() user: AuthUser) {
     return this.subscriptionsService.getUserSubscriptionSummary(user.id);
   }
 

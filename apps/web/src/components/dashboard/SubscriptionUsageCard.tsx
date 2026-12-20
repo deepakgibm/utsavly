@@ -155,12 +155,20 @@ export function SubscriptionUsageCard() {
           </p>
         </div>
 
-        <Link
-          href="/pricing"
-          className="inline-flex items-center gap-1 text-sm font-medium text-maroon-800 hover:underline"
-        >
-          Compare All Plans <ArrowUpRight className="h-4 w-4" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/dashboard/billing"
+            className="inline-flex items-center gap-1 text-sm font-medium text-maroon-800 hover:underline"
+          >
+            Billing &amp; Invoices
+          </Link>
+          <Link
+            href="/pricing"
+            className="inline-flex items-center gap-1 text-sm font-medium text-maroon-800 hover:underline"
+          >
+            Compare All Plans <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
       </div>
 
       {summary.isExpired && (

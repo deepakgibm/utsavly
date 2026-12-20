@@ -150,6 +150,12 @@ model User {
   auditLogs           AuditLog[]    @relation("AuditActor")
   abuseReports        AbuseReport[] @relation("ReportCreator")
   saveTheDates        SaveTheDate[]
+  subscriptions       UserSubscription[]
+  paymentOrders       PaymentOrder[]
+  paymentTransactions PaymentTransaction[]
+  invoices            Invoice[]
+  subscriptionHistory SubscriptionHistory[]
+  refundTransactions  RefundTransaction[]
 
   @@index([email])
   @@index([role])
@@ -855,4 +861,262 @@ model SaveTheDateRsvp {
   @@index([eventId, householdId])
   @@index([saveTheDateId, matchedStatus])
   @@map("save_the_date_rsvps")
+}
+
+// =========================================================================
+// PRICING ENGINE v2 & RAZORPAY PAYMENT GATEWAY
+// =========================================================================
+
+model PricingPlan {
+  id                     String   @id @default(uuid()) @db.Uuid
+  code                   String   @unique
+  basePlanCode           String   @map("base_plan_code")
+  version                Int      @default(1)
+  tier                   PlanTier @default(FREE)
+  displayName            String   @map("display_name")
+  subtitle               String?
+  description            String?
+  priceInr               Int      @map("price_inr")
+  currency               String   @default("INR")
+  billingType            String   @map("billing_type") // FREE | ONE_TIME | ANNUAL
+  billingLabel           String   @map("billing_label")
+  validityDays           Int?     @map("validity_days")
+  validityMonths         Int?     @map("validity_months")
+  maxActiveEvents        Int      @default(1) @map("max_active_events")
+  maxHouseholdsPerEvent  Int      @default(30) @map("max_households_per_event")
+  maxCollaborators       Int      @default(1) @map("max_collaborators")
+  maxMediaStorageMb      Int      @default(50) @map("max_media_storage_mb")
+  allowPremiumThemes     Boolean  @default(false) @map("allow_premium_themes")
+  allowCustomSlug        Boolean  @default(false) @map("allow_custom_slug")
+  allowAdvancedReports   Boolean  @default(false) @map("allow_advanced_reports")
+  allowCustomBranding    Boolean  @default(false) @map("allow_custom_branding")
+  allowSaveTheDate       Boolean  @default(true) @map("allow_save_the_date")
+  isRecommended          Boolean  @default(false) @map("is_recommended")
+  isGrandfathered        Boolean  @default(false) @map("is_grandfathered")
+  isPublic               Boolean  @default(true) @map("is_public")
+  isActive               Boolean  @default(true) @map("is_active")
+  ctaLabel               String   @default("Get Started") @map("cta_label")
+  features               Json     @default("[]")
+  sortOrder              Int      @default(0) @map("sort_order")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  subscriptions          UserSubscription[]
+  orders                 PaymentOrder[]
+
+  @@index([basePlanCode, isActive])
+  @@index([isPublic, isActive, sortOrder])
+  @@map("pricing_plans")
+}
+
+model PricingAddon {
+  id                  String   @id @default(uuid()) @db.Uuid
+  code                String   @unique
+  displayName         String   @map("display_name")
+  description         String?
+  priceInr            Int      @map("price_inr")
+  currency            String   @default("INR")
+  addonType           String   @map("addon_type") // HOUSEHOLDS | STORAGE_MB | COLLABORATORS | EVENTS | CUSTOM_DOMAIN | DESIGN_PACK | SAVE_THE_DATE
+  grantAmount         Int      @default(0) @map("grant_amount")
+  applicablePlans     Json     @default("[]") @map("applicable_plans")
+  validityDays        Int?     @map("validity_days")
+  isActive            Boolean  @default(true) @map("is_active")
+  sortOrder           Int      @default(0) @map("sort_order")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders              PaymentOrder[]
+
+  @@index([isActive, sortOrder])
+  @@map("pricing_addons")
+}
+
+model UserSubscription {
+  id                      String    @id @default(uuid()) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  planId                  String?   @map("plan_id") @db.Uuid
+  planCode                String    @map("plan_code")
+  basePlanCode            String    @map("base_plan_code")
+  planVersion             Int       @default(1) @map("plan_version")
+  tier                    PlanTier  @default(FREE)
+  status                  String    @default("ACTIVE") // ACTIVE | EXPIRED | SUSPENDED | SUPERSEDED
+  isGrandfathered         Boolean   @default(false) @map("is_grandfathered")
+  activatedAt             DateTime  @default(now()) @map("activated_at") @db.Timestamptz(3)
+  expiresAt               DateTime? @map("expires_at") @db.Timestamptz(3)
+  extraEvents             Int       @default(0) @map("extra_events")
+  extraHouseholdsPerEvent Int       @default(0) @map("extra_households_per_event")
+  extraCollaborators      Int       @default(0) @map("extra_collaborators")
+  extraStorageMb          Int       @default(0) @map("extra_storage_mb")
+  purchasedAddons         Json      @default("[]") @map("purchased_addons")
+  sourceOrderId           String?   @map("source_order_id") @db.Uuid
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                    PricingPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  history                 SubscriptionHistory[]
+
+  @@index([userId, status])
+  @@index([expiresAt])
+  @@map("user_subscriptions")
+}
+
+model PaymentOrder {
+  id                   String    @id @default(uuid()) @db.Uuid
+  orderNumber          String    @unique @map("order_number")
+  userId               String    @map("user_id") @db.Uuid
+  itemType             String    @default("PLAN") @map("item_type") // PLAN | ADDON
+  planId               String?   @map("plan_id") @db.Uuid
+  planCode             String?   @map("plan_code")
+  addonId              String?   @map("addon_id") @db.Uuid
+  addonCode            String?   @map("addon_code")
+  quantity             Int       @default(1)
+  currency             String    @default("INR")
+  baseAmountPaise      Int       @map("base_amount_paise")
+  taxableAmountPaise   Int       @map("taxable_amount_paise")
+  gstRatePercent       Float     @default(0) @map("gst_rate_percent")
+  gstAmountPaise       Int       @default(0) @map("gst_amount_paise")
+  totalAmountPaise     Int       @map("total_amount_paise")
+  gstInclusive         Boolean   @default(true) @map("gst_inclusive")
+  status               String    @default("CREATED") // CREATED | PENDING | CAPTURED | FAILED | REFUNDED | PARTIALLY_REFUNDED
+  razorpayOrderId      String?   @unique @map("razorpay_order_id")
+  razorpayEnvironment  String    @default("test") @map("razorpay_environment")
+  failureReason        String?   @map("failure_reason")
+  metadata             Json      @default("{}")
+  paidAt               DateTime? @map("paid_at") @db.Timestamptz(3)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                 PricingPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  addon                PricingAddon? @relation(fields: [addonId], references: [id], onDelete: SetNull)
+  transactions         PaymentTransaction[]
+  invoice              Invoice?
+  refunds              RefundTransaction[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("payment_orders")
+}
+
+model PaymentTransaction {
+  id                  String    @id @default(uuid()) @db.Uuid
+  orderId             String    @map("order_id") @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  razorpayOrderId     String    @map("razorpay_order_id")
+  razorpayPaymentId   String    @unique @map("razorpay_payment_id")
+  amountPaise         Int       @map("amount_paise")
+  currency            String    @default("INR")
+  method              String?
+  status              String    // CREATED | AUTHORIZED | CAPTURED | FAILED | REFUNDED
+  signatureVerified   Boolean   @default(false) @map("signature_verified")
+  failureCode         String?   @map("failure_code")
+  failureDescription  String?   @map("failure_description")
+  rawSummary          Json      @default("{}") @map("raw_summary")
+  capturedAt          DateTime? @map("captured_at") @db.Timestamptz(3)
+  failedAt            DateTime? @map("failed_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order               PaymentOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refunds             RefundTransaction[]
+
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id                String    @id @default(uuid()) @db.Uuid
+  eventId           String    @unique @map("event_id")
+  eventType         String    @map("event_type")
+  signatureValid    Boolean   @default(false) @map("signature_valid")
+  processingStatus  String    @default("RECEIVED") @map("processing_status") // RECEIVED | PROCESSED | IGNORED | FAILED
+  errorMessage      String?   @map("error_message")
+  payload           Json      @default("{}")
+  processedAt       DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([eventType, processingStatus])
+  @@map("payment_webhook_events")
+}
+
+model Invoice {
+  id                  String    @id @default(uuid()) @db.Uuid
+  invoiceNumber       String    @unique @map("invoice_number")
+  userId              String    @map("user_id") @db.Uuid
+  orderId             String    @unique @map("order_id") @db.Uuid
+  itemDescription     String    @map("item_description")
+  planCode            String?   @map("plan_code")
+  planVersion         Int?      @map("plan_version")
+  billingName         String    @map("billing_name")
+  billingEmail        String    @map("billing_email")
+  billingPhone        String?   @map("billing_phone")
+  billingAddress      String?   @map("billing_address")
+  gstin               String?
+  currency            String    @default("INR")
+  taxableAmountPaise  Int       @map("taxable_amount_paise")
+  gstRatePercent      Float     @default(0) @map("gst_rate_percent")
+  gstAmountPaise      Int       @default(0) @map("gst_amount_paise")
+  totalAmountPaise    Int       @map("total_amount_paise")
+  gstInclusive        Boolean   @default(true) @map("gst_inclusive")
+  razorpayOrderId     String?   @map("razorpay_order_id")
+  razorpayPaymentId   String?   @map("razorpay_payment_id")
+  status              String    @default("PAID") // PAID | REFUNDED | VOID
+  issuedAt            DateTime  @default(now()) @map("issued_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user                User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  order               PaymentOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([userId, issuedAt])
+  @@map("invoices")
+}
+
+model SubscriptionHistory {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  subscriptionId  String?   @map("subscription_id") @db.Uuid
+  action          String    // ACTIVATED | UPGRADED | RENEWED | EXPIRED | ADDON_ADDED | ADMIN_GRANT | REFUND_SUSPENDED
+  fromPlanCode    String?   @map("from_plan_code")
+  toPlanCode      String?   @map("to_plan_code")
+  fromStatus      String?   @map("from_status")
+  toStatus        String?   @map("to_status")
+  orderId         String?   @map("order_id") @db.Uuid
+  actorUserId     String?   @map("actor_user_id") @db.Uuid
+  note            String?
+  metadata        Json      @default("{}")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription    UserSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("subscription_history")
+}
+
+model RefundTransaction {
+  id                 String    @id @default(uuid()) @db.Uuid
+  orderId            String    @map("order_id") @db.Uuid
+  transactionId      String?   @map("transaction_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  razorpayRefundId   String?   @unique @map("razorpay_refund_id")
+  amountPaise        Int       @map("amount_paise")
+  currency           String    @default("INR")
+  status             String    @default("REQUESTED") // REQUESTED | PROCESSED | FAILED
+  reason             String?
+  initiatedByUserId  String?   @map("initiated_by_user_id") @db.Uuid
+  processedAt        DateTime? @map("processed_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order              PaymentOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  transaction        PaymentTransaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@map("refund_transactions")
 }

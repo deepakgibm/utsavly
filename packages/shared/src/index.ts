@@ -1137,4 +1137,5 @@ export * from './background-music';
 export * from './brand';
 export * from './save-the-date';
 export * from './couple-ordering';
+export * from './pricing-v2';
 
