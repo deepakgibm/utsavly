@@ -7,8 +7,10 @@ import {
   CardBackgroundConfig,
   CelebrationsBgStyle,
   CinematicHeroConfig,
+  COUPLE_NAME_ORDERS,
   CoupleHandsMediaType,
   CoupleNameFormat,
+  CoupleNameOrder,
   CoverImageLayout,
   CoverImageSettings,
   DEFAULT_BACKGROUND_MUSIC_CONFIG,
@@ -26,21 +28,31 @@ import {
   getStandardThemePalette,
   HinduWeddingCardConfig,
   HostDisplayType,
+  INVITATION_HOST_SIDE_LABELS,
+  INVITATION_HOST_SIDES,
+  InvitationHostSide,
+  InvitationVariantSummary,
   normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCinematicHeroConfig,
+  normalizeCoupleNameOrder,
   normalizeCoverImageSettings,
   normalizeEnvelopeDesignConfig,
   normalizeGuestExperienceConfig,
   normalizeHinduWeddingCardConfig,
+  normalizeInvitationHostSide,
   normalizeTemplateCustomConfig,
   RAM_MANDIR_THEME_SLUG,
+  resolveEffectiveCoupleNameOrder,
+  resolveOrderedCoupleNames,
   SacredCrestType,
   STANDARD_THEME_SLUG,
   TemplateCustomConfig,
+  toggleCoupleNameOrder,
 } from '@utsavly/shared';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Crop,
   Download,
   Globe,
@@ -48,6 +60,7 @@ import {
   MailOpen,
   Monitor,
   Music,
+  Plus,
   Redo2,
   Save,
   Smartphone,
@@ -91,6 +104,8 @@ interface DesignResponse {
   subheadline?: string | null;
   invitationMessage: string;
   coupleOrHostNames: string;
+  hostSide?: string | null;
+  coupleNameOrder?: string | null;
   familyBlessings?: string | null;
   coverImageUrl?: string | null;
   coverImageSettings?: Partial<CoverImageSettings> | null;
@@ -135,6 +150,9 @@ interface DesignResponse {
     travelNotes?: string | null;
     guestContactPhone?: string | null;
     guestContactEmail?: string | null;
+    defaultHostSide?: string | null;
+    defaultCoupleNameOrder?: string | null;
+    invitationVariants?: InvitationVariantSummary[];
     functions: InvitationRenderData['functions'];
     venues: InvitationRenderData['venues'];
     announcements: InvitationRenderData['announcements'];
@@ -162,6 +180,11 @@ export default function InvitationDesignerPage() {
   const [headline, setHeadline] = useState('');
   const [subheadline, setSubheadline] = useState('');
   const [coupleOrHostNames, setCoupleOrHostNames] = useState('');
+  const [hostSide, setHostSide] = useState<InvitationHostSide | null>(null);
+  const [coupleNameOrder, setCoupleNameOrder] = useState<CoupleNameOrder | null>(null);
+  const [variants, setVariants] = useState<InvitationVariantSummary[]>([]);
+  const [activeVariantId, setActiveVariantId] = useState<string | null>(null);
+  const [variantBusy, setVariantBusy] = useState(false);
   const [familyBlessings, setFamilyBlessings] = useState('');
   const [invitationMessage, setInvitationMessage] = useState('');
   const [guestConfig, setGuestConfig] = useState<EventGuestExperienceConfig>(() =>
@@ -365,6 +388,15 @@ export default function InvitationDesignerPage() {
     setHeadline(design.headline);
     setSubheadline(design.subheadline || '');
     setCoupleOrHostNames(design.coupleOrHostNames);
+    setHostSide(
+      normalizeInvitationHostSide(design.hostSide ?? design.event?.defaultHostSide ?? null),
+    );
+    setCoupleNameOrder(
+      normalizeCoupleNameOrder(
+        design.coupleNameOrder ?? design.event?.defaultCoupleNameOrder ?? null,
+      ),
+    );
+    setVariants(design.event?.invitationVariants || []);
     setFamilyBlessings(design.familyBlessings || '');
     setInvitationMessage(design.invitationMessage);
     setCoverImageUrl(design.coverImageUrl || '');
@@ -482,6 +514,8 @@ export default function InvitationDesignerPage() {
           headline,
           subheadline,
           coupleOrHostNames,
+          ...(hostSide !== null ? { hostSide } : {}),
+          ...(coupleNameOrder !== null ? { coupleNameOrder } : {}),
           familyBlessings,
           invitationMessage,
           customPalette: effectivePalette,
@@ -726,6 +760,84 @@ export default function InvitationDesignerPage() {
     );
   };
 
+  const activeVariant = variants.find((v) => v.id === activeVariantId) || null;
+  const effectivePreviewHostSide = activeVariant?.hostSide ?? hostSide;
+  const effectivePreviewOrder = activeVariant?.coupleNameOrder ?? coupleNameOrder;
+  const orderedCouplePreview = resolveOrderedCoupleNames({
+    brideName: design?.event?.honoreeSecondaryName,
+    groomName: design?.event?.honoreePrimaryName,
+    hostSide: effectivePreviewHostSide,
+    coupleNameOrder: effectivePreviewOrder,
+    fallbackCombined: coupleOrHostNames,
+    preserveLegacyWhenUnset: true,
+  });
+
+  const handleSelectHostSide = (nextSide: InvitationHostSide) => {
+    const nextOrder = resolveEffectiveCoupleNameOrder({
+      hostSide: nextSide,
+      coupleNameOrder,
+      fallbackOrder: orderedCouplePreview.effectiveOrder,
+    });
+    setHostSide(nextSide);
+    setCoupleNameOrder(nextOrder);
+    if (design?.event?.honoreePrimaryName && design?.event?.honoreeSecondaryName) {
+      const nextDisplay = resolveOrderedCoupleNames({
+        brideName: design.event.honoreeSecondaryName,
+        groomName: design.event.honoreePrimaryName,
+        hostSide: nextSide,
+        coupleNameOrder: nextOrder,
+      });
+      setCoupleOrHostNames(nextDisplay.combined);
+    }
+  };
+
+  const handleSwapNames = () => {
+    const nextSide: InvitationHostSide =
+      hostSide === 'BRIDE_FAMILY' || hostSide === 'GROOM_FAMILY'
+        ? 'CUSTOM'
+        : hostSide || 'CUSTOM';
+    const nextOrder = toggleCoupleNameOrder(orderedCouplePreview.effectiveOrder);
+    setHostSide(nextSide);
+    setCoupleNameOrder(nextOrder);
+    if (design?.event?.honoreePrimaryName && design?.event?.honoreeSecondaryName) {
+      const nextDisplay = resolveOrderedCoupleNames({
+        brideName: design.event.honoreeSecondaryName,
+        groomName: design.event.honoreePrimaryName,
+        hostSide: nextSide,
+        coupleNameOrder: nextOrder,
+      });
+      setCoupleOrHostNames(nextDisplay.combined);
+    }
+  };
+
+  const handleCreateQuickVariant = async (side: 'BRIDE_FAMILY' | 'GROOM_FAMILY') => {
+    if (!activeEventId) return;
+    setVariantBusy(true);
+    setErrorMsg(null);
+    try {
+      const label = side === 'BRIDE_FAMILY' ? "Bride's Family Variant" : "Groom's Family Variant";
+      const created = await apiFetch<InvitationVariantSummary>(
+        `/events/${activeEventId}/invitation/variants`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            label,
+            variantKey: side === 'BRIDE_FAMILY' ? 'bride-family' : 'groom-family',
+            hostSide: side,
+            coupleNameOrder: side === 'BRIDE_FAMILY' ? 'BRIDE_FIRST' : 'GROOM_FIRST',
+          }),
+        },
+      );
+      setVariants((prev) => [...prev.filter((v) => v.id !== created.id), created]);
+      setActiveVariantId(created.id);
+      setStatusMsg(`Created "${created.label}" under the same event.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to create variant');
+    } finally {
+      setVariantBusy(false);
+    }
+  };
+
   const previewData: InvitationRenderData | null = design
     ? {
         event: design.event,
@@ -734,7 +846,10 @@ export default function InvitationDesignerPage() {
           headline,
           subheadline,
           invitationMessage,
-          coupleOrHostNames,
+          coupleOrHostNames: orderedCouplePreview.combined || coupleOrHostNames,
+          hostSide: effectivePreviewHostSide,
+          coupleNameOrder: effectivePreviewOrder,
+          orderedCoupleNames: orderedCouplePreview,
           familyBlessings,
           customPalette: effectivePalette,
           coverImageUrl,
@@ -864,6 +979,99 @@ export default function InvitationDesignerPage() {
         </div>
       )}
 
+      {design?.event?.eventType === 'WEDDING' && (
+        <Card className="border-gold-400/50 bg-ivory-50/70 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-maroon-800">
+                Who is sending this invitation?
+              </p>
+              <p className="text-xs text-ink-600">
+                Automatically orders Bride &amp; Groom names across Envelope, Hero, Main Card, Closing &amp; Export ({orderedCouplePreview.combined}). Underlying profiles remain unchanged.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {INVITATION_HOST_SIDES.map((side) => {
+                const active = (hostSide || 'BOTH_FAMILIES') === side;
+                return (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => handleSelectHostSide(side)}
+                    aria-pressed={active}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      active
+                        ? 'bg-maroon-800 text-white shadow-2xs'
+                        : 'border border-ivory-300 bg-white text-ink-700 hover:border-gold-500'
+                    }`}
+                  >
+                    {INVITATION_HOST_SIDE_LABELS[side]}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={handleSwapNames}
+                className="inline-flex items-center gap-1 rounded-full border border-gold-500/70 bg-white px-3 py-1 text-xs font-semibold text-maroon-900 hover:bg-gold-50"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" /> Swap Names
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ivory-300/80 pt-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-600">
+              Event Variants (Same Guest Roster):
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveVariantId(null)}
+              className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                activeVariantId === null
+                  ? 'bg-maroon-900 text-white'
+                  : 'border border-ivory-300 bg-white text-ink-700'
+              }`}
+            >
+              Default Invitation
+            </button>
+            {variants.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setActiveVariantId(v.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  activeVariantId === v.id
+                    ? 'bg-maroon-900 text-white'
+                    : 'border border-ivory-300 bg-white text-ink-700'
+                }`}
+              >
+                {v.label} (?variant={v.variantKey})
+              </button>
+            ))}
+            {!variants.some((v) => v.hostSide === 'BRIDE_FAMILY') && (
+              <button
+                type="button"
+                disabled={variantBusy}
+                onClick={() => handleCreateQuickVariant('BRIDE_FAMILY')}
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-maroon-400 px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-white disabled:opacity-50"
+              >
+                <Plus className="h-3 w-3" /> Add Bride&apos;s Family Variant
+              </button>
+            )}
+            {!variants.some((v) => v.hostSide === 'GROOM_FAMILY') && (
+              <button
+                type="button"
+                disabled={variantBusy}
+                onClick={() => handleCreateQuickVariant('GROOM_FAMILY')}
+                className="inline-flex items-center gap-1 rounded-lg border border-dashed border-maroon-400 px-2.5 py-1 text-xs font-medium text-maroon-800 hover:bg-white disabled:opacity-50"
+              >
+                <Plus className="h-3 w-3" /> Add Groom&apos;s Family Variant
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
       {design?.event?.eventType === 'WEDDING' ? (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-ivory-300 bg-white px-4 py-3 shadow-xs">
@@ -935,7 +1143,7 @@ export default function InvitationDesignerPage() {
               onChange={(nextEnv) =>
                 pushHistory(visibleSections, cardBackground, textContrastColor, nextEnv, cardConfig)
               }
-              coupleNames={coupleOrHostNames}
+              coupleNames={orderedCouplePreview.combined || coupleOrHostNames}
               mainEventDate={design.event.mainEventDate || design.event.startDate}
               timezone={design.event.timezone}
               busy={busy}

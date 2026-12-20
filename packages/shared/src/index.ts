@@ -996,6 +996,7 @@ export const RESERVED_EVENT_SLUGS = new Set([
   'register',
   'robots.txt',
   'rsvp',
+  'save-the-date',
   'settings',
   'sitemap.xml',
   'static',
@@ -1134,4 +1135,6 @@ export * from './envelope-studio';
 export * from './cinematic-hero';
 export * from './background-music';
 export * from './brand';
+export * from './save-the-date';
+export * from './couple-ordering';
 

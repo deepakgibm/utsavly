@@ -9,6 +9,7 @@ import {
   getDefaultGuestExperienceConfig,
   getEffectiveGuestConfig,
   normalizeGuestExperienceConfig,
+  resolveOrderedCoupleNames,
 } from '@utsavly/shared';
 import { GuestQuickNav, QuickNavItem } from '@/components/guest/GuestQuickNav';
 import { VenueTravelSection } from '@/components/guest/VenueTravelSection';
@@ -82,15 +83,32 @@ export function RoyalMughalEmeraldTemplate({
     contacts: true,
   };
 
+  const orderedCouple =
+    design.orderedCoupleNames ||
+    resolveOrderedCoupleNames({
+      brideName: event.honoreeSecondaryName,
+      groomName: event.honoreePrimaryName,
+      hostSide: design.hostSide ?? event.defaultHostSide,
+      coupleNameOrder: design.coupleNameOrder ?? event.defaultCoupleNameOrder,
+      fallbackCombined: design.coupleOrHostNames,
+      preserveLegacyWhenUnset: true,
+    });
+  const hasExplicitOrdering = Boolean(
+    design.orderedCoupleNames ||
+      design.hostSide ||
+      design.coupleNameOrder ||
+      event.defaultHostSide ||
+      event.defaultCoupleNameOrder,
+  );
   const { first, second, monogram } = extractCoupleNames(
-    design.coupleOrHostNames,
-    event.honoreePrimaryName,
-    event.honoreeSecondaryName,
+    hasExplicitOrdering ? orderedCouple.combined : design.coupleOrHostNames,
+    hasExplicitOrdering ? orderedCouple.firstName : event.honoreePrimaryName,
+    hasExplicitOrdering ? orderedCouple.secondName || null : event.honoreeSecondaryName,
   );
   const formattedEnvelope = formatEnvelopeCoupleNames({
-    primaryName: event.honoreePrimaryName,
-    secondaryName: event.honoreeSecondaryName,
-    coupleOrHostNames: design.coupleOrHostNames,
+    primaryName: hasExplicitOrdering ? orderedCouple.firstName : event.honoreePrimaryName,
+    secondaryName: hasExplicitOrdering ? orderedCouple.secondName || null : event.honoreeSecondaryName,
+    coupleOrHostNames: hasExplicitOrdering ? orderedCouple.combined : design.coupleOrHostNames,
     format: cfgSec.coupleNameFormat,
     customText: cfgSec.customCoupleSeparator,
   });

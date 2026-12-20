@@ -37,6 +37,17 @@ export interface PublicGuestInvitePayload extends InvitationRenderData {
     members: Array<{ id: string; fullName: string; isChild: boolean }>;
   };
   guestConfig?: EventGuestExperienceConfig;
+  earlyRsvpPrefill?: {
+    id: string;
+    responseStatus: 'PLANNING_TO_ATTEND' | 'TENTATIVE' | 'UNABLE_TO_ATTEND';
+    suggestedFinalStatus: 'ACCEPTED' | 'MAYBE' | 'DECLINED';
+    adultsCount: number;
+    childrenCount: number;
+    expectedArrivalDate?: string | null;
+    guestMessage?: string | null;
+    rsvpStage: 'SAVE_THE_DATE';
+    respondedAt: string;
+  } | null;
   rsvp: GuestRsvpState | null;
 }
 
@@ -173,6 +184,7 @@ export function GuestInviteClient({
       household={data.household}
       functions={data.functions}
       rsvp={data.rsvp}
+      earlyRsvpPrefill={data.earlyRsvpPrefill}
       onSubmit={handleRsvpSubmit}
       primaryColor={rsvpPrimary}
       accentColor={rsvpAccent}

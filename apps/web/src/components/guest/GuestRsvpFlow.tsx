@@ -174,6 +174,7 @@ export function GuestRsvpFlow({
   household,
   functions,
   rsvp,
+  earlyRsvpPrefill,
   isDemoPreview = false,
   onSubmit,
   primaryColor,
@@ -209,6 +210,17 @@ export function GuestRsvpFlow({
   };
   functions: GuestRsvpFunction[];
   rsvp: GuestRsvpState | null;
+  earlyRsvpPrefill?: {
+    id: string;
+    responseStatus: 'PLANNING_TO_ATTEND' | 'TENTATIVE' | 'UNABLE_TO_ATTEND';
+    suggestedFinalStatus: 'ACCEPTED' | 'MAYBE' | 'DECLINED';
+    adultsCount: number;
+    childrenCount: number;
+    expectedArrivalDate?: string | null;
+    guestMessage?: string | null;
+    rsvpStage: 'SAVE_THE_DATE';
+    respondedAt: string;
+  } | null;
   isDemoPreview?: boolean;
   onSubmit: (payload: GuestRsvpSubmitInput) => Promise<void>;
   primaryColor?: string;
@@ -255,18 +267,24 @@ export function GuestRsvpFlow({
     collectDepartureDetails,
   ]);
 
+  const hasFinalRsvp = Boolean(rsvp && rsvp.status !== 'PENDING');
+  const activePrefill = !hasFinalRsvp ? earlyRsvpPrefill : null;
+
   const initialAdults =
-    rsvp?.adultsCount ??
+    (hasFinalRsvp ? rsvp?.adultsCount : activePrefill?.adultsCount) ??
     (safeHousehold.members.filter((m) => !m.isChild).length || 1);
   const initialChildren =
-    rsvp?.childrenCount ??
+    (hasFinalRsvp ? rsvp?.childrenCount : activePrefill?.childrenCount) ??
     safeHousehold.members.filter((m) => m.isChild).length;
 
+  const rawSuggestedStatus = hasFinalRsvp
+    ? rsvp?.status
+    : activePrefill?.suggestedFinalStatus;
   const initialStatus: 'ACCEPTED' | 'DECLINED' | 'MAYBE' =
-    rsvp?.status && rsvp.status !== 'PENDING'
-      ? rsvp.status === 'DECLINED' && !effectiveRsvpCfg.showDeclineOption
+    rawSuggestedStatus && rawSuggestedStatus !== 'PENDING'
+      ? rawSuggestedStatus === 'DECLINED' && !effectiveRsvpCfg.showDeclineOption
         ? 'ACCEPTED'
-        : rsvp.status
+        : rawSuggestedStatus
       : 'ACCEPTED';
   const [status, setStatus] = useState<'ACCEPTED' | 'DECLINED' | 'MAYBE'>(initialStatus);
 
@@ -282,10 +300,14 @@ export function GuestRsvpFlow({
       ? rsvp.attendeeNames.join(', ')
       : safeHousehold.members.map((m) => m.fullName).join(', '),
   );
-  const [guestMessage, setGuestMessage] = useState<string>(rsvp?.guestMessage ?? '');
+  const [guestMessage, setGuestMessage] = useState<string>(
+    (hasFinalRsvp ? rsvp?.guestMessage : activePrefill?.guestMessage) ?? '',
+  );
 
   // Arrival & Travel State
-  const [arrivalDate, setArrivalDate] = useState<string>(toDateInputValue(rsvp?.arrivalDate));
+  const [arrivalDate, setArrivalDate] = useState<string>(
+    toDateInputValue(hasFinalRsvp ? rsvp?.arrivalDate : activePrefill?.expectedArrivalDate),
+  );
   const [arrivalTime, setArrivalTime] = useState<string>(rsvp?.arrivalTime ?? '');
   const [arrivalUnconfirmed, setArrivalUnconfirmed] = useState<boolean>(
     Boolean(rsvp?.arrivalUnconfirmed),
@@ -831,6 +853,18 @@ export function GuestRsvpFlow({
               year: 'numeric',
             })}
           </p>
+        )}
+        {activePrefill && (
+          <div
+            role="note"
+            className="mx-auto mt-3 max-w-lg rounded-xl border px-3.5 py-2 text-xs font-medium"
+            style={{
+              borderColor: `${activeAccent}88`,
+              backgroundColor: `${activeAccent}14`,
+            }}
+          >
+            Prefilled from your earlier Save the Date response — please review and confirm your final attendance below.
+          </div>
         )}
       </div>
 

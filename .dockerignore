@@ -12,6 +12,8 @@ npm-debug.log*
 deployment/.env.deploy
 deployment/reports
 .runtime
+.private-client-docs
+.private-provider-docs
 *.pid
 apps/api/uploads
 apps/api/dist

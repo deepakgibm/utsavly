@@ -25,10 +25,13 @@ import {
   getStandardThemePalette,
   isValidEventSlug,
   isValidHttpUrl,
+  normalizeCoupleNameOrder,
   normalizeCustomSlug,
   normalizeGuestExperienceConfig,
+  normalizeInvitationHostSide,
   RAM_MANDIR_THEME_META,
   RESERVED_EVENT_SLUGS,
+  resolveEffectiveCoupleNameOrder,
   STANDARD_THEME_NAME,
   STANDARD_THEME_SLUG,
   suggestEventSlug,
@@ -48,8 +51,31 @@ export class EventsService {
     private readonly subscriptions: SubscriptionsService,
   ) {}
 
+  private resolveHasFullInvitation(row: {
+    saveTheDates?: Array<{ id: string }>;
+    invitationDesign?: {
+      id: string;
+      isPublished: boolean;
+      createdAt?: Date;
+      updatedAt?: Date;
+    } | null;
+    functions?: Array<{ id: string }>;
+    _count?: { functions?: number };
+  }): boolean {
+    if (!row.invitationDesign) return false;
+    const hasStd = (row.saveTheDates?.length ?? 0) > 0;
+    if (!hasStd) return true;
+    const fnCount = row._count?.functions ?? row.functions?.length ?? 0;
+    const designEdited = Boolean(
+      row.invitationDesign.createdAt &&
+        row.invitationDesign.updatedAt &&
+        row.invitationDesign.updatedAt.getTime() - row.invitationDesign.createdAt.getTime() > 500,
+    );
+    return Boolean(row.invitationDesign.isPublished || fnCount > 0 || designEdited);
+  }
+
   async listUserEvents(userId: string) {
-    return this.prisma.event.findMany({
+    const rows = await this.prisma.event.findMany({
       where: {
         deletedAt: null,
         OR: [
@@ -70,7 +96,52 @@ export class EventsService {
             id: true,
             isPublished: true,
             themeId: true,
-            theme: { select: { name: true, slug: true } },
+            headline: true,
+            subheadline: true,
+            coupleOrHostNames: true,
+            customPalette: true,
+            createdAt: true,
+            updatedAt: true,
+            theme: {
+              select: {
+                name: true,
+                slug: true,
+                previewImageUrl: true,
+                defaultPalette: true,
+              },
+            },
+          },
+        },
+        saveTheDates: {
+          where: { deletedAt: null },
+          orderBy: { updatedAt: 'desc' },
+          select: {
+            id: true,
+            slug: true,
+            status: true,
+            groomName: true,
+            brideName: true,
+            hostSide: true,
+            coupleNameOrder: true,
+            introMessage: true,
+            weddingDate: true,
+            weddingTime: true,
+            showTime: true,
+            venueName: true,
+            venueAddress: true,
+            city: true,
+            state: true,
+            pinCode: true,
+            message: true,
+            familyNames: true,
+            contactDetails: true,
+            variantLabel: true,
+            publishedUrl: true,
+            viewCount: true,
+            shareCount: true,
+            rsvpEnabled: true,
+            customizationConfig: true,
+            selectedTemplate: { select: { templateName: true, slug: true } },
           },
         },
         _count: {
@@ -82,6 +153,11 @@ export class EventsService {
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    return rows.map((row) => ({
+      ...row,
+      hasFullInvitation: this.resolveHasFullInvitation(row),
+    }));
   }
 
   private async resolveUniqueEventSlug(
@@ -265,6 +341,14 @@ export class EventsService {
           hostNames: resolvedHostNames,
           honoreePrimaryName: dto.honoreePrimaryName?.trim() || null,
           honoreeSecondaryName: dto.honoreeSecondaryName?.trim() || null,
+          defaultHostSide: normalizeInvitationHostSide(dto.defaultHostSide),
+          defaultCoupleNameOrder:
+            dto.defaultHostSide || dto.defaultCoupleNameOrder
+              ? resolveEffectiveCoupleNameOrder({
+                  hostSide: dto.defaultHostSide,
+                  coupleNameOrder: dto.defaultCoupleNameOrder,
+                })
+              : null,
           familyNames: isWedding ? null : dto.familyNames?.trim() || null,
           description: isWedding ? null : dto.description?.trim() || null,
           startDate: parsedStartDate,
@@ -451,6 +535,17 @@ export class EventsService {
         invitationDesign: { include: { theme: true } },
         functions: { where: { deletedAt: null }, orderBy: [{ functionDate: 'asc' }, { sortOrder: 'asc' }] },
         venues: { where: { deletedAt: null } },
+        saveTheDates: {
+          where: { deletedAt: null },
+          orderBy: { updatedAt: 'desc' },
+          include: { selectedTemplate: true },
+        },
+        _count: {
+          select: {
+            households: { where: { deletedAt: null } },
+            functions: { where: { deletedAt: null } },
+          },
+        },
       },
     });
     if (!event) {
@@ -474,6 +569,7 @@ export class EventsService {
         : null;
     return {
       ...event,
+      hasFullInvitation: this.resolveHasFullInvitation(event),
       venueAddress,
       mainWeddingTime,
       guestExperienceConfig: normalizedGuestConfig,
@@ -488,6 +584,8 @@ export class EventsService {
         guestExperienceConfig: true,
         honoreePrimaryName: true,
         honoreeSecondaryName: true,
+        defaultHostSide: true,
+        defaultCoupleNameOrder: true,
         title: true,
         metadata: true,
       },
@@ -552,6 +650,23 @@ export class EventsService {
           : {}),
         ...(dto.honoreeSecondaryName !== undefined
           ? { honoreeSecondaryName: dto.honoreeSecondaryName?.trim() || null }
+          : {}),
+        ...(dto.defaultHostSide !== undefined || dto.defaultCoupleNameOrder !== undefined
+          ? {
+              ...(dto.defaultHostSide !== undefined
+                ? { defaultHostSide: normalizeInvitationHostSide(dto.defaultHostSide) }
+                : {}),
+              defaultCoupleNameOrder: resolveEffectiveCoupleNameOrder({
+                hostSide:
+                  dto.defaultHostSide !== undefined
+                    ? dto.defaultHostSide
+                    : existing.defaultHostSide,
+                coupleNameOrder:
+                  dto.defaultCoupleNameOrder !== undefined
+                    ? normalizeCoupleNameOrder(dto.defaultCoupleNameOrder)
+                    : existing.defaultCoupleNameOrder,
+              }),
+            }
           : {}),
         ...(dto.familyNames !== undefined ? { familyNames: dto.familyNames?.trim() || null } : {}),
         ...(dto.description !== undefined ? { description: dto.description?.trim() || null } : {}),

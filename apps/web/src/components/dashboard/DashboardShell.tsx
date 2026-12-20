@@ -36,15 +36,55 @@ export interface HostEventSummary {
   eventType: string;
   status: string;
   startDate: string;
+  mainEventDate?: string | null;
   endDate: string;
   city?: string | null;
+  primaryVenueName?: string | null;
   timezone: string;
+  hasFullInvitation?: boolean;
   invitationDesign?: {
     id: string;
     isPublished: boolean;
     themeId: string;
-    theme?: { name: string; slug: string };
+    headline?: string;
+    subheadline?: string | null;
+    coupleOrHostNames?: string;
+    customPalette?: Record<string, string> | null;
+    theme?: {
+      name: string;
+      slug: string;
+      previewImageUrl?: string | null;
+      defaultPalette?: Record<string, string> | null;
+    };
   } | null;
+  saveTheDates?: Array<{
+    id: string;
+    slug: string | null;
+    status: string;
+    groomName: string | null;
+    brideName: string | null;
+    hostSide?: string | null;
+    coupleNameOrder?: string | null;
+    introMessage?: string | null;
+    weddingDate?: string | null;
+    weddingTime?: string | null;
+    showTime?: boolean;
+    venueName?: string | null;
+    venueAddress?: string | null;
+    city?: string | null;
+    state?: string | null;
+    pinCode?: string | null;
+    message?: string | null;
+    familyNames?: string | null;
+    contactDetails?: string | null;
+    variantLabel?: string | null;
+    publishedUrl: string | null;
+    viewCount?: number;
+    shareCount?: number;
+    rsvpEnabled?: boolean;
+    customizationConfig?: Record<string, unknown>;
+    selectedTemplate?: { templateName: string; slug: string } | null;
+  }>;
   _count?: { households: number; functions: number };
 }
 
@@ -53,7 +93,7 @@ interface DashboardEventContextValue {
   activeEvent: HostEventSummary | null;
   activeEventId: string | null;
   setActiveEventId: (id: string) => void;
-  refetchEvents: () => void;
+  refetchEvents: () => Promise<unknown>;
   loadingEvents: boolean;
 }
 
@@ -62,7 +102,7 @@ const DashboardEventContext = createContext<DashboardEventContextValue>({
   activeEvent: null,
   activeEventId: null,
   setActiveEventId: () => {},
-  refetchEvents: () => {},
+  refetchEvents: async () => undefined,
   loadingEvents: true,
 });
 
@@ -112,6 +152,9 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         : null;
     if (saved && events.some((e) => e.id === saved)) {
       setActiveEventIdState(saved);
+    } else if (saved && activeEventId === saved) {
+      // Preserve newly created event ID until host-events refetch resolves
+      return;
     } else if (!activeEventId || !events.some((e) => e.id === activeEventId)) {
       setActiveEventIdState(events[0].id);
     }
@@ -173,6 +216,17 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             <Plus className="h-3.5 w-3.5" /> New Event Wizard
           </Link>
+          {activeEvent?.eventType === 'WEDDING' &&
+            (activeEvent.saveTheDates?.length ?? 0) > 0 &&
+            (activeEvent.hasFullInvitation ?? Boolean(activeEvent.invitationDesign)) && (
+              <Link
+                href={`/dashboard/events/${activeEvent.id}/invitations`}
+                onClick={() => setDrawerOpen(false)}
+                className="mt-2 inline-flex min-h-[34px] w-full items-center justify-center rounded-xl border border-gold-400 bg-ivory-50 px-3 text-xs font-semibold text-maroon-900 hover:bg-gold-50"
+              >
+                View Invitations (2)
+              </Link>
+            )}
         </div>
 
         <nav aria-label="Dashboard Navigation" className="mt-5 space-y-1">
@@ -259,9 +313,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
         activeEvent,
         activeEventId: activeEvent?.id || null,
         setActiveEventId,
-        refetchEvents: () => {
-          refetch();
-        },
+        refetchEvents: () => refetch(),
         loadingEvents,
       }}
     >

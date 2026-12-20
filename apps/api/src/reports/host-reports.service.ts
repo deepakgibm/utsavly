@@ -1015,7 +1015,7 @@ export class HostReportsService {
         const travelRows: Array<Record<string, unknown>> = [];
         if (featureFlags.collectTravelInfo) {
           for (const h of filteredHouseholds) {
-            if (!h.rsvp) continue;
+            if (!h.rsvp || h.rsvp.status === RsvpStatus.DECLINED) continue;
             const tz = h.event?.timezone || 'Asia/Kolkata';
             const groups = Array.isArray(h.rsvp.travelGroups)
               ? (h.rsvp.travelGroups as Array<{
@@ -1104,6 +1104,7 @@ export class HostReportsService {
               .filter(
                 (h) =>
                   h.rsvp &&
+                  h.rsvp.status !== RsvpStatus.DECLINED &&
                   (h.rsvp.needsAccommodation ||
                     h.rsvp.needsPickup ||
                     h.rsvp.needsDrop ||

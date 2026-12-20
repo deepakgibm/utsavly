@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_GUEST_GROUPS } from '@utsavly/shared';
-import { BedDouble, Download, Edit3, LockOpen, Plane } from 'lucide-react';
+import { BedDouble, CalendarHeart, Download, Edit3, LockOpen, MailOpen, Plane } from 'lucide-react';
 import { useDashboardEvent } from '@/components/dashboard/DashboardShell';
 import { Badge, Button, Card, Input, ModalDialog } from '@/components/ui';
+import { SaveTheDateAnalyticsWorkspace } from '@/features/wedding/save-the-date/components/SaveTheDateAnalyticsWorkspace';
+import { useSaveTheDateFlag } from '@/features/wedding/save-the-date/hooks/useSaveTheDateFlag';
 import { apiFetch } from '@/lib/api';
 
 interface RsvpReportResponse {
@@ -84,7 +86,10 @@ interface RsvpReportResponse {
 }
 
 export default function RsvpManagementPage() {
-  const { activeEventId } = useDashboardEvent();
+  const { activeEventId, activeEvent } = useDashboardEvent();
+  const { enabled: saveTheDateEnabled } = useSaveTheDateFlag();
+  const [selectedTab, setSelectedTab] = useState<'final' | 'save-the-date'>('final');
+  const [selectedStdId, setSelectedStdId] = useState<string>('');
   const [groupFilter, setGroupFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [functionFilter, setFunctionFilter] = useState('');
@@ -93,11 +98,39 @@ export default function RsvpManagementPage() {
   const [editAdults, setEditAdults] = useState(1);
   const [editChildren, setEditChildren] = useState(0);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+    if (tabParam === 'save-the-date') {
+      setSelectedTab('save-the-date');
+    } else if (tabParam === 'final') {
+      setSelectedTab('final');
+    }
+  }, []);
+
+  const isWedding = activeEvent?.eventType === 'WEDDING';
+  const saveTheDates =
+    isWedding && saveTheDateEnabled ? activeEvent?.saveTheDates ?? [] : [];
+  const hasSaveTheDate = saveTheDates.length > 0;
+  const hasFullInvitation = isWedding
+    ? (activeEvent?.hasFullInvitation ??
+      (!hasSaveTheDate ? Boolean(activeEvent?.invitationDesign) : false))
+    : true;
+  const hasTwoInvitations = hasSaveTheDate && hasFullInvitation;
+  const activeStd =
+    saveTheDates.find((s) => s.id === selectedStdId) || saveTheDates[0] || null;
+
+  const effectiveMode: 'final' | 'save-the-date' = hasTwoInvitations
+    ? selectedTab
+    : hasSaveTheDate && !hasFullInvitation
+      ? 'save-the-date'
+      : 'final';
+
   const { data: functions = [] } = useQuery({
     queryKey: ['rsvp-functions', activeEventId],
     queryFn: () =>
       apiFetch<Array<{ id: string; title: string }>>(`/events/${activeEventId}/functions`),
-    enabled: Boolean(activeEventId),
+    enabled: Boolean(activeEventId && effectiveMode === 'final'),
   });
 
   const { data, refetch } = useQuery({
@@ -109,7 +142,7 @@ export default function RsvpManagementPage() {
       if (functionFilter) p.set('functionId', functionFilter);
       return apiFetch<RsvpReportResponse>(`/events/${activeEventId}/rsvps?${p.toString()}`);
     },
-    enabled: Boolean(activeEventId),
+    enabled: Boolean(activeEventId && effectiveMode === 'final'),
   });
 
   if (!activeEventId) {
@@ -178,15 +211,108 @@ export default function RsvpManagementPage() {
             Real-time household response tracking and headcount totals.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={handleReopen}>
-            <LockOpen className="h-4 w-4" /> Reopen RSVP (+7d)
-          </Button>
-          <Button size="sm" onClick={handleExport}>
-            <Download className="h-4 w-4" /> Export RSVP CSV
-          </Button>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {hasTwoInvitations && (
+            <div
+              role="tablist"
+              aria-label="Select RSVP stage"
+              data-testid="rsvp-invitation-switcher"
+              className="flex w-full flex-col gap-1 rounded-2xl border border-ivory-300 bg-white p-1 shadow-sm sm:inline-flex sm:w-auto sm:flex-row sm:gap-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'final'}
+                onClick={() => setSelectedTab('final')}
+                data-testid="switch-rsvp-final"
+                className={`inline-flex w-full items-center justify-between gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:w-auto sm:justify-start ${
+                  effectiveMode === 'final'
+                    ? 'bg-maroon-800 text-white'
+                    : 'text-maroon-900 hover:bg-ivory-100'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <MailOpen className="h-3.5 w-3.5 shrink-0" />
+                  <span>Full Wedding RSVP</span>
+                </span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[9.5px] ${
+                    effectiveMode === 'final'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-ivory-200 text-ink-700'
+                  }`}
+                >
+                  Authoritative
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'save-the-date'}
+                onClick={() => setSelectedTab('save-the-date')}
+                data-testid="switch-rsvp-std"
+                className={`inline-flex w-full items-center justify-between gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:w-auto sm:justify-start ${
+                  effectiveMode === 'save-the-date'
+                    ? 'bg-maroon-800 text-white'
+                    : 'text-maroon-900 hover:bg-ivory-100'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarHeart className="h-3.5 w-3.5 shrink-0" />
+                  <span>Save the Date RSVP</span>
+                </span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[9.5px] ${
+                    effectiveMode === 'save-the-date'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-gold-100 text-maroon-900'
+                  }`}
+                >
+                  Preliminary
+                </span>
+              </button>
+            </div>
+          )}
+
+          {effectiveMode === 'final' && (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={handleReopen}>
+                <LockOpen className="h-4 w-4" /> Reopen RSVP (+7d)
+              </Button>
+              <Button size="sm" onClick={handleExport}>
+                <Download className="h-4 w-4" /> Export RSVP CSV
+              </Button>
+            </div>
+          )}
         </div>
       </div>
+
+      {effectiveMode === 'save-the-date' && activeStd ? (
+        <div className="space-y-4">
+          {saveTheDates.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-2.5 text-xs">
+              <span className="font-semibold text-maroon-900">Save the Date Card:</span>
+              <select
+                aria-label="Select Save the Date card for RSVP view"
+                value={activeStd.id}
+                onChange={(e) => setSelectedStdId(e.target.value)}
+                className="h-9 rounded-lg border border-ivory-300 bg-ivory-50 px-2.5 text-xs"
+              >
+                {saveTheDates.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {[s.variantLabel, s.groomName && s.brideName ? `${s.groomName} & ${s.brideName}` : s.id.slice(0, 8)]
+                      .filter(Boolean)
+                      .join(' — ')}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <SaveTheDateAnalyticsWorkspace saveTheDateId={activeStd.id} />
+        </div>
+      ) : (
+        <>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {[
@@ -543,6 +669,8 @@ export default function RsvpManagementPage() {
           </div>
         </form>
       </ModalDialog>
+        </>
+      )}
     </div>
   );
 }

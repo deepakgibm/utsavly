@@ -16,6 +16,8 @@ COPY apps/web ./apps/web
 
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_PUBLIC_API_URL=/api/v1
+ARG NEXT_PUBLIC_ENABLE_SAVE_THE_DATE=true
+ENV NEXT_PUBLIC_ENABLE_SAVE_THE_DATE=$NEXT_PUBLIC_ENABLE_SAVE_THE_DATE
 
 RUN npm run build --workspace=@utsavly/shared \
   && npm run build --workspace=@utsavly/web

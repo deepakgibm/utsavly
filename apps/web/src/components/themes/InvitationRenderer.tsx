@@ -5,6 +5,7 @@ import {
   BackgroundMusicConfig,
   CardBackgroundConfig,
   CinematicHeroConfig,
+  CoupleNameOrder,
   CoverImageSettings,
   EnvelopeDesignConfig,
   EventGuestExperienceConfig,
@@ -12,12 +13,15 @@ import {
   getDefaultGuestExperienceConfig,
   getEffectiveGuestConfig,
   HinduWeddingCardConfig,
+  InvitationHostSide,
   isValidHttpUrl,
   normalizeBackgroundMusicConfig,
   normalizeCardBackgroundConfig,
   normalizeCoverImageSettings,
   normalizeGuestExperienceConfig,
+  OrderedCoupleNamesResult,
   RAM_MANDIR_THEME_SLUG,
+  resolveOrderedCoupleNames,
   TemplateCustomConfig,
 } from '@utsavly/shared';
 import {
@@ -115,6 +119,8 @@ export interface InvitationRenderData {
     travelNotes?: string | null;
     guestContactPhone?: string | null;
     guestContactEmail?: string | null;
+    defaultHostSide?: string | null;
+    defaultCoupleNameOrder?: string | null;
   };
   design: {
     themeSlug: string;
@@ -122,6 +128,16 @@ export interface InvitationRenderData {
     subheadline?: string | null;
     invitationMessage: string;
     coupleOrHostNames: string;
+    hostSide?: string | null;
+    coupleNameOrder?: string | null;
+    orderedCoupleNames?: OrderedCoupleNamesResult | null;
+    activeVariant?: {
+      id: string;
+      variantKey: string;
+      label: string;
+      hostSide: InvitationHostSide;
+      coupleNameOrder: CoupleNameOrder;
+    } | null;
     familyBlessings?: string | null;
     customPalette?: {
       background?: string;
@@ -164,6 +180,17 @@ export interface InvitationRenderData {
   }>;
   announcements: InvitationAnnouncementView[];
   gifts: InvitationGiftView[];
+  earlyRsvpPrefill?: {
+    id: string;
+    responseStatus: 'PLANNING_TO_ATTEND' | 'TENTATIVE' | 'UNABLE_TO_ATTEND';
+    suggestedFinalStatus: 'ACCEPTED' | 'MAYBE' | 'DECLINED';
+    adultsCount: number;
+    childrenCount: number;
+    expectedArrivalDate?: string | null;
+    guestMessage?: string | null;
+    rsvpStage: 'SAVE_THE_DATE';
+    respondedAt: string;
+  } | null;
 }
 
 function formatDateInTz(iso: string, tz: string) {
@@ -345,10 +372,29 @@ function CoreInvitationRenderer({
     ? false
     : isRoyal || isModern || isBackgroundLayout || showFullBleedBackdrop;
 
+  const resolvedCouple =
+    design.orderedCoupleNames ||
+    resolveOrderedCoupleNames({
+      brideName: event.honoreeSecondaryName,
+      groomName: event.honoreePrimaryName,
+      hostSide: design.hostSide ?? event.defaultHostSide,
+      coupleNameOrder: design.coupleNameOrder ?? event.defaultCoupleNameOrder,
+      fallbackCombined: design.coupleOrHostNames,
+      preserveLegacyWhenUnset: true,
+    });
+  const effectiveCoupleFirst = resolvedCouple.firstName;
+  const effectiveCoupleSecond = resolvedCouple.secondName || null;
+  const hasExplicitOrdering = Boolean(
+    design.orderedCoupleNames ||
+      design.hostSide ||
+      design.coupleNameOrder ||
+      event.defaultHostSide ||
+      event.defaultCoupleNameOrder,
+  );
   const { first: heroFirst, second: heroSecond } = parseHeroCoupleNames(
-    design.coupleOrHostNames,
-    event.honoreePrimaryName,
-    event.honoreeSecondaryName,
+    hasExplicitOrdering ? resolvedCouple.combined : design.coupleOrHostNames,
+    hasExplicitOrdering ? effectiveCoupleFirst : event.honoreePrimaryName,
+    hasExplicitOrdering ? effectiveCoupleSecond : event.honoreeSecondaryName,
   );
   const isWeddingCouple = event.eventType === 'WEDDING' && Boolean(heroSecond);
 

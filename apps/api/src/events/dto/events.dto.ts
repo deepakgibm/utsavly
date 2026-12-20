@@ -2,10 +2,15 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { EventStatus, EventTypeSlug } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  COUPLE_NAME_ORDERS,
+  INVITATION_HOST_SIDES,
+} from '@utsavly/shared';
+import {
   IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -158,6 +163,16 @@ export class CreateEventDto {
   @IsOptional()
   @MaxLength(100)
   honoreeSecondaryName?: string;
+
+  @ApiPropertyOptional({ enum: INVITATION_HOST_SIDES })
+  @IsIn([...INVITATION_HOST_SIDES])
+  @IsOptional()
+  defaultHostSide?: string;
+
+  @ApiPropertyOptional({ enum: COUPLE_NAME_ORDERS })
+  @IsIn([...COUPLE_NAME_ORDERS])
+  @IsOptional()
+  defaultCoupleNameOrder?: string;
 
   @ApiPropertyOptional()
   @IsString()
@@ -485,4 +500,12 @@ export class UpdateEventDto {
   @MaxLength(120)
   @IsOptional()
   guestContactEmail?: string;
+
+  @IsIn([...INVITATION_HOST_SIDES])
+  @IsOptional()
+  defaultHostSide?: string | null;
+
+  @IsIn([...COUPLE_NAME_ORDERS])
+  @IsOptional()
+  defaultCoupleNameOrder?: string | null;
 }

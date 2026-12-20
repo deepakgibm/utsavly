@@ -106,14 +106,46 @@ export default function DashboardOverviewPage() {
           >
             <Plus className="h-4 w-4" /> Create Event
           </Link>
-          {activeEvent && (
-            <Link
-              href="/dashboard/designer"
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-2 text-sm font-medium text-maroon-900 hover:bg-ivory-200"
-            >
-              <Palette className="h-4 w-4" /> Edit Invitation
-            </Link>
-          )}
+          {activeEvent && (() => {
+            const stds = activeEvent.saveTheDates ?? [];
+            const hasStd = activeEvent.eventType === 'WEDDING' && stds.length > 0;
+            const hasFull =
+              activeEvent.hasFullInvitation ??
+              (!hasStd ? Boolean(activeEvent.invitationDesign) : false);
+
+            if (hasStd && hasFull) {
+              return (
+                <>
+                  <Link
+                    href={`/dashboard/events/${activeEvent.id}/invitations`}
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-gold-400 bg-ivory-50 px-4 py-2 text-sm font-medium text-maroon-900 hover:bg-gold-50"
+                  >
+                    <Palette className="h-4 w-4" /> View Invitations
+                  </Link>
+                  <Link
+                    href="/dashboard/designer"
+                    className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-2 text-sm font-medium text-maroon-900 hover:bg-ivory-200"
+                  >
+                    <Palette className="h-4 w-4" /> Edit Invitation
+                  </Link>
+                </>
+              );
+            }
+
+            const editHref =
+              hasStd && !hasFull
+                ? `/dashboard/save-the-date/${stds[0].id}`
+                : '/dashboard/designer';
+
+            return (
+              <Link
+                href={editHref}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-ivory-300 bg-white px-4 py-2 text-sm font-medium text-maroon-900 hover:bg-ivory-200"
+              >
+                <Palette className="h-4 w-4" /> Edit Invitation
+              </Link>
+            );
+          })()}
         </div>
       </div>
 
