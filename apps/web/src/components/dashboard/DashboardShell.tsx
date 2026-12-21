@@ -270,7 +270,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="border-t border-ivory-300 pt-4">
-        <div className="flex items-center gap-3 px-2">
+        <Link
+          href="/dashboard/profile"
+          onClick={() => setDrawerOpen(false)}
+          aria-current={pathname.startsWith('/dashboard/profile') ? 'page' : undefined}
+          className={`flex items-center gap-3 rounded-xl px-2 py-2 transition-colors ${
+            pathname.startsWith('/dashboard/profile')
+              ? 'bg-maroon-800/10 ring-1 ring-maroon-800/30'
+              : 'hover:bg-ivory-200/80'
+          }`}
+        >
           {user.profileImage ? (
             <img
               src={user.profileImage}
@@ -292,7 +301,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             <p className="truncate text-sm font-semibold text-maroon-900">{user.fullName}</p>
             <p className="truncate text-xs text-ink-500">{user.email}</p>
           </div>
-        </div>
+        </Link>
         <Button
           variant="ghost"
           size="sm"

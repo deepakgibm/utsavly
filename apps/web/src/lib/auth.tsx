@@ -13,6 +13,7 @@ export interface UserProfile {
   email: string;
   fullName: string;
   phone?: string | null;
+  city?: string | null;
   profileImage?: string | null;
   authProvider?: string;
   accountStatus?: string;
