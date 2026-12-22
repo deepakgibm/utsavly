@@ -52,6 +52,10 @@ export function middleware(request: NextRequest) {
   }
 
   const response = NextResponse.next();
+  // Prevent CDNs (e.g. Firebase Hosting / Fastly) from caching HTML/RSC shells across deployments
+  // with stale _next/static chunk hashes (which causes ChunkLoadError after a Cloud Run release).
+  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  response.headers.set('CDN-Cache-Control', 'no-store');
   if (incomingHost.endsWith('.run.app')) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }

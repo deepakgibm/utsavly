@@ -10,6 +10,19 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: '/((?!_next/static|_next/image|api/|uploads/|images/|icons/|sw\\.js|manifest\\.webmanifest).*)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-store, no-cache, must-revalidate',
+          },
+          {
+            key: 'CDN-Cache-Control',
+            value: 'no-store',
+          },
+        ],
+      },
+      {
         source: '/sw.js',
         headers: [
           {
