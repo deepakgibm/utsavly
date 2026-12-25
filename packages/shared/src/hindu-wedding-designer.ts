@@ -320,7 +320,15 @@ export interface DateMuhuratBlockData {
 
 export interface CardFunctionMeta {
   colorTheme?: string;
-  illustrationKey?: 'haldi' | 'mehendi' | 'sangeet' | 'wedding' | 'reception' | 'kalash' | 'diya';
+  illustrationKey?:
+    | 'haldi'
+    | 'mehendi'
+    | 'sangeet'
+    | 'wedding'
+    | 'reception'
+    | 'engagement'
+    | 'kalash'
+    | 'diya';
   customTitle?: string;
   customDateLabel?: string;
   customTimeLabel?: string;

@@ -1793,23 +1793,28 @@ function BlockContentPropertiesForm({
                         className="h-5 w-7 cursor-pointer rounded border border-ivory-300"
                       />
                     </label>
-                    <select
-                      value={meta.illustrationKey || 'diya'}
-                      onChange={(e) =>
-                        setFnMeta(fn.id, {
-                          illustrationKey: e.target.value as CardFunctionMeta['illustrationKey'],
-                        })
-                      }
-                      className="rounded border border-ivory-300 bg-white px-2 py-0.5 text-[10px]"
-                    >
-                      <option value="diya">Diya</option>
-                      <option value="haldi">Haldi</option>
-                      <option value="mehendi">Mehendi</option>
-                      <option value="sangeet">Sangeet</option>
-                      <option value="wedding">Mandap / Vivah</option>
-                      <option value="reception">Reception</option>
-                      <option value="kalash">Kalash</option>
-                    </select>
+                    <label className="flex items-center gap-1 text-[10px] text-ink-600">
+                      Icon:
+                      <select
+                        value={meta.illustrationKey || ''}
+                        onChange={(e) =>
+                          setFnMeta(fn.id, {
+                            illustrationKey: (e.target.value || undefined) as CardFunctionMeta['illustrationKey'],
+                          })
+                        }
+                        className="rounded border border-ivory-300 bg-white px-2 py-0.5 text-[10px]"
+                      >
+                        <option value="">Auto (from name)</option>
+                        <option value="haldi">Haldi</option>
+                        <option value="mehendi">Mehendi</option>
+                        <option value="sangeet">Sangeet</option>
+                        <option value="engagement">Engagement</option>
+                        <option value="wedding">Mandap / Vivah</option>
+                        <option value="reception">Reception</option>
+                        <option value="kalash">Kalash</option>
+                        <option value="diya">Diya</option>
+                      </select>
+                    </label>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-1.5">
                     <input

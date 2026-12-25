@@ -169,6 +169,13 @@ test.describe('Marriage Event Wizard & Hindu Wedding Card / Envelope Designer', 
       await expect(page.getByText('Custom Text Block').first()).toBeVisible();
 
       await page.getByRole('button', { name: /^Sections$/i }).click();
+      await page.getByRole('button', { name: /Festivities 3D Carousel/i }).click();
+      await expect(page.getByText('Card Visibility & Display Order')).toBeVisible();
+      const firstIconSelect = page.getByLabel('Icon:').first();
+      await expect(firstIconSelect).toHaveValue('');
+      await expect(firstIconSelect.locator('option[value="engagement"]')).toHaveText('Engagement');
+      await expect(firstIconSelect.locator('option[value="reception"]')).toHaveText('Reception');
+
       await page.getByRole('button', { name: /Grand Reception Card/i }).click();
       await expect(page.getByTestId('grand-reception-card')).toBeVisible();
       await page.getByRole('button', { name: /Emerald Green & Antique Gold/i }).click();
@@ -268,7 +275,20 @@ test.describe('Marriage Event Wizard & Hindu Wedding Card / Envelope Designer', 
         'open',
       );
 
-      // Grand Reception reflects Admin Card Designer Emerald theme
+      // Grand Reception reflects Admin Card Designer Emerald theme & Reception card has its own illustration
+      await expect(page.getByTestId('festivities-3d-carousel')).toBeVisible();
+      await expect(
+        page
+          .getByTestId('festivities-3d-carousel')
+          .locator('article', { hasText: 'Grand Reception' })
+          .locator('svg[data-illustration="reception"]'),
+      ).toHaveCount(1);
+      await expect(
+        page
+          .getByTestId('festivities-3d-carousel')
+          .locator('article', { hasText: 'Wedding Ceremony' })
+          .locator('svg[data-illustration="wedding"]'),
+      ).toHaveCount(1);
       await expect(page.getByTestId('grand-reception-card')).toBeVisible();
       await expect(page.getByTestId('grand-reception-card')).toHaveAttribute(
         'data-reception-theme',

@@ -37,10 +37,23 @@ export function inferFunctionKind(
   if (t.includes('sangeet') || t.includes('dance') || t.includes('cocktail') || t.includes('dj')) {
     return 'sangeet';
   }
-  if (t.includes('engagement') || t.includes('sagai') || t.includes('roka') || t.includes('ring')) {
+  if (
+    t.includes('engagement') ||
+    t.includes('enagement') ||
+    t.includes('sagai') ||
+    t.includes('roka') ||
+    t.includes('ring')
+  ) {
     return 'engagement';
   }
-  if (t.includes('reception') || t.includes('gala') || t.includes('dinner')) return 'reception';
+  if (
+    t.includes('reception') ||
+    t.includes('gala') ||
+    t.includes('dinner') ||
+    t.includes('walima')
+  ) {
+    return 'reception';
+  }
   if (t.includes('phera') || t.includes('vivah') || t.includes('wedding') || t.includes('baraat') || t.includes('ceremony')) {
     return 'wedding';
   }
@@ -179,6 +192,7 @@ function FunctionIllustrationArtwork({
   return (
     <svg
       viewBox="0 0 220 112"
+      data-illustration={kind}
       className="h-24 w-full max-w-[205px] drop-shadow-2xs sm:h-28"
       fill="none"
       aria-hidden="true"
@@ -308,7 +322,7 @@ function FunctionIllustrationArtwork({
         </g>
       )}
 
-      {(kind === 'reception' || kind === 'engagement') && (
+      {kind === 'engagement' && (
         <g>
           {/* Royal Chandelier & Floral Rose Arch */}
           <line x1="110" y1="8" x2="110" y2="26" stroke={accent} strokeWidth="1.6" />
@@ -323,6 +337,80 @@ function FunctionIllustrationArtwork({
           <circle cx="99" cy="78" r="14" stroke={accent} strokeWidth="2.6" />
           <circle cx="121" cy="78" r="14" stroke={primary} strokeWidth="2.6" />
           <circle cx="110" cy="62" r="4" fill="#FFFDF7" stroke={accent} strokeWidth="1.4" />
+        </g>
+      )}
+
+      {kind === 'reception' && (
+        <g>
+          {/* Draped Gala Stage Curtains & Evening Fairy Lights */}
+          <path
+            d="M32 30Q54 50 42 94H32Z"
+            fill={primary}
+            fillOpacity="0.14"
+            stroke={primary}
+            strokeWidth="1.6"
+            strokeOpacity="0.55"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M188 30Q166 50 178 94H188Z"
+            fill={primary}
+            fillOpacity="0.14"
+            stroke={primary}
+            strokeWidth="1.6"
+            strokeOpacity="0.55"
+            strokeLinejoin="round"
+          />
+          <path d="M36 28Q110 44 184 28" stroke={accent} strokeWidth="1.6" />
+          {[56, 82, 110, 138, 164].map((x, idx) => (
+            <circle
+              key={x}
+              cx={x}
+              cy={idx === 2 ? 36 : idx === 1 || idx === 3 ? 34 : 31}
+              r="2.6"
+              fill={idx % 2 === 0 ? '#FACC15' : '#FDE68A'}
+            />
+          ))}
+
+          {/* Celebratory Toast Goblets (Reception Gala) */}
+          <g transform="rotate(11 100 66)">
+            <path
+              d="M89 52H107L104 68C103 73 99 75 98 75C97 75 93 73 92 68Z"
+              fill="#FEF3C7"
+              stroke={primary}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path d="M91 61H105L104 67C103 71 99 73 98 73C97 73 93 71 92 67Z" fill={accent} fillOpacity="0.48" />
+            <line x1="98" y1="75" x2="98" y2="91" stroke={primary} strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="91" y1="91" x2="105" y2="91" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+          </g>
+          <g transform="rotate(-11 120 66)">
+            <path
+              d="M113 52H131L128 68C127 73 123 75 122 75C121 75 117 73 116 68Z"
+              fill="#FEF3C7"
+              stroke={primary}
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path d="M115 61H129L128 67C127 71 123 73 122 73C121 73 117 71 116 67Z" fill={accent} fillOpacity="0.48" />
+            <line x1="122" y1="75" x2="122" y2="91" stroke={primary} strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="115" y1="91" x2="129" y2="91" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
+          </g>
+
+          {/* Rising Golden Sparkles & Bubbles */}
+          <circle cx="110" cy="48" r="2" fill="#FACC15" />
+          <circle cx="105" cy="42" r="1.6" fill={accent} />
+          <circle cx="115" cy="41" r="1.6" fill={accent} />
+          <path d="M110 21L111.8 25.2L116 27L111.8 28.8L110 33L108.2 28.8L104 27L108.2 25.2Z" fill="#FACC15" />
+          <path d="M74 44L75.2 46.8L78 48L75.2 49.2L74 52L72.8 49.2L70 48L72.8 46.8Z" fill={accent} />
+          <path d="M146 44L147.2 46.8L150 48L147.2 49.2L146 52L144.8 49.2L142 48L144.8 46.8Z" fill={accent} />
+
+          {/* Corner Floral Banquet Accents */}
+          <circle cx="68" cy="89" r="4.5" fill="#F43F5E" fillOpacity="0.82" />
+          <circle cx="68" cy="89" r="1.8" fill="#FEF08A" />
+          <circle cx="152" cy="89" r="4.5" fill="#F43F5E" fillOpacity="0.82" />
+          <circle cx="152" cy="89" r="1.8" fill="#FEF08A" />
         </g>
       )}
     </svg>
