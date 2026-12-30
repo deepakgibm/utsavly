@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -12,13 +13,19 @@ import {
   EventStatus,
   EventTypeSlug,
   InvitationStatus,
+  PaymentTransactionStatus,
   PlanTier,
   PlatformRole,
   Prisma,
   RsvpStatus,
+  SubscriptionRecordStatus,
+  UpgradeSource,
 } from '@prisma/client';
 import {
   ALL_COLLABORATOR_PERMISSIONS,
+  BILLING_FEATURE_FLAG_KEYS,
+  SUBSCRIPTION_PLAN_CATALOG,
+  SubscriptionPlanCode,
   calculatePlanExpiryDate,
   inferPlanCodeFromTier,
   isValidEventSlug,
@@ -43,6 +50,8 @@ import { HouseholdsService } from '../households/households.module';
 import { InvitationsService } from '../invitations/invitations.module';
 import { NotificationsService } from '../notifications/notifications.module';
 import { PrismaService } from '../prisma/prisma.service';
+import { RazorpayGatewayService } from '../subscriptions/razorpay-gateway.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.module';
 import {
   DashboardQueryDto,
   DeleteUserDto,
@@ -103,6 +112,12 @@ const DEFAULT_PLATFORM_SETTINGS: Array<{
     value: 4,
     description: 'Default household guest allowance for newly created events.',
   },
+  {
+    key: BILLING_FEATURE_FLAG_KEYS.LIVE_BILLING,
+    value: false,
+    description:
+      'Enable Razorpay subscription checkout (supports rzp_test_* & rzp_live_* keys or fallback sandbox); keep false for MVP Preview Mode.',
+  },
 ];
 
 @Injectable()
@@ -117,6 +132,8 @@ export class SuperAdminService {
     private readonly functionsService: FunctionsService,
     private readonly householdsService: HouseholdsService,
     private readonly invitationsService: InvitationsService,
+    @Optional() private readonly subscriptions?: SubscriptionsService,
+    @Optional() private readonly gateway?: RazorpayGatewayService,
   ) {}
 
   private get pepper(): string {
@@ -2714,5 +2731,156 @@ export class SuperAdminService {
       metadata: { status: dto.status },
     });
     return updated;
+  }
+
+  async getBillingOverview() {
+    const [transactions, webhookEvents, subscriptionRecords, liveFlag] = await Promise.all([
+      this.prisma.paymentTransaction.findMany({
+        include: {
+          user: { select: { id: true, fullName: true, email: true } },
+          subscriptionRecord: { select: { upgradeSource: true, status: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+      this.prisma.gatewayWebhookEvent.findMany({
+        orderBy: { processedAt: 'desc' },
+        take: 50,
+      }),
+      this.prisma.subscriptionRecord.findMany({
+        select: { upgradeSource: true, status: true, planCode: true, isGrandfathered: true },
+      }),
+      this.prisma.platformSetting.findUnique({
+        where: { key: BILLING_FEATURE_FLAG_KEYS.LIVE_BILLING },
+        select: { value: true },
+      }),
+    ]);
+
+    // Commercial revenue strictly aggregates GATEWAY transactions only — never PREVIEW upgrades.
+    let grossCapturedInr = 0;
+    let totalRefundedInr = 0;
+    let capturedCount = 0;
+    let failedCount = 0;
+    let pendingCount = 0;
+
+    for (const tx of transactions) {
+      if (tx.status === PaymentTransactionStatus.CAPTURED) {
+        grossCapturedInr += Number(tx.amountInr);
+        capturedCount += 1;
+      } else if (tx.status === PaymentTransactionStatus.REFUNDED) {
+        grossCapturedInr += Number(tx.amountInr);
+        totalRefundedInr += Number(tx.refundAmountInr ?? tx.amountInr);
+      } else if (tx.status === PaymentTransactionStatus.FAILED) {
+        failedCount += 1;
+      } else if (tx.status === PaymentTransactionStatus.PENDING) {
+        pendingCount += 1;
+      }
+    }
+
+    const previewSubscriptionsCount = subscriptionRecords.filter(
+      (r) => r.upgradeSource === UpgradeSource.PREVIEW,
+    ).length;
+    const paidGatewaySubscriptionsCount = subscriptionRecords.filter(
+      (r) => r.upgradeSource === UpgradeSource.GATEWAY && r.status === SubscriptionRecordStatus.ACTIVE,
+    ).length;
+    const adminGrantedCount = subscriptionRecords.filter(
+      (r) => r.upgradeSource === UpgradeSource.ADMIN_GRANT,
+    ).length;
+
+    return {
+      gatewayConfig: {
+        liveBillingEnabled: liveFlag?.value === true,
+        gatewayMode: this.gateway?.getGatewayMode() || 'SANDBOX',
+        checkoutFlow: this.gateway?.getCheckoutFlow() || 'SIMULATED_SANDBOX',
+        maskedKeyId: this.gateway?.getMaskedKeyId() || 'Offline Sandbox (no key configured)',
+        hasWebhookSecret: Boolean(this.gateway?.hasCustomWebhookSecret()),
+      },
+      kpis: {
+        grossCapturedInr: Number(grossCapturedInr.toFixed(2)),
+        totalRefundedInr: Number(totalRefundedInr.toFixed(2)),
+        netCommercialRevenueInr: Number((grossCapturedInr - totalRefundedInr).toFixed(2)),
+        capturedTransactions: capturedCount,
+        failedTransactions: failedCount,
+        pendingTransactions: pendingCount,
+        previewSubscriptionsExcludedFromRevenue: previewSubscriptionsCount,
+        activeGatewaySubscriptions: paidGatewaySubscriptionsCount,
+        adminGrantedSubscriptions: adminGrantedCount,
+      },
+      transactions: transactions.map((t) => ({
+        ...t,
+        amountInr: Number(t.amountInr),
+        refundAmountInr: t.refundAmountInr !== null ? Number(t.refundAmountInr) : null,
+      })),
+      webhookEvents,
+    };
+  }
+
+  async refundBillingTransaction(
+    actorUserId: string,
+    txId: string,
+    refundAmountInr: number,
+    reason: string,
+  ) {
+    if (!this.subscriptions) {
+      throw new BadRequestException('Subscriptions service unavailable');
+    }
+    return this.subscriptions.refundTransaction(txId, actorUserId, refundAmountInr, reason);
+  }
+
+  async grantUserPlan(
+    actorUserId: string,
+    userId: string,
+    planCode: SubscriptionPlanCode,
+    notes?: string,
+    ipAddress?: string,
+  ) {
+    const planDef = SUBSCRIPTION_PLAN_CATALOG[planCode];
+    if (!planDef) throw new BadRequestException('Invalid plan code');
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const now = new Date();
+    const expiresAt = calculatePlanExpiryDate(planCode, now);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          planTier: planDef.tier as PlanTier,
+          subscriptionPlanCode: planCode,
+          subscriptionStatus: 'ACTIVE',
+          subscriptionActivatedAt: now,
+          subscriptionExpiresAt: expiresAt,
+          subscriptionAutoRenew: false,
+          upgradeSource: UpgradeSource.ADMIN_GRANT,
+        },
+      });
+      await tx.subscriptionRecord.create({
+        data: {
+          id: crypto.randomUUID(),
+          userId,
+          planCode,
+          tier: planDef.tier as PlanTier,
+          upgradeSource: UpgradeSource.ADMIN_GRANT,
+          status: SubscriptionRecordStatus.ACTIVE,
+          amountInr: new Prisma.Decimal('0.00'),
+          currency: 'INR',
+          activatedAt: now,
+          expiresAt,
+          notes: notes?.trim() || 'Granted by Super Admin',
+        },
+      });
+    });
+
+    await this.audit.log({
+      actorUserId,
+      action: 'SUPER_ADMIN_PLAN_GRANTED',
+      entityType: 'User',
+      entityId: userId,
+      ipAddress,
+      metadata: { planCode, upgradeSource: 'ADMIN_GRANT', notes },
+    });
+
+    return { granted: true, userId, planCode, expiresAt };
   }
 }

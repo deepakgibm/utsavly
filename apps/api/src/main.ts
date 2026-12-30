@@ -31,7 +31,7 @@ function assertProductionSecrets() {
 async function bootstrap() {
   assertProductionSecrets();
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
   app.enableShutdownHooks();
   app.set('trust proxy', 1);
 

@@ -9,6 +9,7 @@ import {
   CalendarDays,
   CheckSquare,
   ChevronRight,
+  CreditCard,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -35,6 +36,7 @@ const NAV_ITEMS = [
   { href: '/super-admin/rsvps', label: 'RSVP Management', icon: CheckSquare },
   { href: '/super-admin/travel-hospitality', label: 'Travel & Hospitality', icon: Plane },
   { href: '/super-admin/reports', label: 'Reports & Analytics', icon: BarChart3 },
+  { href: '/super-admin/billing', label: 'Billing & Revenue', icon: CreditCard },
   { href: '/super-admin/audit-logs', label: 'Activity & Audit Logs', icon: Activity },
   { href: '/super-admin/settings', label: 'Platform Settings', icon: Settings },
 ];

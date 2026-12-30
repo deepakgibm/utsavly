@@ -10,12 +10,19 @@ import {
   SubscriptionPlanDefinition,
 } from '@utsavly/shared';
 import { SiteFooter, SiteHeader } from '@/components/marketing/SiteShell';
+import {
+  CheckoutOrderPayload,
+  RazorpayCheckoutModal,
+} from '@/components/dashboard/RazorpayCheckoutModal';
 import { Badge, Button, Card } from '@/components/ui';
 import { ApiError, apiFetch } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 interface PublicPricingCatalogResponse {
   mvpPreviewMode: boolean;
+  liveBillingEnabled?: boolean;
+  gatewayMode?: string;
+  checkoutFlow?: string;
   notice: string;
   currency: string;
   annualPlans: SubscriptionPlanDefinition[];
@@ -24,6 +31,9 @@ interface PublicPricingCatalogResponse {
 }
 
 interface UserSubStatus {
+  liveBillingEnabled?: boolean;
+  gatewayMode?: string;
+  checkoutFlow?: string;
   planCode: SubscriptionPlanCode;
   status: 'ACTIVE' | 'EXPIRED';
   isExpired: boolean;
@@ -44,6 +54,9 @@ export function PricingClient() {
   const [annualPlans, setAnnualPlans] = useState<SubscriptionPlanDefinition[]>(DEFAULT_ANNUAL_PLANS);
   const [eventPass, setEventPass] = useState<SubscriptionPlanDefinition>(DEFAULT_EVENT_PASS);
   const [mySub, setMySub] = useState<UserSubStatus | null>(null);
+  const [liveBillingEnabled, setLiveBillingEnabled] = useState(false);
+  const [gatewayMode, setGatewayMode] = useState('SANDBOX');
+  const [checkoutOrder, setCheckoutOrder] = useState<CheckoutOrderPayload | null>(null);
   const [activatingPlan, setActivatingPlan] = useState<SubscriptionPlanCode | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null,
@@ -54,6 +67,8 @@ export function PricingClient() {
       .then((data) => {
         if (data.annualPlans?.length) setAnnualPlans(data.annualPlans);
         if (data.eventPass) setEventPass(data.eventPass);
+        setLiveBillingEnabled(Boolean(data.liveBillingEnabled));
+        if (data.gatewayMode) setGatewayMode(data.gatewayMode);
       })
       .catch(() => {
         // Fallback to shared catalog defaults if API is momentarily unavailable
@@ -66,7 +81,13 @@ export function PricingClient() {
       return;
     }
     apiFetch<UserSubStatus>('/subscriptions/me')
-      .then((data) => setMySub(data))
+      .then((data) => {
+        setMySub(data);
+        if (typeof data.liveBillingEnabled === 'boolean') {
+          setLiveBillingEnabled(data.liveBillingEnabled);
+        }
+        if (data.gatewayMode) setGatewayMode(data.gatewayMode);
+      })
       .catch(() => setMySub(null));
   }, [user]);
 
@@ -79,6 +100,15 @@ export function PricingClient() {
 
     setActivatingPlan(plan.planCode);
     try {
+      if (liveBillingEnabled && plan.priceInr > 0) {
+        const order = await apiFetch<CheckoutOrderPayload>('/subscriptions/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ targetPlanCode: plan.planCode }),
+        });
+        setCheckoutOrder(order);
+        return;
+      }
+
       const updated = await apiFetch<UserSubStatus & { mvpPreviewNotice?: string }>(
         '/subscriptions/upgrade',
         {
@@ -154,7 +184,11 @@ export function PricingClient() {
         disabled={activatingPlan !== null}
         onClick={() => handlePlanSelect(plan)}
       >
-        {activatingPlan === plan.planCode ? 'Activating Preview...' : plan.ctaLabel}
+        {activatingPlan === plan.planCode
+          ? liveBillingEnabled && plan.priceInr > 0
+            ? 'Preparing Checkout...'
+            : 'Activating Preview...'
+          : plan.ctaLabel}
       </Button>
     );
   };
@@ -177,8 +211,17 @@ export function PricingClient() {
           <div className="mx-auto mt-6 flex max-w-2xl items-start gap-2 rounded-2xl border border-gold-300 bg-white/90 px-4 py-2.5 text-left text-xs text-ink-700 shadow-sm sm:inline-flex sm:items-center sm:rounded-full sm:text-center">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-maroon-700 sm:mt-0" />
             <span className="leading-relaxed">
-              <strong>MVP Preview Mode:</strong> All new accounts start on Forever Free (₹0). Plan
-              upgrades are preview-only with no payment collection.
+              {liveBillingEnabled ? (
+                <>
+                  <strong>Razorpay Billing Active ({gatewayMode}):</strong> All paid prices are
+                  tax-inclusive in INR with instant receipt generation after payment verification.
+                </>
+              ) : (
+                <>
+                  <strong>MVP Preview Mode:</strong> All new accounts start on Forever Free (₹0). Plan
+                  upgrades are preview-only with no payment collection.
+                </>
+              )}
             </span>
           </div>
         </div>
@@ -317,6 +360,17 @@ export function PricingClient() {
       </main>
 
       <SiteFooter />
+
+      <RazorpayCheckoutModal
+        order={checkoutOrder}
+        onClose={() => setCheckoutOrder(null)}
+        onCompleted={async (msg) => {
+          setFeedback({ type: 'success', message: msg });
+          const refreshed = await apiFetch<UserSubStatus>('/subscriptions/me').catch(() => null);
+          if (refreshed) setMySub(refreshed);
+          await refreshUser();
+        }}
+      />
     </div>
   );
 }
